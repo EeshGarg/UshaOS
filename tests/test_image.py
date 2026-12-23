@@ -48,9 +48,8 @@ class ImageTests(unittest.TestCase):
     def test_remix_replaces_fedora_branding(self):
         xml = image.profile_xml()
         self.assertIn('<package name="generic-logos"/>', xml)
-        for p in ("fedora-logos", "plasma-welcome-fedora"):
-            self.assertIn(f'<ignore name="{p}"/>', xml)
-            self.assertNotIn(f'<package name="{p}"/>', xml)
+        self.assertNotIn("<ignore", xml, "KIWI 11.1.31 + dnf5 fail with excludes")
+        self.assertNotIn('<package name="fedora-logos"/>', xml)
 
     def test_lock_pins_full_commits(self):
         lock = image.lock()

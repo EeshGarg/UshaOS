@@ -29,8 +29,10 @@ FEATURES = ("lexe",)
 # (the .LEXE binaries themselves come from the pinned build, not from RPMs).
 IMAGE_PACKAGES = ("python3", "gtk3", "libsodium", "bubblewrap", "mokutil", "generic-logos")
 # Fedora's trademark guidelines: a remix replaces Fedora's logos and does not
-# present itself as Fedora. generic-logos provides system-logos instead.
-FEDORA_BRANDED = ("fedora-logos", "fedora-logos-httpd", "plasma-welcome-fedora")
+# present itself as Fedora. Nothing in the descriptions names fedora-logos;
+# it only satisfies the virtual system-logos, which generic-logos provides.
+# (KIWI <ignore> cannot be used: with excludes, KIWI 11.1.31 passes dnf5
+# plugin flags that dnf5 rejects.)
 
 
 def lock() -> dict:
@@ -53,7 +55,6 @@ def packages(features=FEATURES) -> list[str]:
 def profile_xml(features=FEATURES) -> str:
     base = lock()["base_profile"]
     pkgs = "".join(f"\t\t<package name={quoteattr(p)}/>\n" for p in packages(features))
-    pkgs += "".join(f"\t\t<ignore name={quoteattr(p)}/>\n" for p in FEDORA_BRANDED)
     return (
         "<image>\n\t<profiles>\n"
         f"\t\t<profile name=\"{PROFILE}\" description=\"UshaOS KDE live image (a Fedora Remix)\">\n"
