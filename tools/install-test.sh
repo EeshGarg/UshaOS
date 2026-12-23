@@ -4,7 +4,9 @@
 #   2. log in as the live user over the serial console and run Anaconda's live
 #      install with a kickstart (cmdline mode, whole disk);
 #   3. power off, boot the disk alone and wait for the installed system's
-#      health check verdict.
+#      health check verdict;
+#   4. with USHAOS_UPDATE_TEST=1: upgrade it from Fedora's mirrors, reboot and
+#      require the health check (including Chameleon convergence) to pass again.
 # Changes nothing on the host beyond its working directory.
 #
 #   tools/install-test.sh <iso> <workdir>
@@ -75,11 +77,32 @@ type_serial "sudo poweroff" 5
 for _ in $(seq 1 60); do running || break; sleep 2; done
 stop_vm
 
+installed_pass() { # the current serial log shows an installed-system PASS
+	grep -aq "USHAOS-HEALTH: begin.*live=no" "$serial" &&
+		[[ "$(grep -a "USHAOS-HEALTH: result" "$serial" | tail -1)" == *"result PASS"* ]]
+}
+
 # 3. Installed boot: the disk alone.
 vm installed -boot c
-ok=0; wait_log "USHAOS-HEALTH: result" 1200 || ok=1
+wait_log "USHAOS-HEALTH: result" 1200 || true
+health
+if ! installed_pass; then stop_vm; echo "verdict: installed system did not pass"; exit 1; fi
+echo "verdict: installed system PASS"
+[ "${USHAOS_UPDATE_TEST:-0}" = 1 ] || { stop_vm; exit 0; }
+
+# 4. Update the installed system from Fedora's mirrors, reboot, check again.
+# The health check includes Chameleon convergence: an update must not leave
+# UshaOS wanting changes.
+type_serial "" 2; type_serial ushaos 4; type_serial ushaos-test-only 8
+type_serial "echo ushaos-test-only | sudo -S dnf -y upgrade --refresh > /tmp/upd.out 2>&1; rc=\$?; tail -25 /tmp/upd.out; echo \"UPDATE-\"\"DONE rc=\$rc\"" 5
+if ! wait_log "UPDATE-DONE rc=" 2400; then tail -60 "$serial"; stop_vm; exit 1; fi
+sed -n '/USHAOS-HEALTH: result/,$p' "$serial" | tr -d '\000' | tail -40
+grep -aq "UPDATE-DONE rc=0" "$serial" || { stop_vm; echo "verdict: update failed"; exit 1; }
+type_serial "echo ushaos-test-only | sudo -S poweroff" 5
+for _ in $(seq 1 60); do running || break; sleep 2; done
+stop_vm
+vm updated -boot c
+wait_log "USHAOS-HEALTH: result" 1200 || true
 health
 stop_vm
-verdict=$(grep -a "USHAOS-HEALTH: result" "$serial" | tail -1 | tr -d '\r')
-echo "verdict: ${verdict:-none (timed out or VM exited)}"
-[ "$ok" = 0 ] && grep -aq "USHAOS-HEALTH: begin.*live=no" "$serial" && [[ "$verdict" == *"result PASS"* ]]
+installed_pass && echo "verdict: updated system PASS" || { echo "verdict: updated system did not pass"; exit 1; }
