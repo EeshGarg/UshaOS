@@ -77,8 +77,10 @@ type_serial "echo $(printf '%s\n' "$ks" | base64 -w0) | base64 -d > /tmp/ks.cfg"
 # The payload is the live medium's own root image, so the installed system is
 # exactly what was booted and checked.
 type_serial "img=\$(ls /run/initramfs/live/LiveOS/*.img | head -1); echo \"payload \$img\"; echo \"liveimg --url=file://\$img\" >> /tmp/ks.cfg" 2
-type_serial "sudo setenforce 0; sudo dbus-run-session -- anaconda --cmdline --kickstart=/tmp/ks.cfg > /tmp/inst.out 2>&1; rc=\$?; tail -40 /tmp/inst.out; sudo tail -60 /tmp/anaconda.log; sudo tail -30 /tmp/storage.log; echo \"INSTALL-\"\"DONE rc=\$rc\"" 5
-if ! wait_log "INSTALL-DONE rc=" 3000; then sed -n '/USHAOS-HEALTH: result/,$p' "$serial" | tail -150; stop_vm; exit 1; fi
+# Anaconda's own logs stream to the serial console, so a stall shows where.
+type_serial "sudo sh -c 'touch /tmp/anaconda.log /tmp/packaging.log /tmp/storage.log; tail -n0 -F /tmp/anaconda.log /tmp/packaging.log > /dev/ttyS0 2>&1 &'" 2
+type_serial "sudo setenforce 0; sudo dbus-run-session -- anaconda --cmdline --kickstart=/tmp/ks.cfg 2>&1 | tee /tmp/inst.out; rc=\${PIPESTATUS[0]}; sudo tail -30 /tmp/storage.log; echo \"INSTALL-\"\"DONE rc=\$rc\"" 5
+if ! wait_log "INSTALL-DONE rc=" 2700; then sed -n '/USHAOS-HEALTH: result/,$p' "$serial" | tr -d '\000' | tail -200; stop_vm; exit 1; fi
 sed -n '/USHAOS-HEALTH: result/,$p' "$serial" | tr -d '\000' | tail -150
 grep -aq "INSTALL-DONE rc=0" "$serial" || { stop_vm; echo "verdict: install failed"; exit 1; }
 type_serial "sudo poweroff" 5
