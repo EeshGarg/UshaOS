@@ -99,4 +99,5 @@ class LiveProbe(Probe):
             "chassis_type": txt("/sys/class/dmi/id/chassis_type").strip(),
             "power_supplies": sorted(os.listdir(ps)) if ps.is_dir() else [],
             "virt": _run(["systemd-detect-virt"]).strip() or "none",
+            "max_user_namespaces": txt("/proc/sys/user/max_user_namespaces").strip(),
         }

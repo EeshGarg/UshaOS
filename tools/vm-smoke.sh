@@ -15,12 +15,13 @@ fi
 echo "isolation: $isolated"
 
 profile="${1:-desktop}"
+read -r -a extra <<< "${USHAOS_PLAN_ARGS:-}"  # e.g. "--enable lexe"
 u() { python3 -m ushaos "$@"; }
 snap() { rpm -qa --queryformat '%{NAME}\n' | sort; sha256sum /etc/xdg/kdeglobals 2>/dev/null || echo "kdeglobals absent"; }
 before="$(snap)"
 
-u plan --profile "$profile"
-u apply --profile "$profile" --yes
+u plan --profile "$profile" "${extra[@]}"
+u apply --profile "$profile" "${extra[@]}" --yes
 u plan --profile "$profile" | tee /tmp/ushaos-replan.txt
 grep -q "no changes" /tmp/ushaos-replan.txt || { echo "FAIL: not idempotent" >&2; exit 1; }
 u rollback --yes | tee /tmp/ushaos-rollback.txt

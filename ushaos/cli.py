@@ -62,6 +62,9 @@ def _main(argv) -> int:
         p = sub.add_parser(name, help=f"{name} a profile" + (" (dry run)" if name == "plan" else ""))
         p.add_argument("--profile", default="desktop")
         p.add_argument("--json", action="store_true")
+        p.add_argument("--enable", action="append", default=[], metavar="FEATURE",
+                       help="enable an opt-in feature (e.g. lexe); remembered once applied")
+        p.add_argument("--disable", action="append", default=[], metavar="FEATURE")
         if name == "apply":
             p.add_argument("--yes", action="store_true")
     sub.add_parser("history", help="list transactions")
@@ -86,7 +89,7 @@ def _main(argv) -> int:
         except ManifestError as e:
             print(f"manifest error: {e}", file=sys.stderr)
             return 2
-        p = planner.build(profile, probe)
+        p = planner.build(profile, probe, set(args.enable), set(args.disable))
         print(json.dumps(p.to_dict(), indent=2, sort_keys=True) if args.json else planner.summary(p))
         if p.errors:
             return 3

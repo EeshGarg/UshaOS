@@ -52,4 +52,5 @@ jobs:
           grep -qx 'VARIANT_ID=kde' /etc/os-release
       - name: Realistic desktop baseline (systemd is always present on KDE installs)
         run: dnf -y install systemd
-      - run: USHAOS_DISPOSABLE_VM=1 bash tools/vm-smoke.sh desktop
+      - name: Live apply / re-plan / rollback (with the opt-in .LEXE prerequisites)
+        run: USHAOS_DISPOSABLE_VM=1 USHAOS_PLAN_ARGS="--enable lexe" bash tools/vm-smoke.sh desktop

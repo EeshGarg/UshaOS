@@ -118,10 +118,11 @@ def apply(plan: Plan, probe: Probe, backend) -> Path:
 
     save()
     try:
-        for a in plan.actions + [None]:
+        for a in [x for x in plan.actions if x["op"] != "state"] + [None]:
             if a is None:  # finally record state; journaled like any file so rollback restores it
                 a = {"op": "file", "path": STATE_PATH, "mode": "0644", "content": json.dumps(
-                    {"profile": plan.profile, "plan_id": plan.id, "managed_packages": plan.managed},
+                    {"profile": plan.profile, "plan_id": plan.id, "managed_packages": plan.managed,
+                     "features": plan.features},
                     indent=2, sort_keys=True)}
             op = a["op"]
             if op in ("install", "remove"):

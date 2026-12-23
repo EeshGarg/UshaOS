@@ -56,6 +56,7 @@ class Profile:
     files: dict[str, FileSpec] = field(default_factory=dict)
     kde: dict[tuple[str, str, str], KdeSetting] = field(default_factory=dict)
     conditionals: list[Conditional] = field(default_factory=list)
+    features: set[str] = field(default_factory=set)  # opt-in, exposed as "feature.<name>"
 
 
 def _str_list(raw, where: str) -> list[str]:
@@ -81,7 +82,7 @@ def _parse_mode(raw, where: str) -> int:
 def _apply_layer(profile: Profile, data: dict, name: str) -> None:
     if data.get("schema") != SCHEMA_VERSION:
         raise ManifestError(f"{name}: unsupported schema {data.get('schema')!r}, expected {SCHEMA_VERSION}")
-    known = {"schema", "id", "description", "extends", "target", "packages", "files", "kde", "conditional"}
+    known = {"schema", "id", "description", "extends", "target", "packages", "files", "kde", "conditional", "features"}
     unknown = set(data) - known
     if unknown:
         raise ManifestError(f"{name}: unknown keys {sorted(unknown)}")
@@ -128,6 +129,10 @@ def _apply_layer(profile: Profile, data: dict, name: str) -> None:
         if not isinstance(cap, str) or not cap:
             raise ManifestError(f"{where}: 'if' must name a capability")
         profile.conditionals.append(Conditional(cap, tuple(_pkg_list(c.get("install", []), where))))
+
+    feats = data.get("features", {})
+    profile.features = (profile.features - set(_str_list(feats.get("disable", []), f"{name}.features.disable"))) \
+        | set(_str_list(feats.get("enable", []), f"{name}.features.enable"))
 
     profile.layers.append(name)
 

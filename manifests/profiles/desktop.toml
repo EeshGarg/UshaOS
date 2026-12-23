@@ -18,3 +18,13 @@ value = "false"
 [[conditional]]
 if = "chassis.portable"
 install = ["powertop"]
+
+# .LEXE (Developer Preview): opt-in until .LEXE declares a stable version.
+# UshaOS installs only the Fedora prerequisites; the runtime installs per user
+# and generates its own desktop/MIME integration (see ADR 0003).
+[features]
+enable = []
+
+[[conditional]]
+if = "feature.lexe"
+install = ["bubblewrap", "libsodium"]

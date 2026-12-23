@@ -43,6 +43,10 @@ def capabilities(raw: dict) -> list[str]:
     if str(raw.get("chassis_type", "")).strip() in PORTABLE_CHASSIS or "power.battery" in caps:
         caps.add("chassis.portable")
 
+    userns = str(raw.get("max_user_namespaces", "")).strip()
+    if userns.isdigit() and int(userns) > 0:
+        caps.add("kernel.userns")
+
     virt = str(raw.get("virt", "none")).strip()
     if virt and virt != "none":
         caps.add("virt.guest")

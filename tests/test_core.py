@@ -297,3 +297,36 @@ class DependencyRollbackTests(Sandbox):
             DepBackend.PROTECTED = set()
         self.assertIn("kept by dnf libshared", out)
         self.assertEqual(self.probe().installed_packages(), before | {"libshared"})
+
+
+class FeatureTests(Sandbox):
+    def test_userns_capability(self):
+        self.assertIn("kernel.userns", capabilities({"max_user_namespaces": "63000"}))
+        self.assertNotIn("kernel.userns", capabilities({"max_user_namespaces": "0"}))
+        self.assertNotIn("kernel.userns", capabilities({}))
+
+    def test_lexe_off_by_default_and_installs_prerequisites_when_enabled(self):
+        self.assertNotIn("bubblewrap", self.plan().managed)
+        p = planner.build(load_profile(MANIFESTS, "desktop"), self.probe(), {"lexe"})
+        self.assertTrue({"bubblewrap", "libsodium"} <= set(p.managed))
+        self.assertEqual(p.errors, [])
+
+    def test_lexe_without_user_namespaces_fails_closed(self):
+        data = json.loads(self.state.read_text())
+        data["hardware"]["max_user_namespaces"] = "0"
+        self.state.write_text(json.dumps(data))
+        p = planner.build(load_profile(MANIFESTS, "desktop"), self.probe(), {"lexe"})
+        self.assertTrue(any("kernel.userns" in e for e in p.errors))
+
+    def test_feature_persists_until_disabled(self):
+        probe = self.probe()
+        prof = load_profile(MANIFESTS, "desktop")
+        tx.apply(planner.build(prof, probe, {"lexe"}), probe, tx.FixtureBackend(probe, self.state))
+        again = planner.build(prof, self.probe())
+        self.assertEqual(again.actions, [], "enabled feature must be remembered")
+        off = planner.build(prof, self.probe(), disable={"lexe"})
+        self.assertIn("bubblewrap", off.released)
+        self.assertEqual(off.actions, [{"op": "state"}])
+        probe = self.probe()
+        tx.apply(off, probe, tx.FixtureBackend(probe, self.state))
+        self.assertEqual(planner.build(prof, self.probe()).actions, [])

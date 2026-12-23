@@ -30,6 +30,7 @@ class Plan:
     actions: list[dict] = field(default_factory=list)
     released: list[str] = field(default_factory=list)
     managed: list[str] = field(default_factory=list)  # desired packages; not part of the plan id
+    features: list[str] = field(default_factory=list)
 
     @property
     def id(self) -> str:
@@ -45,6 +46,7 @@ class Plan:
             "errors": self.errors,
             "actions": self.actions,
             "released_packages": self.released,
+            "features": self.features,
         }
 
 
@@ -70,9 +72,28 @@ def compatibility(profile: Profile, probe: Probe) -> list[str]:
     return errors
 
 
-def build(profile: Profile, probe: Probe) -> Plan:
-    caps = capabilities(probe.hardware_raw())
+# Opt-in features and the system capabilities they cannot work without.
+FEATURE_REQUIRES = {"lexe": ["kernel.userns"]}  # .LEXE never launches unconfined
+
+
+def _previous_state(probe: Probe) -> dict:
+    raw = probe.read_file(STATE_PATH)
+    return json.loads(raw) if raw else {}
+
+
+def build(profile: Profile, probe: Probe, enable: set[str] = frozenset(),
+          disable: set[str] = frozenset()) -> Plan:
+    hw = capabilities(probe.hardware_raw())
+    prev = _previous_state(probe)
+    # Features persist across runs once enabled, until explicitly disabled.
+    features = (set(profile.features) | set(prev.get("features", [])) | set(enable)) - set(disable)
+    caps = sorted(set(hw) | {f"feature.{f}" for f in features})
     plan = Plan(profile.id, list(profile.layers), caps, compatibility(profile, probe))
+    plan.features = sorted(features)
+    for f in sorted(features):
+        missing = [c for c in FEATURE_REQUIRES.get(f, []) if c not in hw]
+        if missing:
+            plan.errors.append(f"feature {f!r} needs {', '.join(missing)}, which this system lacks")
 
     desired = set(profile.install)
     for c in profile.conditionals:
@@ -116,10 +137,12 @@ def build(profile: Profile, probe: Probe) -> Plan:
 
     # Upgrade handling: packages a previous run managed that the profile no
     # longer wants are reported, never silently removed.
-    prev = probe.read_file(STATE_PATH)
     if prev:
-        managed = set(json.loads(prev).get("managed_packages", []))
+        managed = set(prev.get("managed_packages", []))
         plan.released = sorted((managed - desired) & installed)
+    # A feature change with no package/file effect must still be recorded.
+    if prev and sorted(prev.get("features", [])) != plan.features and not plan.actions:
+        plan.actions.append({"op": "state"})
     return plan
 
 
@@ -135,6 +158,8 @@ def summary(plan: Plan) -> str:
             lines.append(f"{a['op']:8} {' '.join(a['packages'])}")
         elif a["op"] == "file":
             lines.append(f"file     {a['path']} ({'update' if a['exists'] else 'create'}, mode {a['mode']})")
+        elif a["op"] == "state":
+            lines.append(f"state    record features: {', '.join(plan.features) or '(none)'}")
         elif a["op"] == "kde":
             lines.append(f"kde      {a['path']} [{a['group']}] {a['key']}: {a['from']!r} -> {a['value']!r}")
     for p in plan.released:
