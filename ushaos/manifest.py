@@ -144,6 +144,11 @@ def load_profile(manifest_dir: Path, profile_id: str) -> Profile:
         _apply_layer(profile, data, pid)
 
     visit(profile_id)
+    # A whole-file declaration and KDE keys in the same file would rewrite each
+    # other on every run, so the plan would never converge.
+    for (kfile, _, _) in profile.kde:
+        if f"/etc/xdg/{kfile}" in profile.files:
+            raise ManifestError(f"/etc/xdg/{kfile} is declared both as a file and through kde settings")
     return profile
 
 

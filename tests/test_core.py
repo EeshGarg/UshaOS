@@ -162,3 +162,61 @@ class PlanApplyTests(Sandbox):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class CrashBackend(tx.FixtureBackend):
+    """Applies the install, then dies before the journal records completion."""
+
+    def __init__(self, probe, state_file, before_action=False):
+        super().__init__(probe, state_file)
+        self.before_action = before_action
+
+    def install(self, pkgs):
+        if not self.before_action:
+            super().install(pkgs)
+        raise OSError("simulated crash")
+
+
+class RecoveryTests(Sandbox):
+    def _crash(self, before_action):
+        probe = self.probe()
+        p = planner.build(load_profile(MANIFESTS, "desktop"), probe)
+        with self.assertRaises(OSError):
+            tx.apply(p, probe, CrashBackend(probe, self.state, before_action))
+        [t] = tx.list_transactions(self.probe())
+        step = json.loads((t / "journal.json").read_text())["steps"][-1]
+        self.assertEqual((step["op"], step["done"]), ("install", False))
+        return t
+
+    def test_crash_after_install_is_rolled_back(self):
+        before = self.probe().installed_packages()
+        t = self._crash(before_action=False)
+        self.assertIn("powertop", self.probe().installed_packages())
+        tx.rollback(t, self.probe(), tx.FixtureBackend(self.probe(), self.state))
+        self.assertEqual(self.probe().installed_packages(), before)
+
+    def test_crash_before_install_removes_nothing(self):
+        removed = []
+
+        class Spy(tx.FixtureBackend):
+            def remove(self, pkgs):
+                removed.extend(pkgs)
+                super().remove(pkgs)
+
+        t = self._crash(before_action=True)
+        tx.rollback(t, self.probe(), Spy(self.probe(), self.state))
+        self.assertEqual(removed, [], "must not remove packages the user already had")
+
+    def test_concurrent_transactions_refused(self):
+        with tx.exclusive(self.probe()):
+            with self.assertRaisesRegex(tx.ApplyError, "in progress"):
+                with tx.exclusive(self.probe()):
+                    pass
+        with tx.exclusive(self.probe()):
+            pass  # released after the holder exits
+
+    def test_file_and_kde_on_same_file_rejected(self):
+        m = self.write_manifest("a", '[[files]]\npath = "/etc/xdg/kdeglobals"\ncontent = ""\n'
+                                     '[[kde]]\nfile = "kdeglobals"\ngroup = "KDE"\nkey = "k"\nvalue = "v"\n')
+        with self.assertRaisesRegex(ManifestError, "both as a file"):
+            load_profile(m, "a")

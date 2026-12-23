@@ -8,6 +8,7 @@ still be rolled back up to the last completed step.
 
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import subprocess
@@ -19,6 +20,7 @@ from .plan import STATE_PATH, Plan
 from .probe import FixtureProbe, Probe
 
 TX_DIR = "/var/lib/ushaos/transactions"
+LOCK_PATH = "/var/lib/ushaos/lock"
 
 
 class ApplyError(RuntimeError):
@@ -67,6 +69,29 @@ class FixtureBackend:
         self._save(self.probe.installed_packages() - set(pkgs))
 
 
+@contextlib.contextmanager
+def exclusive(probe: Probe):
+    """One apply/rollback at a time. OS-level locks vanish with the process,
+    so a crashed run never leaves a stale lock behind."""
+    path = probe.path(LOCK_PATH)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fh = open(path, "a+b")
+    try:
+        try:
+            if os.name == "posix":
+                import fcntl
+                fcntl.flock(fh, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            else:
+                import msvcrt
+                fh.seek(0)
+                msvcrt.locking(fh.fileno(), msvcrt.LK_NBLCK, 1)
+        except OSError:
+            raise ApplyError("another UshaOS transaction is in progress") from None
+        yield
+    finally:
+        fh.close()
+
+
 def _now() -> str:
     return datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
 
@@ -91,31 +116,34 @@ def apply(plan: Plan, probe: Probe, backend) -> Path:
 
     save()
     try:
-        for a in plan.actions:
+        for a in plan.actions + [None]:
+            if a is None:  # finally record state; journaled like any file so rollback restores it
+                a = {"op": "file", "path": STATE_PATH, "mode": "0644", "content": json.dumps(
+                    {"profile": plan.profile, "plan_id": plan.id, "managed_packages": plan.managed},
+                    indent=2, sort_keys=True)}
             op = a["op"]
+            if op in ("install", "remove"):
+                step = {"op": op, "packages": a["packages"]}
+            elif op in ("file", "kde"):
+                step = {"op": op, "path": a["path"], **backup(a["path"])}
+            else:
+                raise ApplyError(f"unknown action {op!r}")
+            # Journal intent before acting: a crash mid-step still leaves it rollbackable.
+            step["done"] = False
+            journal["steps"].append(step)
+            save()
             if op == "install":
                 backend.install(a["packages"])
-                step = {"op": op, "packages": a["packages"]}
             elif op == "remove":
                 backend.remove(a["packages"])
-                step = {"op": op, "packages": a["packages"]}
             elif op == "file":
-                step = {"op": op, "path": a["path"], **backup(a["path"])}
                 atomic_write(probe.path(a["path"]), a["content"].encode(), int(a["mode"], 8))
-            elif op == "kde":
-                step = {"op": op, "path": a["path"], **backup(a["path"])}
+            else:
                 target = probe.path(a["path"])
                 text = target.read_text(encoding="utf-8") if target.is_file() else ""
                 atomic_write(target, kconfig.set_value(text, a["group"], a["key"], a["value"]).encode(), 0o644)
-            else:
-                raise ApplyError(f"unknown action {op!r}")
-            journal["steps"].append(step)
+            step["done"] = True
             save()
-        # The state record is journaled like any file so rollback restores it.
-        step = {"op": "file", "path": STATE_PATH, **backup(STATE_PATH)}
-        state = {"profile": plan.profile, "plan_id": plan.id, "managed_packages": plan.managed}
-        atomic_write(probe.path(STATE_PATH), json.dumps(state, indent=2, sort_keys=True).encode())
-        journal["steps"].append(step)
         journal["status"] = "complete"
     except Exception as e:
         journal["status"] = "failed"
@@ -136,12 +164,15 @@ def rollback(tx: Path, probe: Probe, backend) -> list[str]:
     if journal["status"] == "rolled-back":
         raise ApplyError("transaction already rolled back")
     done = []
+    installed = probe.installed_packages()
     for step in reversed(journal["steps"]):
         op = step["op"]
-        if op == "install":
-            backend.remove(step["packages"])
-        elif op == "remove":
-            backend.install(step["packages"])
+        # Only undo what actually changed: a step may be pending (interrupted)
+        # or partially rolled back already. Install and remove sets are disjoint.
+        if op == "install" and (pkgs := sorted(set(step["packages"]) & installed)):
+            backend.remove(pkgs)
+        elif op == "remove" and (pkgs := sorted(set(step["packages"]) - installed)):
+            backend.install(pkgs)
         elif op in ("file", "kde"):
             target = probe.path(step["path"])
             if step["existed"]:

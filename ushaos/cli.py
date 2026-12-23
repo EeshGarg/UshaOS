@@ -42,6 +42,14 @@ def _guard_live(args, live: bool) -> None:
 
 
 def main(argv=None) -> int:
+    try:
+        return _main(argv)
+    except tx.ApplyError as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 4
+
+
+def _main(argv) -> int:
     ap = argparse.ArgumentParser(prog="ushaos", description="Deterministic Fedora KDE transformation")
     ap.add_argument("--version", action="version", version=__version__)
     ap.add_argument("--manifests", type=Path, default=DEFAULT_MANIFESTS)
@@ -86,7 +94,8 @@ def main(argv=None) -> int:
             if not p.actions:
                 return 0
             _guard_live(args, live)
-            path = tx.apply(p, probe, backend)
+            with tx.exclusive(probe):
+                path = tx.apply(p, probe, backend)
             print(f"applied; transaction {path.name}")
         return 0
 
@@ -103,7 +112,8 @@ def main(argv=None) -> int:
             print("no such transaction", file=sys.stderr)
             return 1
         _guard_live(args, live)
-        for line in tx.rollback(target, probe, backend):
-            print(line)
+        with tx.exclusive(probe):
+            lines = tx.rollback(target, probe, backend)
+        print("\n".join(lines))
         return 0
     return 1
