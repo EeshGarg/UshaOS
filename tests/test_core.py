@@ -65,6 +65,22 @@ class ManifestTests(Sandbox):
         with self.assertRaisesRegex(ManifestError, "cycle"):
             load_profile(m, "a")
 
+    def test_option_like_package_names_rejected(self):
+        for bad in ("-y", "--setopt=x", "a b", "pkg;rm"):
+            m = self.write_manifest("a", f'[packages]\ninstall = ["{bad}"]\n')
+            with self.assertRaisesRegex(ManifestError, "invalid package"):
+                load_profile(m, "a")
+        m = self.write_manifest("b", '[[conditional]]\nif = "x"\ninstall = ["--nogpgcheck"]\n')
+        with self.assertRaisesRegex(ManifestError, "invalid package"):
+            load_profile(m, "b")
+
+    def test_dnf_backend_never_passes_double_dash(self):
+        calls = []
+        b = tx.DnfBackend()
+        b._run = calls.append
+        b.install(["kate"]); b.remove(["ark"])
+        self.assertEqual(calls, [["install", "-y", "kate"], ["remove", "-y", "ark"]])
+
     def test_unknown_key_and_relative_path_rejected(self):
         m = self.write_manifest("a", 'pakages = {}\n')
         with self.assertRaisesRegex(ManifestError, "unknown keys"):

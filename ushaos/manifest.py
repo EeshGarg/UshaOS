@@ -8,11 +8,15 @@ stock Fedora install before anything else is present.
 
 from __future__ import annotations
 
+import re
 import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
 
 SCHEMA_VERSION = 1
+# RPM package names; the first character can never be "-", so a name can't be
+# read as a dnf option.
+PACKAGE_NAME = re.compile(r"^[A-Za-z0-9_+][A-Za-z0-9_.+-]*$")
 
 
 class ManifestError(ValueError):
@@ -60,6 +64,14 @@ def _str_list(raw, where: str) -> list[str]:
     return raw
 
 
+def _pkg_list(raw, where: str) -> list[str]:
+    names = _str_list(raw, where)
+    bad = [n for n in names if not PACKAGE_NAME.match(n)]
+    if bad:
+        raise ManifestError(f"{where}: invalid package names {bad}")
+    return names
+
+
 def _parse_mode(raw, where: str) -> int:
     if isinstance(raw, str) and raw.isdigit():
         return int(raw, 8)
@@ -83,8 +95,8 @@ def _apply_layer(profile: Profile, data: dict, name: str) -> None:
         profile.min_version = int(target["min_version"])
 
     pkgs = data.get("packages", {})
-    install = set(_str_list(pkgs.get("install", []), f"{name}.packages.install"))
-    remove = set(_str_list(pkgs.get("remove", []), f"{name}.packages.remove"))
+    install = set(_pkg_list(pkgs.get("install", []), f"{name}.packages.install"))
+    remove = set(_pkg_list(pkgs.get("remove", []), f"{name}.packages.remove"))
     if install & remove:
         raise ManifestError(f"{name}: packages both installed and removed: {sorted(install & remove)}")
     # A later layer can reverse an earlier one's decision.
@@ -115,7 +127,7 @@ def _apply_layer(profile: Profile, data: dict, name: str) -> None:
         cap = c.get("if")
         if not isinstance(cap, str) or not cap:
             raise ManifestError(f"{where}: 'if' must name a capability")
-        profile.conditionals.append(Conditional(cap, tuple(_str_list(c.get("install", []), where))))
+        profile.conditionals.append(Conditional(cap, tuple(_pkg_list(c.get("install", []), where))))
 
     profile.layers.append(name)
 

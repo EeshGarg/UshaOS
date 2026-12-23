@@ -45,11 +45,13 @@ class DnfBackend:
         if r.returncode != 0:
             raise ApplyError(f"dnf {' '.join(args[:1])} failed with exit code {r.returncode}")
 
+    # dnf5 rejects "--" after the subcommand; option injection is instead
+    # prevented by manifest validation (package names cannot start with "-").
     def install(self, pkgs):
-        self._run(["install", "-y", "--", *pkgs])
+        self._run(["install", "-y", *pkgs])
 
     def remove(self, pkgs):
-        self._run(["remove", "-y", "--", *pkgs])
+        self._run(["remove", "-y", *pkgs])
 
 
 class FixtureBackend:
