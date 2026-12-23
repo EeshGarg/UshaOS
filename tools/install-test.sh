@@ -1,8 +1,9 @@
 #!/bin/bash
 # Unattended install-to-disk test in a throwaway QEMU VM (UEFI):
 #   1. boot the live ISO with an empty virtual disk and wait for its health check;
-#   2. log in as the live user over the serial console and run Anaconda's live
-#      install with a kickstart (cmdline mode, whole disk);
+#   2. log in as the live user over the serial console and run Anaconda with a
+#      kickstart whose liveimg payload is the medium's root image (cmdline mode,
+#      whole disk);
 #   3. power off, boot the disk alone and wait for the installed system's
 #      health check verdict;
 #   4. with USHAOS_UPDATE_TEST=1: upgrade it from Fedora's mirrors, reboot and
@@ -65,13 +66,18 @@ vm live -cdrom "$iso" -boot d
 if ! wait_log "USHAOS-HEALTH: result" 1200; then health; stop_vm; exit 1; fi
 health
 
-# 2. Install. A serial login has no session bus and Anaconda needs one (it
+# 2. Install. Anaconda ignores a kickstart when started with --liveinst (its
+# find_kickstart() skips it), so it runs as an automated install with a
+# liveimg payload instead. A serial login has no session bus and Anaconda needs one (it
 # inhibits the screensaver at start), so it runs inside a private one.
 # The marker is assembled at run time so the echoed command line
 # never matches it. No reboot directive: Anaconda returns, then we power off.
 type_serial "" 2; type_serial liveuser 8
 type_serial "echo $(printf '%s\n' "$ks" | base64 -w0) | base64 -d > /tmp/ks.cfg" 2
-type_serial "sudo setenforce 0; sudo dbus-run-session -- anaconda --liveinst --cmdline --kickstart=/tmp/ks.cfg > /tmp/inst.out 2>&1; rc=\$?; tail -40 /tmp/inst.out; sudo tail -60 /tmp/anaconda.log; sudo tail -30 /tmp/storage.log; echo \"INSTALL-\"\"DONE rc=\$rc\"" 5
+# The payload is the live medium's own root image, so the installed system is
+# exactly what was booted and checked.
+type_serial "img=\$(ls /run/initramfs/live/LiveOS/*.img | head -1); echo \"payload \$img\"; echo \"liveimg --url=file://\$img\" >> /tmp/ks.cfg" 2
+type_serial "sudo setenforce 0; sudo dbus-run-session -- anaconda --cmdline --kickstart=/tmp/ks.cfg > /tmp/inst.out 2>&1; rc=\$?; tail -40 /tmp/inst.out; sudo tail -60 /tmp/anaconda.log; sudo tail -30 /tmp/storage.log; echo \"INSTALL-\"\"DONE rc=\$rc\"" 5
 if ! wait_log "INSTALL-DONE rc=" 3000; then sed -n '/USHAOS-HEALTH: result/,$p' "$serial" | tail -150; stop_vm; exit 1; fi
 sed -n '/USHAOS-HEALTH: result/,$p' "$serial" | tr -d '\000' | tail -150
 grep -aq "INSTALL-DONE rc=0" "$serial" || { stop_vm; echo "verdict: install failed"; exit 1; }
