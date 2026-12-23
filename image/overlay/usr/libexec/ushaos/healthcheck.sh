@@ -25,27 +25,41 @@ wait_for() { # wait_for <seconds> <command...>
 	local end=$((SECONDS + $1)); shift
 	until "$@"; do [ $SECONDS -ge $end ] && return 1; sleep 3; done
 }
+# The live image autologins a desktop session; an installed system waits at the
+# login screen, so its session-scoped checks are reported as skipped, not run.
+live=no; [ -d /run/initramfs/live ] && live=yes
+session() { # session <name> <command...>: run only where a session is expected
+	if [ "$live" = yes ]; then check "$@"; else say "$1 skip (installed system: no session before login)"; fi
+}
 session_user() { loginctl list-users --no-legend 2>/dev/null | awk '$2 != "root" {print $2; exit}'; }
 as_user() { local u; u=$(session_user); [ -n "$u" ] || { echo "no desktop session user"; return 1; }
 	runuser -u "$u" -- env XDG_RUNTIME_DIR="/run/user/$(id -u "$u")" "$@"; }
 
 . /etc/os-release
-say "begin $PRETTY_NAME, kernel $(uname -r), $(systemd-detect-virt 2>/dev/null || echo unknown-virt)"
+say "begin $PRETTY_NAME, kernel $(uname -r), $(systemd-detect-virt 2>/dev/null || echo unknown-virt), live=$live"
 check uefi test -d /sys/firmware/efi
 check secure-boot sh -c 'mokutil --sb-state 2>/dev/null || echo "state unknown"'
 check display-manager wait_for 120 systemctl is-active --quiet display-manager.service
-check plasma-session wait_for 180 pgrep -x plasmashell
+session plasma-session wait_for 180 pgrep -x plasmashell
 check network wait_for 60 sh -c 'nmcli -t -f STATE general | grep -Eq "^connected"'
-check storage sh -c 'findmnt -no SOURCE,FSTYPE / && f=/var/tmp/ushaos-hc.$$ && echo ok >"$f" && rm "$f"'
+if [ "$live" = yes ]; then
+	check storage sh -c 'findmnt -no SOURCE,FSTYPE / && f=/var/tmp/ushaos-hc.$$ && echo ok >"$f" && rm "$f"'
+else  # an installed root is a real block-device filesystem, never the live overlay
+	check storage sh -c 'findmnt -no SOURCE,FSTYPE / && ! findmnt -no FSTYPE / | grep -qx overlay && f=/var/tmp/ushaos-hc.$$ && echo ok >"$f" && rm "$f"'
+fi
 check chameleon-converged sh -c 'ushaos plan | tee /dev/stderr | grep -q "no changes"'
 check chameleon-hardware ushaos hardware
 check lexe-runtime sh -c 'test -x /usr/bin/lexe && test -x /usr/bin/lexe-ui && echo /usr/bin/lexe'
-check lexe-integration wait_for 120 as_user lexe integrate --verify
-check sandbox as_user bwrap --ro-bind / / --unshare-all --die-with-parent true
-check lexe-sample-install as_user lexe install /usr/share/ushaos/samples/cli-hello.lexe --yes --trust
+session lexe-integration wait_for 120 as_user lexe integrate --verify
+if [ "$live" = yes ]; then
+	check sandbox as_user bwrap --ro-bind / / --unshare-all --die-with-parent true
+else
+	check sandbox runuser -u nobody -- bwrap --ro-bind / / --unshare-all --die-with-parent true
+fi
+session lexe-sample-install as_user lexe install /usr/share/ushaos/samples/cli-hello.lexe --yes --trust
 sample_run() { as_user lexe run org.lexe.examples.cli-tool -- 16 | grep -F "sqrt(16) = 4.000000"; }
-check lexe-doctor as_user lexe doctor
-check lexe-sample-run sample_run
+session lexe-doctor as_user lexe doctor
+session lexe-sample-run sample_run
 if [ "$fails" -ne 0 ]; then  # enough context to diagnose from the serial log alone
 	say "default target: $(systemctl get-default)"
 	systemctl --failed --no-legend --plain 2>&1 | while read -r line; do say "failed unit: $line"; done

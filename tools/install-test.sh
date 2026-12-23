@@ -1,0 +1,85 @@
+#!/bin/bash
+# Unattended install-to-disk test in a throwaway QEMU VM (UEFI):
+#   1. boot the live ISO with an empty virtual disk and wait for its health check;
+#   2. log in as the live user over the serial console and run Anaconda's live
+#      install with a kickstart (cmdline mode, whole disk);
+#   3. power off, boot the disk alone and wait for the installed system's
+#      health check verdict.
+# Changes nothing on the host beyond its working directory.
+#
+#   tools/install-test.sh <iso> <workdir>
+set -euo pipefail
+iso=$1; dir=$(mkdir -p "$2" && cd "$2" && pwd)
+code=/usr/share/OVMF/OVMF_CODE_4M.fd
+cp /usr/share/OVMF/OVMF_VARS_4M.fd "$dir/install-vars.fd"
+qemu-img create -q -f qcow2 "$dir/disk.qcow2" 24G
+accel=tcg; [ -w /dev/kvm ] && accel=kvm
+
+vm() { # vm <phase> [extra qemu args...]
+	local phase=$1; shift
+	serial=$dir/serial-$phase.log; sock=$dir/serial-$phase.sock; : >"$serial"
+	qemu-system-x86_64 -machine q35,accel=$accel,smm=on -cpu max -smp 4 -m 6144 \
+		-global driver=cfi.pflash01,property=secure,value=on \
+		-drive if=pflash,format=raw,unit=0,readonly=on,file="$code" \
+		-drive if=pflash,format=raw,unit=1,file="$dir/install-vars.fd" \
+		-drive if=virtio,format=qcow2,file="$dir/disk.qcow2" "$@" \
+		-netdev user,id=n0 -device virtio-net-pci,netdev=n0 -device virtio-vga -display none \
+		-chardev socket,id=ser0,path="$sock",server=on,wait=off,logfile="$serial" -serial chardev:ser0 \
+		-monitor unix:"$dir/mon-$phase.sock",server,nowait -daemonize -pidfile "$dir/qemu.pid"
+	echo "booting $phase ($accel)"
+}
+type_serial() { printf '%s\r' "$1" | socat - UNIX-CONNECT:"$sock" >/dev/null 2>&1 || true; sleep "${2:-3}"; }
+running() { kill -0 "$(cat "$dir/qemu.pid")" 2>/dev/null; }
+wait_log() { # wait_log <pattern> <seconds>
+	local end=$((SECONDS + $2))
+	until grep -aq "$1" "$serial"; do
+		running || { echo "VM exited while waiting for: $1"; return 1; }
+		[ $SECONDS -ge $end ] && { echo "timed out waiting for: $1"; return 1; }
+		sleep 5
+	done
+}
+stop_vm() { running && kill "$(cat "$dir/qemu.pid")" 2>/dev/null; sleep 2; true; }
+health() { grep -a "USHAOS-HEALTH" "$serial" | tr -d '\r' || true; }
+
+# The installed system keeps the serial console so the second boot can be read headless.
+ks=$(cat <<'EOF'
+cmdline
+lang en_US.UTF-8
+keyboard us
+timezone Etc/UTC --utc
+network --bootproto=dhcp --activate
+rootpw --lock
+user --name=ushaos --groups=wheel --password=ushaos-test-only --plaintext
+ignoredisk --only-use=vda
+zerombr
+clearpart --all --initlabel --disklabel=gpt
+autopart
+bootloader --append="console=ttyS0,115200 console=tty0"
+EOF
+)
+
+# 1. Live boot.
+vm live -cdrom "$iso" -boot d
+if ! wait_log "USHAOS-HEALTH: result" 1200; then health; stop_vm; exit 1; fi
+health
+
+# 2. Install. The marker is assembled at run time so the echoed command line
+# never matches it. No reboot directive: Anaconda returns, then we power off.
+type_serial "" 2; type_serial liveuser 8
+type_serial "echo $(printf '%s\n' "$ks" | base64 -w0) | base64 -d > /tmp/ks.cfg" 2
+type_serial "sudo setenforce 0; sudo anaconda --liveinst --cmdline --kickstart=/tmp/ks.cfg > /tmp/inst.out 2>&1; rc=\$?; tail -40 /tmp/inst.out; sudo tail -60 /tmp/anaconda.log; sudo tail -30 /tmp/storage.log; echo \"INSTALL-\"\"DONE rc=\$rc\"" 5
+if ! wait_log "INSTALL-DONE rc=" 3000; then sed -n '/USHAOS-HEALTH: result/,$p' "$serial" | tail -150; stop_vm; exit 1; fi
+sed -n '/USHAOS-HEALTH: result/,$p' "$serial" | tr -d '\000' | tail -150
+grep -aq "INSTALL-DONE rc=0" "$serial" || { stop_vm; echo "verdict: install failed"; exit 1; }
+type_serial "sudo poweroff" 5
+for _ in $(seq 1 60); do running || break; sleep 2; done
+stop_vm
+
+# 3. Installed boot: the disk alone.
+vm installed -boot c
+ok=0; wait_log "USHAOS-HEALTH: result" 1200 || ok=1
+health
+stop_vm
+verdict=$(grep -a "USHAOS-HEALTH: result" "$serial" | tail -1 | tr -d '\r')
+echo "verdict: ${verdict:-none (timed out or VM exited)}"
+[ "$ok" = 0 ] && grep -aq "USHAOS-HEALTH: begin.*live=no" "$serial" && [[ "$verdict" == *"result PASS"* ]]
