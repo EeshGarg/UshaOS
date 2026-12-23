@@ -279,9 +279,12 @@ class DependencyRollbackTests(Sandbox):
         d = self.root / "etc/dnf/protected.d"
         d.mkdir(parents=True)
         (d / "systemd.conf").write_text("# protected\nlibshared\n")
+        data = json.loads(self.state.read_text())
+        data["requires"] = {"libshared": ["libkate"]}  # the protected package needs libkate
+        self.state.write_text(json.dumps(data))
         before = self.probe().installed_packages()
         t = self._apply()
         probe = self.probe()
         out = tx.rollback(t, probe, DepBackend(probe, self.state))
-        self.assertIn("kept protected libshared", out)
-        self.assertEqual(self.probe().installed_packages(), before | {"libshared"})
+        self.assertIn("kept protected libkate libshared", out)
+        self.assertEqual(self.probe().installed_packages(), before | {"libshared", "libkate"})
