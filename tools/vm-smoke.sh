@@ -1,13 +1,21 @@
 #!/usr/bin/env bash
-# End-to-end check for a DISPOSABLE Fedora KDE VM (snapshot it first).
-# Never run on a workstation. Usage, as root inside the VM from a checkout:
+# End-to-end check for a DISPOSABLE Fedora KDE VM or container (snapshot VMs first).
+# Never run on a workstation. Usage, as root inside the target from a checkout:
 #   USHAOS_DISPOSABLE_VM=1 tools/vm-smoke.sh [profile]
 set -euo pipefail
 [[ "${USHAOS_DISPOSABLE_VM:-}" == 1 ]] || { echo "set USHAOS_DISPOSABLE_VM=1 to confirm this is a throwaway VM" >&2; exit 2; }
-[[ "$(systemd-detect-virt)" != none ]] || { echo "refusing: not a virtual machine" >&2; exit 2; }
+
+# Fail closed: an unknown environment counts as bare metal.
+isolated=""
+if [[ -f /run/.containerenv || -f /.dockerenv ]]; then isolated=container
+elif command -v systemd-detect-virt >/dev/null; then
+  v="$(systemd-detect-virt || true)"; [[ -n "$v" && "$v" != none ]] && isolated="$v"
+fi
+[[ -n "$isolated" ]] || { echo "refusing: cannot confirm a VM or container" >&2; exit 2; }
+echo "isolation: $isolated"
+
 profile="${1:-desktop}"
 u() { python3 -m ushaos "$@"; }
-
 snap() { rpm -qa --queryformat '%{NAME}\n' | sort; sha256sum /etc/xdg/kdeglobals 2>/dev/null || echo "kdeglobals absent"; }
 before="$(snap)"
 

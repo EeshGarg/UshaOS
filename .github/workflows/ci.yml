@@ -35,3 +35,19 @@ jobs:
           python3 -m ushaos plan; code=$?
           python3 -m ushaos hardware
           test "$code" -eq 3 || { echo "expected compatibility refusal (3), got $code"; exit 1; }
+
+  live-fedora-kde:
+    # Real dnf apply -> re-plan -> rollback as root in a throwaway container
+    # carrying Fedora's official KDE release identity. Never on a workstation.
+    needs: fedora
+    runs-on: ubuntu-latest
+    container: registry.fedoraproject.org/fedora:41
+    steps:
+      - uses: actions/checkout@v4
+      - run: dnf -y install python3
+      - name: Adopt the Fedora KDE release identity
+        run: |
+          dnf -y install --allowerasing fedora-release-kde
+          grep -E '^(ID|VARIANT_ID|VERSION_ID)=' /etc/os-release
+          grep -qx 'VARIANT_ID=kde' /etc/os-release
+      - run: USHAOS_DISPOSABLE_VM=1 bash tools/vm-smoke.sh desktop
