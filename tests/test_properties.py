@@ -394,6 +394,40 @@ class CrashEverywhere(unittest.TestCase):
         # not strand them just because the journal never saw the delta.
         self._crash_apply_everywhere(DepBackend, uninstall=["kate"])
 
+    def test_crash_inside_dnf_transaction_rolls_back_exactly(self):
+        """rpm commits a transaction package by package, dependencies first:
+        a power cut inside dnf leaves only a prefix installed, and the
+        requested package itself may be missing. Rollback must still remove
+        every package that prefix added."""
+
+        class PartialDnf(DepBackend):
+            commit = 0
+
+            def install(self, pkgs):
+                extra = {d for p in pkgs for d in self.DEPS.get(p, []) + self.WEAK.get(p, [])}
+                order = sorted(extra - set(pkgs)) + sorted(pkgs)
+                tx.FixtureBackend.install(self, set(order[: self.commit]))
+                raise Crash
+
+        for commit in range(4):  # kate + libkate, libshared, codec: every proper prefix
+            env = Env()
+            try:
+                data = json.loads(env.state.read_text())
+                data["packages"] = sorted(set(data["packages"]) - {"kate", "libkate", "libshared", "codec"})
+                env.state.write_text(json.dumps(data))
+                original = env.snapshot()
+                probe = env.probe()
+                backend = PartialDnf(probe, env.state)
+                backend.commit = commit
+                with self.assertRaises(Crash):
+                    tx.apply(self._plan(env), probe, backend)
+                for t in tx.list_transactions(env.probe()):
+                    probe = env.probe()
+                    tx.rollback(t, probe, DepBackend(probe, env.state))
+                self.assertEqual(env.snapshot(), original, f"crash after {commit} committed packages")
+            finally:
+                env.close()
+
     def test_interrupted_rollback_resumes_to_exact_original(self):
         after = 0
         while True:

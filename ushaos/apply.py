@@ -177,17 +177,16 @@ def list_transactions(probe: Probe) -> list[Path]:
     return sorted(p for p in d.iterdir() if (p / "journal.json").is_file()) if d.is_dir() else []
 
 
-def _recover_delta(step: dict, installed: set[str]) -> bool:
-    """The step crashed before recording what dnf changed. If dnf evidently
-    finished (all requested names present, or absent for a remove), derive
-    the delta from the installed set journaled before it ran. The crashed step
-    is the last one, so only changes made by hand after the crash could be
-    mixed in; rollback prints every name it derives."""
-    before, requested = set(step["before"]), set(step["packages"])
-    finished = requested <= installed if step["op"] == "install" else not (requested & installed)
-    if finished:
-        step["added"], step["removed"] = sorted(installed - before), sorted(before - installed)
-    return finished
+def _recover_delta(step: dict, installed: set[str]) -> None:
+    """The step crashed before recording what dnf changed: derive the delta
+    from the installed set journaled before it ran. This holds whether dnf
+    finished or died midway, because rpm commits package by package and a
+    killed transaction leaves a prefix installed (dependencies first, possibly
+    without the requested package). The crashed step is the last one, so only
+    changes made by hand after the crash could be mixed in; rollback prints
+    every name it derives."""
+    before = set(step["before"])
+    step["added"], step["removed"] = sorted(installed - before), sorted(before - installed)
 
 
 def rollback(tx: Path, probe: Probe, backend, log=lambda line: None) -> list[str]:
@@ -216,10 +215,10 @@ def rollback(tx: Path, probe: Probe, backend, log=lambda line: None) -> list[str
     for step in reversed(journal["steps"]):
         op = step["op"]
         if op in ("install", "remove") and "added" not in step and "before" in step:
-            if _recover_delta(step, installed):
-                done.append(f"recovered from journal: dnf added {' '.join(step['added']) or '-'}"
-                            f", removed {' '.join(step['removed']) or '-'}")
-                log(done[-1])
+            _recover_delta(step, installed)
+            done.append(f"recovered from journal: dnf added {' '.join(step['added']) or '-'}"
+                        f", removed {' '.join(step['removed']) or '-'}")
+            log(done[-1])
         if op == "install":
             # Ask dnf to remove only what was requested: its resolver handles
             # dependencies, rich dependencies and protected packages correctly.

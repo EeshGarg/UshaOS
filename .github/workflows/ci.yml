@@ -54,3 +54,5 @@ jobs:
         run: dnf -y install systemd
       - name: Live apply / re-plan / rollback (with the opt-in .LEXE prerequisites)
         run: USHAOS_DISPOSABLE_VM=1 USHAOS_PLAN_ARGS="--enable lexe" bash tools/vm-smoke.sh desktop
+      - name: Power cut inside the dnf transaction, then rollback
+        run: USHAOS_DISPOSABLE_VM=1 USHAOS_PLAN_ARGS="--enable lexe" bash tools/crash-smoke.sh desktop
