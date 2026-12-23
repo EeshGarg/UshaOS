@@ -47,7 +47,7 @@ jobs:
       - run: dnf -y install python3
       - name: Adopt the Fedora KDE release identity
         run: |
-          dnf -y install --allowerasing fedora-release-kde
+          dnf -y swap fedora-release-identity-container fedora-release-identity-kde
           grep -E '^(ID|VARIANT_ID|VERSION_ID)=' /etc/os-release
           grep -qx 'VARIANT_ID=kde' /etc/os-release
       - run: USHAOS_DISPOSABLE_VM=1 bash tools/vm-smoke.sh desktop
