@@ -91,6 +91,13 @@ class LegislatureTests(unittest.TestCase):
         restarted = leg.Ledger(self.tmp)  # a new process sees the durable queue
         self.assertEqual(restarted.pending()["epoch"], 7)
 
+    def test_failed_call_is_recorded_as_missed(self):
+        def broken(*a):
+            raise RuntimeError("mr statement failed")
+        leg.execute(leg.decide(council("debate"), FACTS, None), self.ledger, call=broken)
+        [e] = self.ledger.entries()
+        self.assertEqual((e["event"], e["cause"], e["action"]), ("missed", "application-defect", "statement"))
+
     def test_unknown_miss_cause_rejected(self):
         with self.assertRaises(ValueError):
             leg.execute([{"do": "record", "event": "missed", "cause": "felt-like-it"}], self.ledger, call=None)

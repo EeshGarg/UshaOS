@@ -25,6 +25,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import shutil
 import subprocess
 import sys
 from datetime import datetime, timezone
@@ -130,11 +131,20 @@ class Ledger:
             self.pending_path.write_text(json.dumps(value), encoding="utf-8")
 
 
+def mr_command() -> list[str]:
+    """MrManager's CLI. On Windows its mr.cmd wrapper breaks arguments that
+    contain spaces, so call the node entry point that wrapper runs directly."""
+    if exe := os.environ.get("USHAOS_MR"):
+        return [exe]
+    home = Path(os.environ.get("LOCALAPPDATA", "")) / "Programs" / "MrManager"
+    entry, node = home / "current" / "mr.mjs", shutil.which("node")
+    if entry.is_file() and node:
+        return [node, "--disable-warning=ExperimentalWarning", str(entry)]
+    return ["mr"]
+
+
 def mr(*args: str) -> dict:
-    exe = os.environ.get("USHAOS_MR") or str(Path(os.environ.get("LOCALAPPDATA", "")) /
-                                             "Programs" / "MrManager" / "bin" / "mr.cmd")
-    cmd = ["cmd", "/c", exe, *args] if exe.endswith(".cmd") else [exe, *args]
-    r = subprocess.run(cmd, capture_output=True, text=True, timeout=60)
+    r = subprocess.run([*mr_command(), *args], capture_output=True, text=True, timeout=60)
     if r.returncode != 0:
         raise RuntimeError(f"mr {args[0]} failed: {r.stderr.strip()[:200]}")
     return json.loads(r.stdout) if r.stdout.strip().startswith("{") else {"output": r.stdout.strip()}
@@ -143,26 +153,35 @@ def mr(*args: str) -> dict:
 def execute(acts: list[dict], ledger: Ledger, call=mr, now=None) -> None:
     base = slot(now or datetime.now(timezone.utc))
     for a in acts:
-        kind = a["do"]
-        if kind == "statement":
-            call("statement", "--task", a["task"], "--remaining", a["remaining"],
-                 "--requested", a["requested"], "--minimum", a["minimum"],
-                 "--deadline", a["deadline"], "--justification", a["justification"])
-            ledger.append({**base, "event": "statement", "epoch": a["epoch"]})
-        elif kind == "vote":
-            call("vote", a["choice"])
-            ledger.append({**base, "event": "ballot", "epoch": a["epoch"], "choice": a["choice"],
-                           "reason": a["reason"]})
-        elif kind == "queue":
-            ledger.set_pending({"epoch": a["epoch"], "proposals": a["proposals"]})
-            ledger.append({**base, "event": "awaiting-deliberation", "epoch": a["epoch"],
-                           "proposals": a["proposals"]})
-        elif kind == "clear-pending":
-            ledger.set_pending(None)
-        else:
-            if a.get("event") == "missed" and a.get("cause") not in MISS_CAUSES:
-                raise ValueError(f"unknown miss cause {a.get('cause')!r}")
-            ledger.append({**base, **{k: v for k, v in a.items() if k != "do"}})
+        try:
+            _execute_one(a, ledger, call, base)
+        except (RuntimeError, OSError, subprocess.SubprocessError) as e:
+            # A failed call is a missed obligation with a cause, never silence.
+            ledger.append({**base, "event": "missed", "epoch": a.get("epoch"),
+                           "cause": "application-defect", "action": a["do"], "note": str(e)[:200]})
+
+
+def _execute_one(a: dict, ledger: Ledger, call, base: dict) -> None:
+    kind = a["do"]
+    if kind == "statement":
+        call("statement", "--task", a["task"], "--remaining", a["remaining"],
+             "--requested", a["requested"], "--minimum", a["minimum"],
+             "--deadline", a["deadline"], "--justification", a["justification"])
+        ledger.append({**base, "event": "statement", "epoch": a["epoch"]})
+    elif kind == "vote":
+        call("vote", a["choice"])
+        ledger.append({**base, "event": "ballot", "epoch": a["epoch"], "choice": a["choice"],
+                       "reason": a["reason"]})
+    elif kind == "queue":
+        ledger.set_pending({"epoch": a["epoch"], "proposals": a["proposals"]})
+        ledger.append({**base, "event": "awaiting-deliberation", "epoch": a["epoch"],
+                       "proposals": a["proposals"]})
+    elif kind == "clear-pending":
+        ledger.set_pending(None)
+    else:
+        if a.get("event") == "missed" and a.get("cause") not in MISS_CAUSES:
+            raise ValueError(f"unknown miss cause {a.get('cause')!r}")
+        ledger.append({**base, **{k: v for k, v in a.items() if k != "do"}})
 
 
 def default_ledger() -> Ledger:
