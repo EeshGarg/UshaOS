@@ -1,0 +1,164 @@
+import json
+import shutil
+import tempfile
+import unittest
+from pathlib import Path
+
+from ushaos import apply as tx
+from ushaos import kconfig
+from ushaos import plan as planner
+from ushaos.hardware import capabilities
+from ushaos.manifest import ManifestError, load_profile
+from ushaos.probe import FixtureProbe
+
+REPO = Path(__file__).resolve().parent.parent
+MANIFESTS = REPO / "manifests"
+FIXTURE = REPO / "tests" / "fixtures" / "fedora-kde-41"
+
+
+class Sandbox(unittest.TestCase):
+    """Each test works on a disposable copy of the fixture."""
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        shutil.copytree(FIXTURE, self.tmp / "fx")
+        self.state = self.tmp / "fx" / "state.json"
+        self.root = self.tmp / "fx" / "root"
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp)
+
+    def probe(self):
+        return FixtureProbe(self.state, self.root)
+
+    def plan(self, profile="desktop", manifests=MANIFESTS):
+        return planner.build(load_profile(manifests, profile), self.probe())
+
+    def apply(self, p=None):
+        probe = self.probe()
+        p = p or planner.build(load_profile(MANIFESTS, "desktop"), probe)
+        return tx.apply(p, probe, tx.FixtureBackend(probe, self.state))
+
+    def write_manifest(self, pid, body):
+        d = self.tmp / "m" / "profiles"
+        d.mkdir(parents=True, exist_ok=True)
+        (d / f"{pid}.toml").write_text(f'schema = 1\nid = "{pid}"\n' + body, encoding="utf-8")
+        return self.tmp / "m"
+
+
+class ManifestTests(Sandbox):
+    def test_layering_merges_base_into_desktop(self):
+        p = load_profile(MANIFESTS, "desktop")
+        self.assertEqual(p.layers, ["base", "desktop"])
+        self.assertIn("fwupd", p.install)
+        self.assertIn("kate", p.install)
+
+    def test_child_can_reverse_parent(self):
+        self.write_manifest("a", '[packages]\ninstall = ["x"]\n')
+        m = self.write_manifest("b", 'extends = ["a"]\n[packages]\nremove = ["x"]\n')
+        p = load_profile(m, "b")
+        self.assertEqual((p.install, p.remove), (set(), {"x"}))
+
+    def test_cycle_rejected(self):
+        self.write_manifest("a", 'extends = ["b"]\n')
+        m = self.write_manifest("b", 'extends = ["a"]\n')
+        with self.assertRaisesRegex(ManifestError, "cycle"):
+            load_profile(m, "a")
+
+    def test_unknown_key_and_relative_path_rejected(self):
+        m = self.write_manifest("a", 'pakages = {}\n')
+        with self.assertRaisesRegex(ManifestError, "unknown keys"):
+            load_profile(m, "a")
+        m = self.write_manifest("b", '[[files]]\npath = "etc/x"\ncontent = ""\n')
+        with self.assertRaisesRegex(ManifestError, "absolute"):
+            load_profile(m, "b")
+
+
+class HardwareTests(unittest.TestCase):
+    def test_desktop_amd_nvidia(self):
+        caps = capabilities({
+            "cpuinfo": "vendor_id : AuthenticAMD\nflags : svm\n",
+            "lspci": "01:00.0 VGA compatible controller [0300]: NVIDIA [10de:2684]\n"
+                     "0c:00.0 Display controller [0380]: AMD [1002:164e]\n"
+                     "00:14.0 USB controller [0c03]: Intel [8086:7ae0]\n",
+            "chassis_type": "3", "power_supplies": [], "virt": "none",
+        })
+        self.assertEqual(caps, ["cpu.vendor.amd", "cpu.virtualization", "gpu.amd", "gpu.nvidia"])
+
+    def test_empty_input(self):
+        self.assertEqual(capabilities({}), [])
+
+
+class KConfigTests(unittest.TestCase):
+    def test_set_preserves_and_is_idempotent(self):
+        src = "# c\n[General]\nfont=x\n\n[KDE]\nAnim=1\n"
+        once = kconfig.set_value(src, "KDE", "SingleClick", "false")
+        self.assertEqual(kconfig.set_value(once, "KDE", "SingleClick", "false"), once)
+        self.assertIn("# c\n[General]\nfont=x\n", once)
+        self.assertEqual(kconfig.get(once, "KDE", "SingleClick"), "false")
+        self.assertIsNone(kconfig.get(once, "General", "SingleClick"))
+
+    def test_nested_group_and_replace(self):
+        t = kconfig.set_value("", "A/B", "k", "1")
+        self.assertEqual(t, "[A][B]\nk=1\n")
+        self.assertEqual(kconfig.set_value(t, "A/B", "k", "2"), "[A][B]\nk=2\n")
+
+
+class PlanApplyTests(Sandbox):
+    def test_plan_is_deterministic(self):
+        self.assertEqual(self.plan().to_dict(), self.plan().to_dict())
+
+    def test_conditional_follows_hardware(self):
+        self.assertIn("powertop", self.plan().actions[0]["packages"])
+        data = json.loads(self.state.read_text())
+        data["hardware"] = {"chassis_type": "3"}
+        self.state.write_text(json.dumps(data))
+        self.assertNotIn("powertop", self.plan().actions[0]["packages"])
+
+    def test_apply_then_idempotent_then_rollback(self):
+        before_pkgs = self.probe().installed_packages()
+        before_kde = (self.root / "etc/xdg/kdeglobals").read_bytes()
+        t = self.apply()
+        self.assertEqual(self.plan().actions, [], "second plan must be empty")
+        self.assertIn("SingleClick=false", (self.root / "etc/xdg/kdeglobals").read_text())
+
+        tx.rollback(t, self.probe(), tx.FixtureBackend(self.probe(), self.state))
+        self.assertEqual(self.probe().installed_packages(), before_pkgs)
+        self.assertEqual((self.root / "etc/xdg/kdeglobals").read_bytes(), before_kde)
+        self.assertFalse((self.root / "etc/ushaos/release").exists())
+        self.assertFalse((self.root / planner.STATE_PATH.lstrip("/")).exists())
+        with self.assertRaises(tx.ApplyError):
+            tx.rollback(t, self.probe(), tx.FixtureBackend(self.probe(), self.state))
+
+    def test_failed_apply_is_journaled_and_rollbackable(self):
+        probe = self.probe()
+        p = planner.build(load_profile(MANIFESTS, "desktop"), probe)
+        p.actions.append({"op": "bogus"})
+        with self.assertRaises(tx.ApplyError):
+            tx.apply(p, probe, tx.FixtureBackend(probe, self.state))
+        [t] = tx.list_transactions(self.probe())
+        self.assertEqual(json.loads((t / "journal.json").read_text())["status"], "failed")
+        tx.rollback(t, self.probe(), tx.FixtureBackend(self.probe(), self.state))
+        self.assertFalse((self.root / "etc/ushaos/release").exists())
+
+    def test_incompatible_systems_refused(self):
+        data = json.loads(self.state.read_text())
+        data["os_release"] = "ID=fedora\nVARIANT_ID=workstation\nVERSION_ID=41\n"
+        data["ostree"] = True
+        self.state.write_text(json.dumps(data))
+        p = self.plan()
+        self.assertEqual(len(p.errors), 2)
+        with self.assertRaises(tx.ApplyError):
+            self.apply(p)
+
+    def test_upgrade_reports_released_packages(self):
+        self.apply()
+        m = self.write_manifest("desktop", '[target]\nmin_version = 41\n[packages]\ninstall = ["kate"]\n')
+        p = self.plan(manifests=m)
+        self.assertIn("fastfetch", p.released)
+        self.assertNotIn("kate", p.released)
+        self.assertFalse(any(a["op"] == "remove" for a in p.actions), "released packages are never removed")
+
+
+if __name__ == "__main__":
+    unittest.main()

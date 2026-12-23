@@ -1,0 +1,18 @@
+# Chameleon base layer: shared by every profile. Keep it small; anything
+# profile-specific belongs in that profile.
+schema = 1
+id = "base"
+description = "Common foundation for all UshaOS profiles"
+
+[target]
+os_id = "fedora"
+variant_id = ["kde"]
+min_version = 41
+
+[packages]
+install = ["fwupd", "flatpak"]
+
+[[files]]
+path = "/etc/ushaos/release"
+mode = "0644"
+content = "UshaOS transformation layer on Fedora KDE\n"

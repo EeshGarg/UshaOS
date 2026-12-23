@@ -1,0 +1,51 @@
+"""Hardware capability discovery.
+
+Pure functions over raw inputs (cpuinfo text, ``lspci -nn`` text, DMI chassis
+type, power-supply names, ``systemd-detect-virt`` output) so every rule is
+testable from fixtures without touching real hardware.
+"""
+
+from __future__ import annotations
+
+import re
+
+# SMBIOS chassis types that indicate a portable machine (DMTF DSP0134 7.4.1).
+PORTABLE_CHASSIS = {"8", "9", "10", "11", "14", "30", "31", "32"}
+
+# PCI vendor IDs for display controllers (class 03xx).
+GPU_VENDORS = {"8086": "intel", "1002": "amd", "10de": "nvidia"}
+
+_LSPCI_DISPLAY = re.compile(r"\[03[0-9a-f]{2}\]:.*\[([0-9a-f]{4}):[0-9a-f]{4}\]", re.I)
+
+
+def capabilities(raw: dict) -> list[str]:
+    caps: set[str] = set()
+
+    cpuinfo = raw.get("cpuinfo", "")
+    if "GenuineIntel" in cpuinfo:
+        caps.add("cpu.vendor.intel")
+    elif "AuthenticAMD" in cpuinfo:
+        caps.add("cpu.vendor.amd")
+    flags = re.search(r"^flags\s*:\s*(.*)$", cpuinfo, re.M)
+    if flags:
+        f = set(flags.group(1).split())
+        if f & {"vmx", "svm"}:
+            caps.add("cpu.virtualization")
+
+    for line in raw.get("lspci", "").splitlines():
+        m = _LSPCI_DISPLAY.search(line)
+        if m and m.group(1).lower() in GPU_VENDORS:
+            caps.add(f"gpu.{GPU_VENDORS[m.group(1).lower()]}")
+
+    supplies = raw.get("power_supplies", [])
+    if any(s.upper().startswith("BAT") for s in supplies):
+        caps.add("power.battery")
+    if str(raw.get("chassis_type", "")).strip() in PORTABLE_CHASSIS or "power.battery" in caps:
+        caps.add("chassis.portable")
+
+    virt = str(raw.get("virt", "none")).strip()
+    if virt and virt != "none":
+        caps.add("virt.guest")
+        caps.add(f"virt.{virt}")
+
+    return sorted(caps)

@@ -1,0 +1,12 @@
+{
+  "os_release": "NAME=\"Fedora Linux\"\nVERSION_ID=41\nID=fedora\nVARIANT_ID=kde\n",
+  "ostree": false,
+  "packages": ["plasma-desktop", "dnf5", "flatpak", "kate"],
+  "hardware": {
+    "cpuinfo": "vendor_id\t: GenuineIntel\nflags\t\t: fpu vme vmx sse2\n",
+    "lspci": "00:02.0 VGA compatible controller [0300]: Intel Corporation Device [8086:a7a0] (rev 04)\n",
+    "chassis_type": "10",
+    "power_supplies": ["AC", "BAT0"],
+    "virt": "kvm"
+  }
+}

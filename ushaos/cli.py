@@ -1,0 +1,109 @@
+"""Command line: ushaos [--fixture STATE --root DIR] <command>.
+
+Planning is always read-only. Changing a live system requires Linux, root, a
+compatible Fedora KDE install and an explicit --yes. Development runs use
+--fixture/--root and never touch the host.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import sys
+from pathlib import Path
+
+from . import __version__
+from . import apply as tx
+from . import plan as planner
+from .hardware import capabilities
+from .manifest import ManifestError, list_profiles, load_profile
+from .probe import FixtureProbe, LiveProbe
+
+DEFAULT_MANIFESTS = Path(__file__).resolve().parent.parent / "manifests"
+
+
+def _context(args):
+    if args.fixture:
+        if not args.root:
+            sys.exit("--fixture requires --root (a disposable fixture filesystem)")
+        probe = FixtureProbe(Path(args.fixture), Path(args.root))
+        return probe, tx.FixtureBackend(probe, Path(args.fixture)), False
+    return LiveProbe(), tx.DnfBackend(), True
+
+
+def _guard_live(args, live: bool) -> None:
+    if not live:
+        return
+    if sys.platform != "linux" or os.geteuid() != 0:
+        sys.exit("refusing: changing a live system needs root on the Fedora target (use --fixture for development)")
+    if not args.yes:
+        sys.exit("refusing: pass --yes to change this system (run 'plan' first to review)")
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(prog="ushaos", description="Deterministic Fedora KDE transformation")
+    ap.add_argument("--version", action="version", version=__version__)
+    ap.add_argument("--manifests", type=Path, default=DEFAULT_MANIFESTS)
+    ap.add_argument("--fixture", help="fixture state.json (development only)")
+    ap.add_argument("--root", help="fixture filesystem root (development only)")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    sub.add_parser("profiles", help="list available profiles")
+    sub.add_parser("hardware", help="show discovered capabilities")
+    for name in ("plan", "apply"):
+        p = sub.add_parser(name, help=f"{name} a profile" + (" (dry run)" if name == "plan" else ""))
+        p.add_argument("--profile", default="desktop")
+        p.add_argument("--json", action="store_true")
+        if name == "apply":
+            p.add_argument("--yes", action="store_true")
+    sub.add_parser("history", help="list transactions")
+    rb = sub.add_parser("rollback", help="undo a transaction (default: latest)")
+    rb.add_argument("transaction", nargs="?")
+    rb.add_argument("--yes", action="store_true")
+    args = ap.parse_args(argv)
+
+    if args.cmd == "profiles":
+        print("\n".join(list_profiles(args.manifests)))
+        return 0
+
+    probe, backend, live = _context(args)
+
+    if args.cmd == "hardware":
+        print("\n".join(capabilities(probe.hardware_raw())) or "(none)")
+        return 0
+
+    if args.cmd in ("plan", "apply"):
+        try:
+            profile = load_profile(args.manifests, args.profile)
+        except ManifestError as e:
+            print(f"manifest error: {e}", file=sys.stderr)
+            return 2
+        p = planner.build(profile, probe)
+        print(json.dumps(p.to_dict(), indent=2, sort_keys=True) if args.json else planner.summary(p))
+        if p.errors:
+            return 3
+        if args.cmd == "apply":
+            if not p.actions:
+                return 0
+            _guard_live(args, live)
+            path = tx.apply(p, probe, backend)
+            print(f"applied; transaction {path.name}")
+        return 0
+
+    if args.cmd == "history":
+        for t in tx.list_transactions(probe):
+            j = json.loads((t / "journal.json").read_text(encoding="utf-8"))
+            print(f"{t.name}  {j['status']:12} profile={j['profile']} steps={len(j['steps'])}")
+        return 0
+
+    if args.cmd == "rollback":
+        txs = tx.list_transactions(probe)
+        target = next((t for t in txs if t.name == args.transaction), None) if args.transaction else (txs[-1] if txs else None)
+        if target is None:
+            print("no such transaction", file=sys.stderr)
+            return 1
+        _guard_live(args, live)
+        for line in tx.rollback(target, probe, backend):
+            print(line)
+        return 0
+    return 1
