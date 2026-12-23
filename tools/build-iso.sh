@@ -59,7 +59,10 @@ mv "$iso" "$out/UshaOS-desktop-live-x86_64.iso"
 find "$out/kiwi-build" -maxdepth 1 -name '*.packages' -exec cp {} "$out/packages.txt" \;
 (cd "$out" && sha256sum UshaOS-desktop-live-x86_64.iso >SHA256SUMS)
 cp "$repo/image/upstream.lock.json" "$out/"
-git -C "$repo" rev-parse HEAD >"$out/ushaos-commit.txt" 2>/dev/null || true
+# Provenance is a release deliverable: the checkout is mounted read-only and
+# owned by another user, which git refuses unless that directory is allowed.
+git -c safe.directory="$repo" -C "$repo" rev-parse HEAD >"$out/ushaos-commit.txt"
+[ -s "$out/ushaos-commit.txt" ] || { echo "could not record the UshaOS commit" >&2; exit 1; }
 # Evidence for reproducibility work: compare two builds with `image.py rootfs-diff`.
 root="$out/kiwi-build/build/image-root"
 if [ -d "$root" ]; then python3 "$repo/tools/image.py" rootfs-manifest "$root" "$out/rootfs-manifest.tsv.gz"
