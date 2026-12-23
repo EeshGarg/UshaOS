@@ -38,11 +38,24 @@ descriptions have release branches up to `f45`.
 ## Release gate (not yet met)
 - Remix branding: Fedora's trademark guidelines require a remix to replace
   `fedora-logos` (e.g. with `generic-logos`) and not to present itself as
-  Fedora. Until that change is verified, no ISO is uploaded or published;
-  CI keeps only checksums, package lists, logs and screenshots.
+  Fedora. Logos: done; the image package list has `generic-logos` and no
+  `fedora-logos`. Release identity: os-release still names Fedora (from
+  `fedora-release-*`); the owner decides how the remix identifies itself.
+  Until then no ISO is uploaded or published; CI keeps only checksums,
+  package lists, logs and screenshots.
 - Owner approval for publishing a release.
 - VM verification is not physical-hardware verification.
 
+## Verified (VM, QEMU/KVM with OVMF, 2026-12-23, commit b6e99a4)
+Under both UEFI and Secure Boot with Microsoft keys, all 14 health checks
+passed: display manager, Plasma session, network, live storage, Chameleon
+convergence (an empty first plan), .LEXE runtime, desktop integration,
+bubblewrap sandbox, and installing, diagnosing and running the signed sample.
+Lesson: helpers run from systemd must live in `/usr/libexec` (SELinux
+`bin_t`); scripts under `/usr/lib` are `lib_t` and failed instantly.
+
 ## Not yet verified
-Installation to disk (Anaconda/live installer), updates on an installed
+A visual check of the desktop and branding (the screenshot showed a blanked
+text console),
+installation to disk (Anaconda/live installer), updates on an installed
 system, and physical hardware.
