@@ -19,18 +19,34 @@ qemu-system-x86_64 -machine q35,accel=$accel,smm=on -cpu max -smp 4 -m 6144 \
 	-drive if=pflash,format=raw,unit=0,readonly=on,file="$code" \
 	-drive if=pflash,format=raw,unit=1,file="$dir/vars.fd" \
 	-cdrom "$iso" -boot d -netdev user,id=n0 -device virtio-net-pci,netdev=n0 \
-	-device virtio-vga -display none -serial file:"$serial" \
+	-device virtio-vga -display none \
+	-chardev socket,id=ser0,path="$dir/serial-$mode.sock",server=on,wait=off,logfile="$serial" \
+	-serial chardev:ser0 \
 	-monitor unix:"$dir/mon.sock",server,nowait -daemonize -pidfile "$dir/qemu.pid"
 echo "booting ($mode, $accel)"
+type_serial() { printf '%s\r' "$1" | socat - UNIX-CONNECT:"$dir/serial-$mode.sock" >/dev/null 2>&1 || true; sleep "${2:-3}"; }
+diagnose() { # no verdict: log in as the live user (no password) and dump state to the serial log
+	echo "no verdict yet: collecting diagnostics over the serial console"
+	type_serial "" 2; type_serial liveuser 8
+	for c in "systemctl get-default" "systemctl is-system-running" "systemctl --failed --no-pager" \
+		"systemctl status ushaos-healthcheck --no-pager -l" \
+		"sudo journalctl -b -u ushaos-healthcheck --no-pager | tail -40" \
+		"ls -l /usr/lib/ushaos /etc/systemd/system/multi-user.target.wants" \
+		"systemctl status display-manager --no-pager -l | tail -20" "sudo journalctl -b -p err --no-pager | tail -40"; do
+		type_serial "echo '### $c'; $c" 6
+	done
+}
 verdict=
-for _ in $(seq 1 300); do  # up to 25 minutes
+for i in $(seq 1 240); do  # up to 20 minutes
 	if grep -aq "USHAOS-HEALTH: result" "$serial"; then verdict=$(grep -a "USHAOS-HEALTH: result" "$serial" | tail -1); break; fi
 	kill -0 "$(cat "$dir/qemu.pid")" 2>/dev/null || break
+	[ "$i" = 144 ] && diagnose  # 12 minutes
 	sleep 5
 done
 echo "screendump $dir/screen-$mode.ppm" | socat - UNIX-CONNECT:"$dir/mon.sock" >/dev/null 2>&1 || true
 sleep 2
 kill "$(cat "$dir/qemu.pid")" 2>/dev/null || true
 grep -a "USHAOS-HEALTH" "$serial" || true
+[ -n "$verdict" ] || sed -n '/### /,$p' "$serial" | tr -d '\000' | tail -150
 echo "verdict: ${verdict:-none (timed out or VM exited)}"
 [[ "$verdict" == *"result PASS"* ]]

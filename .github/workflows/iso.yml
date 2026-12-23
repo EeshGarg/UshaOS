@@ -41,7 +41,7 @@ jobs:
       - name: Boot test, UEFI
         run: tools/boot-test.sh out/iso/UshaOS-desktop-live-x86_64.iso out/boot uefi
       - name: Boot test, UEFI Secure Boot (Microsoft keys enrolled)
-        if: always() && steps.build.outcome == 'success'
+        # only after UEFI passes: a shared failure would just double the wait
         run: tools/boot-test.sh out/iso/UshaOS-desktop-live-x86_64.iso out/boot secureboot
       - name: Screenshots
         if: always()
