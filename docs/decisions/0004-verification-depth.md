@@ -40,6 +40,9 @@ defects that every existing test missed.
   dnf finished but the delta was never recorded, rollback derives the delta
   and prints it. Manual package changes made after such a crash would be
   included; the printout makes them visible.
-- An rpm transaction killed halfway (requested names only partly installed)
-  undoes the requested names but may leave their dependencies.
+- Resolved: an rpm transaction killed halfway (a prefix installed, often
+  dependencies without the requested name) is undone completely: the delta is
+  always derived from the journaled set. A property test kills the fixture
+  dnf after every prefix; CI SIGKILLs a real dnf transaction
+  (`tools/crash-smoke.sh`).
 - Resolved: KConfig edits keep a file's CRLF line endings.

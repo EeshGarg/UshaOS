@@ -23,7 +23,8 @@ package set. The ISO bytes are not yet bit-for-bit reproducible.
 
 ## Live session
 - **Check it**: `journalctl -b -u ushaos-healthcheck` lists every check and a
-  final `result PASS` or `FAIL`.
+  final `result PASS` or `FAIL`. On an installed system the checks that need
+  a logged-in desktop session are reported as `skip`.
 - **Chameleon**: `ushaos plan` should report no changes. On a laptop it may
   offer hardware packages (e.g. `powertop`). This is expected: the image is
   hardware-neutral.
@@ -32,8 +33,9 @@ package set. The ISO bytes are not yet bit-for-bit reproducible.
   deliberately unknown (throwaway key).
 
 ## Installing
-The live image includes Fedora's live installer. Installing to disk has not
-yet been verified for UshaOS, so do it only on a machine or VM you can wipe.
+The live image includes Fedora's live installer. CI installs it unattended
+to a virtual disk (`tools/install-test.sh`) and checks the installed system;
+until that test has passed, install only on a machine or VM you can wipe.
 
 ## Recovery and troubleshooting
 - Boot fails: in the boot menu choose the media test entry, to detect a bad
@@ -46,5 +48,6 @@ yet been verified for UshaOS, so do it only on a machine or VM you can wipe.
 
 ## Known limitations
 - VM-verified only (QEMU, UEFI and Secure Boot); no physical-hardware claims.
-- Fedora branding has not yet been replaced (release blocker).
+- Fedora's logos are replaced by `generic-logos`; the release identity
+  (`/etc/os-release` still names Fedora) awaits an owner decision (release blocker).
 - Disk installation and system updates have not been verified yet.
