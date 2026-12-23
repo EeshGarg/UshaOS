@@ -60,9 +60,17 @@ class RepositoryHygieneTests(unittest.TestCase):
     ALIAS = re.compile(r"\bp-[0-9a-f]{6}\b")
 
     def test_no_compartment_alias_committed(self):
-        files = subprocess.run(["git", "ls-files"], cwd=REPO, capture_output=True, text=True, check=True).stdout.split()
+        try:
+            files = subprocess.run(["git", "ls-files", "-z"], cwd=REPO, capture_output=True,
+                                   text=True, check=True).stdout.split("\0")
+        except (OSError, subprocess.CalledProcessError):
+            # No usable git (e.g. minimal containers): scan the whole tree, a superset.
+            files = [str(p.relative_to(REPO)) for p in REPO.rglob("*")
+                     if p.is_file() and ".git" not in p.relative_to(REPO).parts]
         leaks = []
         for f in files:
+            if not f:
+                continue
             p = REPO / f
             try:
                 text = p.read_text(encoding="utf-8")
