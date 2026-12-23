@@ -1,4 +1,5 @@
 import json
+import os
 import shutil
 import tempfile
 import unittest
@@ -87,6 +88,40 @@ class ImageTests(unittest.TestCase):
         (self.desc / "config.sh").write_text("#!/bin/bash\necho hi\n")
         with self.assertRaises(SystemExit):
             image.assemble(self.desc, self.stage)
+
+
+
+class RootfsManifestTests(unittest.TestCase):
+    """Reproducibility triage depends on the diff putting each difference
+    in the right category: a mislabelled mtime-only change would hide a
+    content change, and the reverse would send the investigation astray."""
+
+    def _tree(self, base: Path, files: dict, mtime: int) -> Path:
+        for rel, data in files.items():
+            f = base / rel
+            f.parent.mkdir(parents=True, exist_ok=True)
+            f.write_bytes(data)
+            os.utime(f, (mtime, mtime))
+        for d in [base, *(p for p in base.rglob("*") if p.is_dir())]:
+            os.utime(d, (mtime, mtime))  # creation time would differ between trees
+        return base
+
+    def test_differences_are_classified(self):
+        with tempfile.TemporaryDirectory() as td:
+            td = Path(td)
+            common = {"usr/a": b"same", "usr/b": b"same", "etc/c": b"old"}
+            a = self._tree(td / "a", {**common, "var/only-a": b"x"}, 1000)
+            b = self._tree(td / "b", {**common, "etc/c": b"new", "var/only-b": b"y"}, 1000)
+            os.utime(b / "usr/b", (2000, 2000))  # same bytes, later mtime
+            image.rootfs_manifest(a, td / "a.tsv.gz")
+            image.rootfs_manifest(b, td / "b.tsv.gz")
+            d = image.rootfs_diff(td / "a.tsv.gz", td / "b.tsv.gz")
+            self.assertEqual(d["only_a"], ["var/only-a"])
+            self.assertEqual(d["only_b"], ["var/only-b"])
+            self.assertEqual(d["content"], ["etc/c"])
+            self.assertEqual(d["mtime_only"], ["usr/b"])
+            self.assertEqual(image.rootfs_diff(td / "a.tsv.gz", td / "a.tsv.gz"),
+                             {"only_a": [], "only_b": [], "content": [], "mode": [], "mtime_only": []})
 
 
 if __name__ == "__main__":

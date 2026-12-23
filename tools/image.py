@@ -6,12 +6,18 @@ change upstream fails the build loudly instead of being silently ignored.
   python3 tools/image.py lock <dotted.key>
   python3 tools/image.py packages [--enable FEATURE ...]
   python3 tools/image.py assemble <fedora-descriptions-dir> <lexe-stage-dir>
+  python3 tools/image.py rootfs-manifest <root-dir> <out.tsv.gz>
+  python3 tools/image.py rootfs-diff <a.tsv.gz> <b.tsv.gz>
 """
 
 from __future__ import annotations
 
 import argparse
+import gzip
+import hashlib
 import json
+import os
+import stat
 import shutil
 import sys
 from pathlib import Path
@@ -121,6 +127,59 @@ def _count(path: Path, s: str) -> int:
     return n
 
 
+def rootfs_manifest(root: Path, out: Path) -> int:
+    """One line per entry: path, type, mode, size, mtime, sha256 (files) or
+    target (links). Sorted, so two builds can be compared line by line."""
+    rows = []
+    for dirpath, dirnames, filenames in os.walk(root):
+        dirnames.sort()
+        for name in dirnames + filenames:
+            p = Path(dirpath, name)
+            st = p.lstat()
+            rel = p.relative_to(root).as_posix()
+            if stat.S_ISREG(st.st_mode):
+                h = hashlib.sha256()
+                with open(p, "rb") as fh:
+                    for chunk in iter(lambda: fh.read(1 << 20), b""):
+                        h.update(chunk)
+                kind, digest = "f", h.hexdigest()
+            elif stat.S_ISLNK(st.st_mode):
+                kind, digest = "l", os.readlink(p)
+            elif stat.S_ISDIR(st.st_mode):
+                kind, digest = "d", "-"
+            else:
+                kind, digest = "o", "-"
+            rows.append("\t".join((rel, kind, f"{stat.S_IMODE(st.st_mode):o}",
+                                   str(st.st_size if kind == "f" else 0), str(int(st.st_mtime)), digest)))
+    rows.sort()
+    with gzip.open(out, "wt", encoding="utf-8", newline="\n") as fh:
+        fh.write("\n".join(rows) + "\n")
+    return len(rows)
+
+
+def _read_manifest(path: Path) -> dict[str, tuple[str, ...]]:
+    with gzip.open(path, "rt", encoding="utf-8") as fh:
+        return {f[0]: tuple(f[1:]) for f in (line.rstrip("\n").split("\t") for line in fh) if f[0]}
+
+
+def rootfs_diff(a: Path, b: Path) -> dict[str, list[str]]:
+    """Classify differences: entries only on one side, content (type, hash or
+    link target), mode, and mtime-only differences."""
+    ma, mb = _read_manifest(a), _read_manifest(b)
+    out: dict[str, list[str]] = {"only_a": sorted(ma.keys() - mb.keys()),
+                                 "only_b": sorted(mb.keys() - ma.keys()),
+                                 "content": [], "mode": [], "mtime_only": []}
+    for k in sorted(ma.keys() & mb.keys()):
+        (ka, mode_a, size_a, mt_a, h_a), (kb, mode_b, size_b, mt_b, h_b) = ma[k], mb[k]
+        if (ka, size_a, h_a) != (kb, size_b, h_b):
+            out["content"].append(k)
+        elif mode_a != mode_b:
+            out["mode"].append(k)
+        elif mt_a != mt_b:
+            out["mtime_only"].append(k)
+    return out
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser()
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -129,6 +188,13 @@ def main(argv=None) -> int:
     a = sub.add_parser("assemble")
     a.add_argument("desc")
     a.add_argument("lexe_stage")
+    m = sub.add_parser("rootfs-manifest")
+    m.add_argument("root")
+    m.add_argument("out")
+    d = sub.add_parser("rootfs-diff")
+    d.add_argument("a")
+    d.add_argument("b")
+    d.add_argument("--show", type=int, default=40, help="paths listed per category")
     args = ap.parse_args(argv)
     if args.cmd == "lock":
         v = lock()
@@ -137,6 +203,13 @@ def main(argv=None) -> int:
         print(v)
     elif args.cmd == "packages":
         print("\n".join(packages()))
+    elif args.cmd == "rootfs-manifest":
+        print(f"{rootfs_manifest(Path(args.root), Path(args.out))} entries")
+    elif args.cmd == "rootfs-diff":
+        for cat, paths in rootfs_diff(Path(args.a), Path(args.b)).items():
+            print(f"{cat}: {len(paths)}")
+            for p in paths[: args.show]:
+                print(f"  {p}")
     else:
         assemble(Path(args.desc), Path(args.lexe_stage))
     return 0

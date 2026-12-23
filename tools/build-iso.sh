@@ -60,5 +60,9 @@ find "$out/kiwi-build" -maxdepth 1 -name '*.packages' -exec cp {} "$out/packages
 (cd "$out" && sha256sum UshaOS-desktop-live-x86_64.iso >SHA256SUMS)
 cp "$repo/image/upstream.lock.json" "$out/"
 git -C "$repo" rev-parse HEAD >"$out/ushaos-commit.txt" 2>/dev/null || true
+# Evidence for reproducibility work: compare two builds with `image.py rootfs-diff`.
+root="$out/kiwi-build/build/image-root"
+if [ -d "$root" ]; then python3 "$repo/tools/image.py" rootfs-manifest "$root" "$out/rootfs-manifest.tsv.gz"
+else echo "no KIWI image-root: rootfs manifest skipped"; fi
 rm -rf "$out/kiwi-build"
 echo "== done"; cat "$out/SHA256SUMS"

@@ -60,6 +60,7 @@ jobs:
             out/iso/packages.txt
             out/iso/upstream.lock.json
             out/iso/ushaos-commit.txt
+            out/iso/rootfs-manifest.tsv.gz
             out/boot/*.log
             out/boot/*.png
             out/install/*.log
