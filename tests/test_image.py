@@ -77,7 +77,9 @@ class ImageTests(unittest.TestCase):
         root = self.desc / "root"
         for f in ("usr/bin/ushaos", "usr/bin/lexe", "usr/lib/ushaos/ushaos/cli.py",
                   "usr/lib/ushaos/manifests/profiles/desktop.toml",
-                  "usr/lib/systemd/system/ushaos-healthcheck.service", "etc"):
+                  "usr/lib/systemd/system/ushaos-healthcheck.service",
+                  "usr/lib/systemd/system-preset/80-ushaos.preset",
+                  "usr/lib/systemd/user-preset/80-ushaos.preset", "etc"):
             self.assertTrue((root / f).exists(), f)
         self.assertFalse(list(root.rglob("__pycache__")))
 

@@ -1,0 +1,2 @@
+# UshaOS: boot health check (journal + serial console)
+enable ushaos-healthcheck.service

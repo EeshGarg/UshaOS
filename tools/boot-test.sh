@@ -31,7 +31,8 @@ diagnose() { # no verdict: log in as the live user (no password) and dump state 
 	for c in "systemctl get-default" "systemctl is-system-running" "systemctl --failed --no-pager" \
 		"systemctl status ushaos-healthcheck --no-pager -l" \
 		"sudo journalctl -b -u ushaos-healthcheck --no-pager | tail -40" \
-		"ls -l /usr/lib/ushaos /etc/systemd/system/multi-user.target.wants" \
+		"systemctl is-enabled ushaos-healthcheck; systemctl --global is-enabled lexe-integrate" \
+		"cat /etc/ushaos/release; ushaos history; ushaos plan" "loginctl list-sessions --no-legend" \
 		"systemctl status display-manager --no-pager -l | tail -20" "sudo journalctl -b -p err --no-pager | tail -40"; do
 		type_serial "echo '### $c'; $c" 6
 	done

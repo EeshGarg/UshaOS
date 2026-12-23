@@ -1,0 +1,2 @@
+# UshaOS: per-user .LEXE handler registration (runtime-owned)
+enable lexe-integrate.service
