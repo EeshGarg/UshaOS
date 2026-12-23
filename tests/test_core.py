@@ -242,13 +242,16 @@ class DepBackend(tx.FixtureBackend):
     """Fixture dnf: pulls in dependencies on install and, on remove, cleans
     dependencies nothing else needs, except protected ones."""
     DEPS = {"kate": ["libkate", "libshared"], "ark": ["libshared"]}
+    WEAK = {"kate": ["codec"]}  # installed, but not cleaned on remove (dnf5)
     PROTECTED: set = set()
 
     def install(self, pkgs):
-        extra = {d for p in pkgs for d in self.DEPS.get(p, [])}
+        extra = {d for p in pkgs for d in self.DEPS.get(p, []) + self.WEAK.get(p, [])}
         super().install(set(pkgs) | extra)
 
     def remove(self, pkgs):
+        if set(pkgs) & self.PROTECTED:
+            raise tx.ApplyError("dnf remove failed: protected")
         left = self.probe.installed_packages() - set(pkgs)
         needed = {d for p in left for d in self.DEPS.get(p, [])}
         orphans = {d for p in pkgs for d in self.DEPS.get(p, [])} - needed - self.PROTECTED
@@ -269,7 +272,7 @@ class DependencyRollbackTests(Sandbox):
     def test_rollback_removes_pulled_in_dependencies(self):
         before = self.probe().installed_packages()
         t = self._apply()
-        self.assertTrue({"libkate", "libshared"} <= self.probe().installed_packages())
+        self.assertTrue({"libkate", "libshared", "codec"} <= self.probe().installed_packages())
         probe = self.probe()
         tx.rollback(t, probe, DepBackend(probe, self.state))
         self.assertEqual(self.probe().installed_packages(), before)

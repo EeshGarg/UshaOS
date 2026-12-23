@@ -184,6 +184,21 @@ def rollback(tx: Path, probe: Probe, backend, log=lambda line: None) -> list[str
             if pkgs := sorted(set(step["packages"]) & installed):
                 backend.remove(pkgs)
             installed = probe.installed_packages()
+            # dnf5 does not clean weak dependencies on remove: take the rest of
+            # the recorded delta explicitly. dnf still refuses anything that is
+            # required or protected; that is reported, not fatal.
+            if leftover := sorted(set(step.get("added", [])) & installed):
+                try:
+                    backend.remove(leftover)
+                except ApplyError:
+                    # dnf rejects the whole batch for one needed package;
+                    # retry individually so the rest still goes.
+                    for pkg in leftover:
+                        try:
+                            backend.remove([pkg])
+                        except ApplyError:
+                            pass
+                installed = probe.installed_packages()
             kept = sorted(set(step.get("added", [])) & installed)
             if kept:  # still needed or protected according to dnf; never silent
                 done.append(f"kept by dnf {' '.join(kept)}")
