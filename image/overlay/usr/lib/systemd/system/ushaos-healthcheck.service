@@ -1,0 +1,13 @@
+[Unit]
+Description=UshaOS boot health check (results in the journal and on ttyS0)
+After=graphical.target
+Wants=graphical.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/ushaos/healthcheck.sh
+TimeoutStartSec=15min
+RemainAfterExit=yes
+
+[Install]
+WantedBy=graphical.target

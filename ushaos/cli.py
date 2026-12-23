@@ -55,6 +55,9 @@ def _main(argv) -> int:
     ap.add_argument("--manifests", type=Path, default=DEFAULT_MANIFESTS)
     ap.add_argument("--fixture", help="fixture state.json (development only)")
     ap.add_argument("--root", help="fixture filesystem root (development only)")
+    ap.add_argument("--no-hardware", action="store_true",
+                    help="plan for no particular machine (image builds); hardware-conditional "
+                         "packages are left to the first plan on the real machine")
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("profiles", help="list available profiles")
     sub.add_parser("hardware", help="show discovered capabilities")
@@ -89,7 +92,8 @@ def _main(argv) -> int:
         except ManifestError as e:
             print(f"manifest error: {e}", file=sys.stderr)
             return 2
-        p = planner.build(profile, probe, set(args.enable), set(args.disable))
+        p = planner.build(profile, probe, set(args.enable), set(args.disable),
+                          hardware=not args.no_hardware)
         print(json.dumps(p.to_dict(), indent=2, sort_keys=True) if args.json else planner.summary(p))
         if p.errors:
             return 3

@@ -1,0 +1,16 @@
+{
+  "fedora_release": 45,
+  "base_profile": "KDE-Desktop-Live",
+  "kiwi_descriptions": {
+    "url": "https://forge.fedoraproject.org/releng/fedora-kiwi-descriptions.git",
+    "branch": "f45",
+    "commit": "daf359394913068f4fc18a8b7aafc404caeb8257"
+  },
+  "lexe": {
+    "url": "https://github.com/EeshGarg/.lexe.git",
+    "branch": "main",
+    "commit": "331b09111fe34a8ba9f1fd1c7322c940ec5e5e63",
+    "version": "0.1.0",
+    "sample": "examples/native/cli-hello"
+  }
+}

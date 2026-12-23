@@ -1,0 +1,10 @@
+[Unit]
+Description=Register the .LEXE file handler for this user (runtime-owned)
+ConditionPathExists=/usr/bin/lexe
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/lexe integrate
+
+[Install]
+WantedBy=default.target

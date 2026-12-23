@@ -96,8 +96,11 @@ def _unmanageable(probe: Probe, path: str) -> str | None:
 
 
 def build(profile: Profile, probe: Probe, enable: set[str] = frozenset(),
-          disable: set[str] = frozenset()) -> Plan:
-    hw = capabilities(probe.hardware_raw())
+          disable: set[str] = frozenset(), hardware: bool = True) -> Plan:
+    # hardware=False plans for no particular machine: an image build must not
+    # bake in the build host's capabilities. Hardware-conditional packages are
+    # then left to the first plan on the real machine.
+    hw = capabilities(probe.hardware_raw()) if hardware else []
     prev = _previous_state(probe)
     # Features persist across runs once enabled, until explicitly disabled.
     features = (set(profile.features) | set(prev.get("features", [])) | set(enable)) - set(disable)
@@ -110,7 +113,7 @@ def build(profile: Profile, probe: Probe, enable: set[str] = frozenset(),
     for f in sorted((set(profile.features) | set(enable)) - known):
         plan.errors.append(f"unknown feature {f!r}; this profile offers: {', '.join(sorted(known)) or 'none'}")
     for f in sorted(features):
-        missing = [c for c in FEATURE_REQUIRES.get(f, []) if c not in hw]
+        missing = [c for c in FEATURE_REQUIRES.get(f, []) if hardware and c not in hw]
         if missing:
             plan.errors.append(f"feature {f!r} needs {', '.join(missing)}, which this system lacks")
 

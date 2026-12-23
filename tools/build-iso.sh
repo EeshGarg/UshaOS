@@ -1,0 +1,60 @@
+#!/bin/bash
+# Build the UshaOS live ISO from pinned upstream sources.
+# Runs as root inside a disposable, privileged Fedora container (CI). Never on
+# a workstation: it installs build tooling and needs loop/mount privileges.
+#
+#   USHAOS_DISPOSABLE_BUILD=1 tools/build-iso.sh <output-dir>
+set -euo pipefail
+[ "${USHAOS_DISPOSABLE_BUILD:-}" = 1 ] || { echo "refusing: set USHAOS_DISPOSABLE_BUILD=1 in a disposable build container" >&2; exit 2; }
+[ -f /run/.containerenv ] || [ -f /.dockerenv ] || { echo "refusing: not inside a container" >&2; exit 2; }
+[ "$(id -u)" = 0 ] || { echo "refusing: needs root inside the container" >&2; exit 2; }
+
+repo=$(cd "$(dirname "$0")/.." && pwd)
+out=$(mkdir -p "$1" && cd "$1" && pwd)
+work=${USHAOS_WORK:-/var/tmp/ushaos-iso}
+lock() { python3 "$repo/tools/image.py" lock "$1"; }
+rm -rf "$work" && mkdir -p "$work"
+
+echo "== build tooling"
+dnf -y -q install python3 git kiwi kiwi-systemdeps distribution-gpg-keys \
+	cmake ninja-build gcc-c++ make pkgconf-pkg-config gtk3-devel libsodium-devel
+
+fetch() { # fetch <dir> <url> <commit>: exact commit or fail
+	git init -q "$1" && git -C "$1" fetch -q --depth 1 "$2" "$3" && git -C "$1" checkout -q FETCH_HEAD
+	[ "$(git -C "$1" rev-parse HEAD)" = "$3" ] || { echo "pinned commit mismatch for $2" >&2; exit 1; }
+}
+fetch "$work/desc" "$(lock kiwi_descriptions.url)" "$(lock kiwi_descriptions.commit)"
+fetch "$work/lexe" "$(lock lexe.url)" "$(lock lexe.commit)"
+
+echo "== .LEXE runtime $(lock lexe.version) at $(lock lexe.commit)"
+cmake -S "$work/lexe" -B "$work/lexe-build" -G Ninja -DCMAKE_BUILD_TYPE=Release -DLEXE_BUILD_GUI=ON >/dev/null
+cmake --build "$work/lexe-build" --target lexe lexe-ui lexe-builder
+stage=$work/lexe-stage
+install -Dm755 -t "$stage/usr/bin" "$work/lexe-build/lexe" "$work/lexe-build/lexe-ui" "$work/lexe-build/lexe-builder"
+install -Dm644 "$work/lexe/packaging/lexe-builder.desktop" "$stage/usr/share/applications/lexe-builder.desktop"
+install -Dm644 "$work/lexe/LICENSE" "$stage/usr/share/licenses/lexe/LICENSE"
+
+echo "== .LEXE sample, signed with a throwaway key (an unknown publisher, by design)"
+sample=$work/lexe/$(lock lexe.sample)
+make -s -C "$sample"
+key=$(mktemp -d)/sample-key.json
+"$work/lexe-build/lexe" keygen "$key" >/dev/null
+"$work/lexe-build/lexe" build "$sample" -o "$stage/usr/share/ushaos/samples/cli-hello.lexe" --key "$key" >/dev/null
+rm -rf "$(dirname "$key")"
+
+echo "== assemble UshaOS description"
+python3 "$repo/tools/image.py" assemble "$work/desc" "$stage"
+
+echo "== kiwi"
+cd "$work/desc"
+./kiwi-build --kiwi-file=UshaOS.kiwi --image-type=iso --image-profile=Desktop-Live --output-dir="$out/kiwi"
+
+iso=$(find "$out/kiwi-build" -maxdepth 1 -name '*.iso' | head -1)
+[ -n "$iso" ] || { echo "no ISO produced" >&2; exit 1; }
+mv "$iso" "$out/UshaOS-desktop-live-x86_64.iso"
+find "$out/kiwi-build" -maxdepth 1 -name '*.packages' -exec cp {} "$out/packages.txt" \;
+(cd "$out" && sha256sum UshaOS-desktop-live-x86_64.iso >SHA256SUMS)
+cp "$repo/image/upstream.lock.json" "$out/"
+git -C "$repo" rev-parse HEAD >"$out/ushaos-commit.txt" 2>/dev/null || true
+rm -rf "$out/kiwi-build"
+echo "== done"; cat "$out/SHA256SUMS"

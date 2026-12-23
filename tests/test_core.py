@@ -326,6 +326,14 @@ class DependencyRollbackTests(Sandbox):
 
 
 class FeatureTests(Sandbox):
+    def test_hardware_neutral_plan_for_image_builds(self):
+        p = planner.build(load_profile(MANIFESTS, "desktop"), self.probe(), {"lexe"}, hardware=False)
+        self.assertEqual(p.errors, [])
+        installs = p.actions[0]["packages"]
+        self.assertNotIn("powertop", installs, "build-host hardware must not leak into an image")
+        self.assertIn("bubblewrap", installs)
+        self.assertFalse(any(c.startswith(("cpu.", "gpu.", "virt.", "chassis.")) for c in p.capabilities))
+
     def test_userns_capability(self):
         self.assertIn("kernel.userns", capabilities({"max_user_namespaces": "63000"}))
         self.assertNotIn("kernel.userns", capabilities({"max_user_namespaces": "0"}))

@@ -1,0 +1,78 @@
+import json
+import shutil
+import tempfile
+import unittest
+from pathlib import Path
+
+from tools import image
+from ushaos.manifest import load_profile
+
+REPO = Path(__file__).resolve().parent.parent
+
+LIVE = '''<image>
+	<preferences profiles="LiveInstall" arch="x86_64">
+		<type image="iso" publisher="Fedora Project" kernelcmdline="quiet rhgb"/>
+	</preferences>
+	<preferences profiles="LiveInstall" arch="aarch64">
+		<type image="iso" publisher="Fedora Project" kernelcmdline="quiet rhgb"/>
+	</preferences>
+</image>
+'''
+
+
+class ImageTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        d = self.desc = self.tmp / "desc"
+        (d / "components").mkdir(parents=True)
+        (d / "root" / "etc").mkdir(parents=True)
+        (d / "Fedora.kiwi").write_text('<image schemaversion="7.4" name="Fedora">\n'
+                                       '\t<packages type="bootstrap">\n\t</packages>\n</image>\n')
+        (d / "components" / "liveinstall.xml").write_text(LIVE)
+        (d / "config.sh").write_text("#!/bin/bash\necho hi\n\nexit 0\n")
+        self.stage = self.tmp / "stage"
+        (self.stage / "usr" / "bin").mkdir(parents=True)
+        (self.stage / "usr" / "bin" / "lexe").write_text("")
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp)
+
+    def test_image_packages_make_the_profile_plan_empty(self):
+        p = load_profile(REPO / "manifests", "desktop")
+        pkgs = set(image.packages())
+        self.assertLessEqual(p.install, pkgs)
+        self.assertTrue({"bubblewrap", "libsodium", "python3"} <= pkgs)
+        self.assertNotIn("powertop", pkgs, "hardware conditionals belong to the real machine")
+        self.assertEqual(image.packages(), sorted(pkgs), "deterministic order")
+
+    def test_lock_pins_full_commits(self):
+        lock = image.lock()
+        for k in ("kiwi_descriptions", "lexe"):
+            self.assertRegex(lock[k]["commit"], r"^[0-9a-f]{40}$")
+
+    def test_assemble_layers_on_upstream(self):
+        image.assemble(self.desc, self.stage)
+        top = (self.desc / "UshaOS.kiwi").read_text()
+        self.assertIn('name="UshaOS"', top)
+        self.assertIn("this://./ushaos/ushaos.xml", top)
+        live = (self.desc / "components" / "liveinstall.xml").read_text()
+        self.assertEqual(live.count("console=ttyS0"), 1, "serial console on x86_64 only")
+        self.assertNotIn("Fedora Project", live)
+        cfg = (self.desc / "config.sh").read_text()
+        self.assertTrue(cfg.endswith("fi\n\nexit 0\n"))
+        self.assertIn("/usr/lib/ushaos/image-config.sh", cfg)
+        root = self.desc / "root"
+        for f in ("usr/bin/ushaos", "usr/bin/lexe", "usr/lib/ushaos/ushaos/cli.py",
+                  "usr/lib/ushaos/manifests/profiles/desktop.toml",
+                  "usr/lib/systemd/system/ushaos-healthcheck.service", "etc"):
+            self.assertTrue((root / f).exists(), f)
+        self.assertFalse(list(root.rglob("__pycache__")))
+
+    def test_assemble_fails_loudly_when_upstream_changes(self):
+        (self.desc / "config.sh").write_text("#!/bin/bash\necho hi\n")
+        with self.assertRaises(SystemExit):
+            image.assemble(self.desc, self.stage)
+
+
+if __name__ == "__main__":
+    unittest.main()

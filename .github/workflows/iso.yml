@@ -1,0 +1,60 @@
+name: iso
+# Builds the UshaOS live ISO from pinned upstream sources in a disposable,
+# privileged Fedora container, then boots it in QEMU under UEFI and under
+# Secure Boot and waits for the in-image health check verdict.
+# The ISO itself is not uploaded until the release gate (remix branding and
+# owner approval) is met: only checksums, manifests, logs and screenshots.
+on:
+  push:
+    branches: [main, "rapid-fire/**"]
+    paths: [image/**, tools/build-iso.sh, tools/boot-test.sh, tools/image.py, ushaos/**, manifests/**, .github/workflows/iso.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: iso-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  iso:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - name: Free runner disk
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/boost
+          df -h /
+      - name: Build ISO (disposable privileged Fedora 45 container)
+        run: |
+          mkdir -p out
+          docker run --rm --privileged -v /dev:/dev -v "$PWD:/src:ro" -v "$PWD/out:/out" \
+            -e USHAOS_DISPOSABLE_BUILD=1 -e USHAOS_WORK=/out/work \
+            registry.fedoraproject.org/fedora:45 bash /src/tools/build-iso.sh /out/iso 2>&1 | tee build.log
+          sudo rm -rf out/work
+          ls -la out/iso && cat out/iso/SHA256SUMS
+      - name: Boot tooling
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq qemu-system-x86 ovmf socat imagemagick
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Boot test, UEFI
+        run: tools/boot-test.sh out/iso/UshaOS-desktop-live-x86_64.iso out/boot uefi
+      - name: Boot test, UEFI Secure Boot (Microsoft keys enrolled)
+        if: success() || failure()
+        run: tools/boot-test.sh out/iso/UshaOS-desktop-live-x86_64.iso out/boot secureboot
+      - name: Screenshots
+        if: always()
+        run: for f in out/boot/*.ppm; do [ -f "$f" ] && convert "$f" "${f%.ppm}.png"; done; true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: iso-evidence
+          retention-days: 14
+          path: |
+            build.log
+            out/iso/SHA256SUMS
+            out/iso/packages.txt
+            out/iso/upstream.lock.json
+            out/iso/ushaos-commit.txt
+            out/boot/*.log
+            out/boot/*.png

@@ -1,0 +1,49 @@
+#!/bin/bash
+# UshaOS boot health check. Read the results with:
+#   journalctl -b -u ushaos-healthcheck
+# Each check prints "USHAOS-HEALTH: <name> ok|FAIL ..."; the last line is the
+# verdict. Copies go to the first serial port when present (VM boot tests).
+set -u
+say() {
+	echo "USHAOS-HEALTH: $*"
+	{ [ -w /dev/ttyS0 ] && echo "USHAOS-HEALTH: $*" >/dev/ttyS0; } 2>/dev/null || true
+}
+fails=0
+log=$(mktemp)
+check() {
+	local name=$1; shift
+	if "$@" >"$log" 2>&1; then
+		say "$name ok $(head -c 160 "$log" | tr '\n' ' ')"
+	else
+		say "$name FAIL $(tail -c 400 "$log" | tr '\n' ' ')"
+		fails=$((fails + 1))
+	fi
+}
+wait_for() { # wait_for <seconds> <command...>
+	local end=$((SECONDS + $1)); shift
+	until "$@"; do [ $SECONDS -ge $end ] && return 1; sleep 3; done
+}
+session_user() { loginctl list-users --no-legend 2>/dev/null | awk '$2 != "root" {print $2; exit}'; }
+as_user() { local u; u=$(session_user); [ -n "$u" ] || { echo "no desktop session user"; return 1; }
+	runuser -u "$u" -- env XDG_RUNTIME_DIR="/run/user/$(id -u "$u")" "$@"; }
+
+. /etc/os-release
+say "begin $PRETTY_NAME, kernel $(uname -r), $(systemd-detect-virt 2>/dev/null || echo unknown-virt)"
+check uefi test -d /sys/firmware/efi
+check secure-boot sh -c 'mokutil --sb-state 2>/dev/null || echo "state unknown"'
+check display-manager wait_for 120 systemctl is-active --quiet display-manager.service
+check plasma-session wait_for 180 pgrep -x plasmashell
+check network wait_for 60 sh -c 'nmcli -t -f STATE general | grep -Eq "^connected"'
+check storage sh -c 'findmnt -no SOURCE,FSTYPE / && f=/var/tmp/ushaos-hc.$$ && echo ok >"$f" && rm "$f"'
+check chameleon-converged sh -c 'ushaos plan | tee /dev/stderr | grep -q "no changes"'
+check chameleon-hardware ushaos hardware
+check lexe-runtime sh -c 'test -x /usr/bin/lexe && test -x /usr/bin/lexe-ui && echo /usr/bin/lexe'
+check lexe-integration wait_for 120 as_user lexe integrate --verify
+check sandbox as_user bwrap --ro-bind / / --unshare-all --die-with-parent true
+check lexe-sample-install as_user lexe install /usr/share/ushaos/samples/cli-hello.lexe --yes --trust
+sample_run() { as_user lexe run org.lexe.examples.cli-tool -- 16 | grep -F "sqrt(16) = 4.000000"; }
+check lexe-doctor as_user lexe doctor
+check lexe-sample-run sample_run
+if [ "$fails" -eq 0 ]; then say "result PASS"; else say "result FAIL ($fails failed)"; fi
+rm -f "$log"
+exit "$fails"
