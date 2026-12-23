@@ -44,6 +44,11 @@ check lexe-sample-install as_user lexe install /usr/share/ushaos/samples/cli-hel
 sample_run() { as_user lexe run org.lexe.examples.cli-tool -- 16 | grep -F "sqrt(16) = 4.000000"; }
 check lexe-doctor as_user lexe doctor
 check lexe-sample-run sample_run
+if [ "$fails" -ne 0 ]; then  # enough context to diagnose from the serial log alone
+	say "default target: $(systemctl get-default)"
+	systemctl --failed --no-legend --plain 2>&1 | while read -r line; do say "failed unit: $line"; done
+	journalctl -b -p err --no-pager -o short-monotonic 2>&1 | tail -40 | while read -r line; do say "err: $line"; done
+fi
 if [ "$fails" -eq 0 ]; then say "result PASS"; else say "result FAIL ($fails failed)"; fi
 rm -f "$log"
 exit "$fails"

@@ -1,7 +1,8 @@
 [Unit]
 Description=UshaOS boot health check (results in the journal and on ttyS0)
-After=graphical.target
-Wants=graphical.target
+# Starts with the base system, not after graphical.target: if the desktop
+# never comes up, the check must still run and say why.
+After=multi-user.target
 
 [Service]
 Type=oneshot
@@ -10,4 +11,4 @@ TimeoutStartSec=15min
 RemainAfterExit=yes
 
 [Install]
-WantedBy=graphical.target
+WantedBy=multi-user.target
