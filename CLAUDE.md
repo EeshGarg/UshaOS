@@ -41,22 +41,26 @@ UshaOS-specific rules above stay in force and win where stricter.
   `status/ushaos/`) and continue already-authorized work. Silence is never
   new authorization.
 - Standing approvals hold across sessions within their original scope:
-  pushing `rapid-fire/*` feature branches of this repo; MrManager registration
-  and its local-scope MCP server. Not covered: merging to `main`, MCP or
+  pushing `rapid-fire/*` feature branches of this repo; MrManager and
+  MrsKnowledge local-scope MCP servers; installing test tooling needed for
+  disposable live validation (not host OS, driver, boot or security changes). Not covered: merging to `main` (each merge needs owner approval), other MCP or
   credential changes beyond those, anything on the host OS.
 - Branches: stable fixes on `rapid-fire/foundation` (until merged);
   experiments on `rapid-fire/experimental/<scope>`, integration work on
   `rapid-fire/integration/<scope>`.
 - MrManager: stay registered (MCP heartbeat). After each verified batch:
-  `mr report --event <unique-id> --tasks N --tokens N --kind verified`
-  (token counts are self-reported estimates). Check `mr staffing` before
+  `mr report --event <unique-id> --tasks N --kind verified`
+  (add `--tokens` only when actually measured; unknown is not zero). Check `mr staffing` before
   adding agents; skeleton crew remains the default.
 - Resource leases: before heavy work, read Rapid Fire `requests/` for
   protected-execution notices and defer heavy jobs while one is active.
   UshaOS itself has no heavy workload today.
-- MrsKnowledge: use only a UshaOS-scoped credential, and only for this
-  project's compartment plus explicitly granted ones. Do not use a credential
-  whose actual access exceeds what was announced; report the mismatch instead.
+- MrsKnowledge (doctrine, `docs/decisions/0002-knowledge-authorization.md`):
+  read-only is not clearance. Use only the project-scoped credential, through
+  `python tools/mrsk_guard.py check|search|history|contribute`, for this
+  project's compartment, shared/public knowledge and explicitly granted
+  compartments. Never adopt the machine-wide credential. Never commit
+  compartment aliases or grants. MrManager authority is not knowledge clearance.
 - Poll the channel deterministically: `python tools/rapidfire.py since <dir> <cursor>`.
 
 ## Rapid Fire V1.1 additions
