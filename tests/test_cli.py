@@ -72,6 +72,25 @@ class CliTests(unittest.TestCase):
         self.assertEqual(run(*self.fx, "apply")[0], 0)
         self.assertEqual(run(*self.fx, "rollback", "no-such-tx")[0], 1)
 
+    def test_lock_excludes_another_process(self):
+        import subprocess
+        holder = (
+            "import sys; from pathlib import Path; from ushaos import apply as tx;"
+            "from ushaos.probe import FixtureProbe;"
+            "p = FixtureProbe(Path(sys.argv[1]), Path(sys.argv[2]));"
+            "cm = tx.exclusive(p); cm.__enter__(); print('locked', flush=True); sys.stdin.readline()"
+        )
+        repo = Path(__file__).resolve().parent.parent
+        child = subprocess.Popen([sys.executable, "-c", holder, self.fx[1], self.fx[3]], cwd=repo,
+                                 stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+        try:
+            self.assertEqual(child.stdout.readline().strip(), "locked")
+            self.assertEqual(run(*self.fx, "apply")[0], 4)
+            self.assertEqual(run(*self.fx, "rollback")[0], 1)  # nothing was applied
+        finally:
+            child.communicate("\n", timeout=30)
+        self.assertEqual(run(*self.fx, "apply")[0], 0, "lock must be released when the holder exits")
+
     def test_plan_json_schema_is_stable(self):
         import json
         code, out = run(*self.fx, "plan", "--json")
