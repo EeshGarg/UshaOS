@@ -60,6 +60,16 @@ identity: the Welcome Center names Fedora Linux (from os-release) and the
 installer icon is the Fedora mark (from Anaconda). These belong to the
 owner's release-identity decision above.
 
+## Reproducibility (measured 2026-12-23)
+Two CI builds from identical image inputs (b6e99a4, 7eebe8d), about an hour
+apart: identical `packages.txt` (2207 RPMs), different ISO SHA-256. Limits:
+- Package set: pinned descriptions do not pin repository state. Fedora has no
+  official dated repository snapshots for current releases, so the package
+  set is reproducible only within one repository update window.
+- Bytes: unmeasured causes are likely timestamps, filesystem and ISO UUIDs,
+  and the rpm database. Making them deterministic (e.g. SOURCE_DATE_EPOCH) is
+  open work; diff two root filesystems first rather than guessing.
+
 ## Not yet verified
 installation to disk (Anaconda/live installer), updates on an installed
 system, and physical hardware.

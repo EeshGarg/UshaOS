@@ -18,8 +18,12 @@ tools/boot-test.sh out/iso/UshaOS-desktop-live-x86_64.iso out/boot uefi
 ```
 Outputs: the ISO, `SHA256SUMS`, `packages.txt` (every RPM in the image),
 `upstream.lock.json` (exact Fedora description and .LEXE commits) and
-`ushaos-commit.txt`. Building twice from the same commits gives the same
-package set. The ISO bytes are not yet bit-for-bit reproducible.
+`ushaos-commit.txt`. The descriptions and .LEXE are pinned, but Fedora's
+package repositories are not: they publish updates continuously, so a later
+build from the same commits can pick up newer packages. Two builds an hour
+apart had identical package lists (2207 RPMs) but different ISO bytes; the
+ISO is not bit-for-bit reproducible. Compare `packages.txt` to see what a
+rebuild changed.
 
 ## Live session
 - **Check it**: `journalctl -b -u ushaos-healthcheck` lists every check and a
