@@ -54,6 +54,34 @@ class CliTests(unittest.TestCase):
             cli._guard_live(argparse.Namespace(yes=True), live=True)  # allowed
         cli._guard_live(argparse.Namespace(yes=False), live=False)  # fixtures never guarded
 
+    def test_exit_code_contract(self):
+        """0 ok, 1 refused or not found, 2 manifest error, 3 incompatible, 4 apply failed."""
+        from ushaos import apply as tx
+        from ushaos.probe import FixtureProbe
+        self.assertEqual(run(*self.fx, "profiles")[0], 0)
+        self.assertEqual(run(*self.fx, "plan")[0], 0)
+        self.assertEqual(run(*self.fx, "rollback")[0], 1)  # nothing to roll back
+        self.assertEqual(run(*self.fx, "plan", "--profile", "nope")[0], 2)
+        code, out = run(*self.fx, "plan", "--enable", "lxe")
+        self.assertEqual(code, 3)
+        self.assertIn("unknown feature 'lxe'", out)
+        probe = FixtureProbe(self.tmp / "fx" / "state.json", self.tmp / "fx" / "root")
+        with tx.exclusive(probe):  # another transaction holds the lock
+            self.assertEqual(run(*self.fx, "apply")[0], 4)
+        self.assertEqual(run(*self.fx, "history")[1], "", "the refused apply must leave no transaction")
+        self.assertEqual(run(*self.fx, "apply")[0], 0)
+        self.assertEqual(run(*self.fx, "rollback", "no-such-tx")[0], 1)
+
+    def test_plan_json_schema_is_stable(self):
+        import json
+        code, out = run(*self.fx, "plan", "--json")
+        self.assertEqual(code, 0)
+        doc = json.loads(out)
+        self.assertEqual(sorted(doc), ["actions", "capabilities", "errors", "features", "layers",
+                                       "plan_id", "profile", "released_packages"])
+        self.assertRegex(doc["plan_id"], r"^[0-9a-f]{16}$")
+        self.assertEqual({a["op"] for a in doc["actions"]}, {"install", "file", "kde"})
+
     def test_fixture_requires_root(self):
         self.assertNotEqual(run("--fixture", "x.json", "plan")[0], 0)
 

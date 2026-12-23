@@ -30,6 +30,23 @@ Run with `python3 -m ushaos` from a checkout; needs only Python 3.11+
 
 Refused targets: non-Fedora, non-KDE variants, versions below the profile
 minimum, and image-based (ostree) systems.
+UshaOS manages regular files only, and refuses symlinked targets.
+
+**Crash recovery:** if apply or rollback is interrupted, run
+`ushaos rollback --yes` again. Rollback resumes from the journal, and every
+undo step is safe to repeat. If dnf refuses to remove a dependency that is
+still needed, rollback reports it as "kept by dnf" rather than dropping it
+silently.
+
+**Exit codes:**
+
+| Code | Meaning |
+|------|---------|
+| 0 | Success, or nothing to do |
+| 1 | Refused (not root, no `--yes`) or the transaction was not found |
+| 2 | Manifest error, or invalid command line |
+| 3 | Incompatible system or feature (the plan lists why) |
+| 4 | Apply or rollback failed, or another transaction is running |
 
 ## Development
 
@@ -37,6 +54,7 @@ Never run `apply` on a development machine. Use fixtures or a disposable VM:
 
 ```
 python -m unittest discover -s tests -t .
+USHAOS_PROP_SCALE=20 python -m unittest tests.test_properties   # long soak
 python -m ushaos --fixture COPY/state.json --root COPY/root plan
 ```
 

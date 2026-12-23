@@ -104,6 +104,11 @@ def build(profile: Profile, probe: Probe, enable: set[str] = frozenset(),
     caps = sorted(set(hw) | {f"feature.{f}" for f in features})
     plan = Plan(profile.id, list(profile.layers), caps, compatibility(profile, probe))
     plan.features = sorted(features)
+    # A misspelt feature would otherwise be remembered and silently do nothing.
+    known = set(FEATURE_REQUIRES) | {c.capability[len("feature."):] for c in profile.conditionals
+                                     if c.capability.startswith("feature.")}
+    for f in sorted((set(profile.features) | set(enable)) - known):
+        plan.errors.append(f"unknown feature {f!r}; this profile offers: {', '.join(sorted(known)) or 'none'}")
     for f in sorted(features):
         missing = [c for c in FEATURE_REQUIRES.get(f, []) if c not in hw]
         if missing:

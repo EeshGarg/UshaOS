@@ -43,12 +43,15 @@ def capabilities(raw: dict) -> list[str]:
     if str(raw.get("chassis_type", "")).strip() in PORTABLE_CHASSIS or "power.battery" in caps:
         caps.add("chassis.portable")
 
+    # ASCII digits only: str.isdigit() accepts "²", which int() rejects.
     userns = str(raw.get("max_user_namespaces", "")).strip()
-    if userns.isdigit() and int(userns) > 0:
+    if re.fullmatch(r"[0-9]+", userns) and int(userns) > 0:
         caps.add("kernel.userns")
 
+    # systemd-detect-virt prints a lower-case identifier; anything else is
+    # not trusted to become a capability name.
     virt = str(raw.get("virt", "none")).strip()
-    if virt and virt != "none":
+    if virt != "none" and re.fullmatch(r"[a-z0-9][a-z0-9-]*", virt):
         caps.add("virt.guest")
         caps.add(f"virt.{virt}")
 

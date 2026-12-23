@@ -18,6 +18,7 @@ from unittest import mock
 from ushaos import apply as tx
 from ushaos import kconfig
 from ushaos import plan as planner
+from ushaos.hardware import capabilities
 from ushaos.manifest import ManifestError, load_profile
 from ushaos.probe import FixtureProbe
 from tests.test_core import DepBackend
@@ -399,7 +400,51 @@ class CrashEverywhere(unittest.TestCase):
 
 
 # --------------------------------------------------------------------------
-# Planner determinism and safety
+# Hardware discovery
+
+CAP = __import__("re").compile(r"^[a-z0-9]+(\.[a-z0-9-]+)+$")
+HW_LINES = [
+    "vendor_id\t: GenuineIntel", "vendor_id\t: AuthenticAMD", "flags\t\t: fpu vmx sse",
+    "flags : svm", "flags:", "00:02.0 VGA compatible controller [0300]: Intel [8086:46a6]",
+    "01:00.0 3D controller [0302]: NVIDIA [10de:25a0] (rev a1)",
+    "03:00.0 Display controller [0380]: AMD [1002:73bf]", "00:1f.3 Audio device [0403]: Intel [8086:51c8]",
+    "[0300]: [zzzz:0000]", "", "\u00b2", "\x00", "BAT0",
+]
+
+
+def hw_text(r):
+    return "\n".join(r.choice(HW_LINES) + "".join(r.choice(NOISY + "\u00b2\u0663") for _ in range(r.randrange(3)))
+                     for _ in range(r.randrange(6)))
+
+
+class HardwareProperties(unittest.TestCase):
+    def test_capabilities_total_and_well_formed(self):
+        """Any probe output yields a sorted list of well-formed capability
+        names; garbage never becomes a capability a manifest could match."""
+        r = rng("hardware")
+        noise = lambda: "".join(r.choice(NOISY + "\u00b2\u0663kvm0-9") for _ in range(r.randrange(6)))
+        for case in range(800 * SCALE):
+            raw = {
+                "cpuinfo": hw_text(r), "lspci": hw_text(r),
+                "chassis_type": r.choice(["3", "10", " 9\n", "", "\u0663", noise()]),
+                "power_supplies": [r.choice(["BAT0", "AC", "ucsi-source-psy", "bat1", noise()])
+                                   for _ in range(r.randrange(3))],
+                "virt": r.choice(["none", "kvm", "oracle", "wsl", "", "kvm\n", noise()]),
+                "max_user_namespaces": r.choice(["0", "63000", "", "-1", "\u00b2", "\u0663", noise()]),
+            }
+            for k in [k for k in raw if r.random() < 0.15]:
+                del raw[k]  # probes may lack any input
+            ctx = f"seed={SEED} case={case} raw={raw!r}"
+            try:
+                caps = capabilities(raw)
+            except Exception as e:  # pragma: no cover
+                self.fail(f"{type(e).__name__}: {e} {ctx}")
+            self.assertEqual(caps, sorted(set(caps)), ctx)
+            bad = [c for c in caps if not CAP.match(c)]
+            self.assertEqual(bad, [], ctx)
+            self.assertEqual(capabilities(dict(raw)), caps)
+
+
 
 
 class PlannerProperties(unittest.TestCase):
