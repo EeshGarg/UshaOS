@@ -4,7 +4,7 @@
       Atomically writes <channel-dir>/<UTC>-ushaos-<id>-<slug>.<ext> with a
       unique id. Never overwrites an existing file.
   python tools/rapidfire.py since <channel-dir> <cursor-file>
-      Lists files (sorted) newer than the cursor, then advances the cursor.
+      Lists files not seen before (sorted), then records them in the cursor.
 
 The channel is shared by every participating agent: post only sanitized text.
 """
@@ -30,14 +30,16 @@ def post(channel: Path, kind: str, slug: str, src: Path) -> Path:
 
 
 def since(channel: Path, cursor: Path) -> list[str]:
-    last = cursor.read_text().strip() if cursor.is_file() else ""
+    """Cursor = the set of files already seen (path order spans directories,
+    so a single high-water mark would miss new files in earlier folders)."""
+    seen = set(cursor.read_text(encoding="utf-8").split("\n")) if cursor.is_file() else set()
     files = sorted(str(p.relative_to(channel)).replace("\\", "/")
                    for p in channel.rglob("*") if p.is_file() and not p.name.startswith("."))
-    new = [f for f in files if f > last] if last else files
-    if files:
-        cursor.write_text(files[-1])
+    new = [f for f in files if f not in seen]
+    tmp = cursor.with_name(cursor.name + ".tmp")
+    tmp.write_text("\n".join(files), encoding="utf-8")
+    os.replace(tmp, cursor)
     return new
-
 
 if __name__ == "__main__":
     cmd, *a = sys.argv[1:]
