@@ -1,0 +1,42 @@
+# UshaOS DevOps
+
+## Tracks and branches
+- A, stable: `rapid-fire/foundation`. B, harmonization:
+  `rapid-fire/harmonization/<scope>`. C, experimental:
+  `rapid-fire/experimental/<scope>` (the ISO pipeline lives on
+  `rapid-fire/experimental/iso` until a boot test passes).
+- Nothing merges to `main` without owner approval. Commit logical units
+  promptly: no empty commits, no artificial fragmentation.
+
+## Verification
+| Gate | Where | Command |
+|------|-------|---------|
+| Unit, property, CLI | CI: Ubuntu/Windows, Python 3.11/3.13 | `python -m unittest discover -s tests -t .` |
+| Fedora container | CI (`fedora` job) | same, plus a read-only live plan |
+| Live apply/rollback | CI (`live-fedora-kde`) | `tools/vm-smoke.sh` in a disposable container |
+| Soak | CI daily (`soak`), local on demand | `USHAOS_PROP_SCALE=20 python -m unittest tests.test_properties` |
+| ISO build and boot | CI (`iso`) | `tools/build-iso.sh`, `tools/boot-test.sh` (UEFI, Secure Boot) |
+
+Untested work is never reported as verified. A VM boot is not
+physical-hardware verification.
+
+## Compute placement
+- Development workstation: coordination and the ~1 min unit suite only.
+  Never builds images, never runs apply/rollback live.
+- ISO builds: free GitHub-hosted runners, in a disposable privileged
+  container. Cost: none (public repository).
+- MrLAN fleet workers (within their operating windows): the dispatcher runs npm jobs on
+  Windows workers only, so no UshaOS job is eligible today. Re-check when
+  Linux/container jobs are supported. Never claim distribution from
+  connectivity alone.
+
+## Storage
+- Images, VM disks and build output never enter git (`.gitignore`).
+- CI keeps evidence (checksums, package lists, logs, screenshots) for 14
+  days. ISOs are not uploaded until the release gate (ADR 0005).
+- Repository today: about 1 MB including history.
+
+## Release gate (ISO)
+Remix branding verified; boot test PASS under UEFI and Secure Boot; checksums
+and package manifest; known limitations documented (`docs/iso.md`); owner
+approval. Only then publish.

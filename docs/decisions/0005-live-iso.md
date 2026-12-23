@@ -1,0 +1,46 @@
+# 0005: Live ISO built with Fedora's own KIWI descriptions
+
+Status: accepted (experimental track), 2026-12-23
+
+## Context
+The owner mandate moves UshaOS from a transformation tool toward a bootable,
+reproducible distribution. Fedora builds its KDE live media with KIWI from
+`fedora-kiwi-descriptions`, which moved from Pagure (now a read-only snapshot)
+to `forge.fedoraproject.org/releng/fedora-kiwi-descriptions`. Fedora 41, the
+original target, is past end of life. The registry lists 42 to 46; the
+descriptions have release branches up to `f45`.
+
+## Decision
+- **Base**: Fedora 45's `KDE-Desktop-Live` profile, used unforked from a pinned
+  commit (`image/upstream.lock.json`). UshaOS adds one profile,
+  `Desktop-Live`, and makes only exact, counted edits
+  (`tools/image.py`). If upstream changes, the build fails loudly rather than
+  drifting silently.
+- **Configuration**: the image *is* the Chameleon `desktop` profile. It is
+  applied in the build chroot through the normal journaled `ushaos apply`
+  with `--no-hardware`, so build-host capabilities never enter the image. The
+  image's package list is derived from the manifest, so the in-chroot plan has
+  no package actions (no network dnf inside the build). A booted system's
+  first `ushaos plan` must be empty; hardware-conditional packages are offered
+  then.
+- **Build**: `tools/build-iso.sh`, only in a disposable privileged Fedora
+  container (refuses elsewhere); CI on free GitHub runners (`iso` workflow).
+- **Verification**: QEMU boot under UEFI and under Secure Boot with Microsoft
+  keys enrolled. The in-image `ushaos-healthcheck` reports each check
+  (display manager, Plasma session, network, storage, Chameleon convergence,
+  .LEXE runtime/integration/sandbox/sample) to the journal and the serial
+  console. CI passes only on `result PASS`.
+- **Kernel command line**: x86_64 adds `console=ttyS0,115200 console=tty0`,
+  so a VM can be verified headless. The local display stays the primary console.
+
+## Release gate (not yet met)
+- Remix branding: Fedora's trademark guidelines require a remix to replace
+  `fedora-logos` (e.g. with `generic-logos`) and not to present itself as
+  Fedora. Until that change is verified, no ISO is uploaded or published;
+  CI keeps only checksums, package lists, logs and screenshots.
+- Owner approval for publishing a release.
+- VM verification is not physical-hardware verification.
+
+## Not yet verified
+Installation to disk (Anaconda/live installer), updates on an installed
+system, and physical hardware.

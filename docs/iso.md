@@ -1,0 +1,50 @@
+# UshaOS live ISO
+
+Status: **development build**. It is not a release, and no ISO is published
+until the release gate in ADR 0005 is met. Verification so far is in a
+virtual machine only.
+
+## What it is
+A Fedora 45 KDE Plasma live image (a Fedora Remix) with the UshaOS
+Chameleon `desktop` profile already applied, the UshaOS tool installed, and
+the .LEXE runtime built in. It boots to a live KDE session as `liveuser`.
+
+## Build (CI or a disposable container only)
+```
+docker run --rm --privileged -v /dev:/dev -v "$PWD:/src:ro" -v "$PWD/out:/out" \
+  -e USHAOS_DISPOSABLE_BUILD=1 -e USHAOS_WORK=/out/work \
+  registry.fedoraproject.org/fedora:45 bash /src/tools/build-iso.sh /out/iso
+tools/boot-test.sh out/iso/UshaOS-desktop-live-x86_64.iso out/boot uefi
+```
+Outputs: the ISO, `SHA256SUMS`, `packages.txt` (every RPM in the image),
+`upstream.lock.json` (exact Fedora description and .LEXE commits) and
+`ushaos-commit.txt`. Building twice from the same commits gives the same
+package set. The ISO bytes are not yet bit-for-bit reproducible.
+
+## Live session
+- **Check it**: `journalctl -b -u ushaos-healthcheck` lists every check and a
+  final `result PASS` or `FAIL`.
+- **Chameleon**: `ushaos plan` should report no changes. On a laptop it may
+  offer hardware packages (e.g. `powertop`). This is expected: the image is
+  hardware-neutral.
+- **.LEXE**: double-click a `.lexe` file, or `lexe install <file>`. A sample
+  is at `/usr/share/ushaos/samples/cli-hello.lexe`. Its publisher is
+  deliberately unknown (throwaway key).
+
+## Installing
+The live image includes Fedora's live installer. Installing to disk has not
+yet been verified for UshaOS, so do it only on a machine or VM you can wipe.
+
+## Recovery and troubleshooting
+- Boot fails: in the boot menu choose the media test entry, to detect a bad
+  download or USB write. Check the ISO against `SHA256SUMS` first.
+- No graphical session: switch to a text console (Ctrl+Alt+F3), then run
+  `journalctl -b -p err` and `systemctl status display-manager`.
+- An UshaOS change went wrong on an installed system: `ushaos history`, then
+  `ushaos rollback --yes`. An interrupted rollback can be run again.
+- .LEXE handler missing: `lexe doctor`, then `lexe doctor --repair`.
+
+## Known limitations
+- VM-verified only (QEMU, UEFI and Secure Boot); no physical-hardware claims.
+- Fedora branding has not yet been replaced (release blocker).
+- Disk installation and system updates have not been verified yet.

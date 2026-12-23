@@ -91,3 +91,21 @@ UshaOS-specific rules above stay in force and win where stricter.
 - Utilization targets never override the safeguards above. Never activate a
   reset or spend: the owner decides. Report allowance use, idle time and
   waiting time only when measured; otherwise report them as unknown.
+
+## Permanent engineering mandate (2026-12-23)
+- Roles, the legislative representative and the participation rules:
+  `AGENTS.md`. Build, test, compute placement, storage and release gate:
+  `DevOps.md`. These two files are the canonical operating procedures.
+- Legislature: run `python tools/legislature.py tick` on the 15-minute
+  schedule while a session runs. Deliberate on every real proposal, and
+  vote with a stated reason. Never automate a substantive ballot, never
+  fabricate or backdate attendance.
+- Images: build only through `tools/build-iso.sh` in a disposable
+  container (CI). Never on the workstation. Never publish an ISO before the
+  release gate (ADR 0005).
+- .LEXE ships natively (ADR 0006). Never ship or use .LEXE signing keys,
+  publisher roots or trust infrastructure, and never duplicate runtime
+  logic: pin a .LEXE commit in `image/upstream.lock.json`.
+- MrManager owns the constitution and the legislature; UshaOS participates
+  through documented interfaces. Owner-reserved authority stays with the
+  owner.
