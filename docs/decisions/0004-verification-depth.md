@@ -42,4 +42,4 @@ defects that every existing test missed.
   included; the printout makes them visible.
 - An rpm transaction killed halfway (requested names only partly installed)
   undoes the requested names but may leave their dependencies.
-- KConfig edits normalize CRLF line endings to LF.
+- Resolved: KConfig edits keep a file's CRLF line endings.

@@ -149,6 +149,17 @@ class KConfigProperties(unittest.TestCase):
                         and set(after) - set(before) <= {"", header, f"{k}={v}"})
             self.assertTrue(replaced or inserted, "unrelated lines changed: " + ctx)
 
+    def test_crlf_files_keep_their_line_endings(self):
+        r = rng("kconfig-crlf")
+        for case in range(200 * SCALE):
+            doc = random_doc(r).replace("\n", "\r\n")
+            if "\r\n" not in doc:
+                continue  # an empty file has no line-ending style to keep
+            g, k, v = r.choice(GROUPS), r.choice(KEYS), r.choice(VALUES)
+            out = kconfig.set_value(doc, g, k, v)
+            self.assertNotIn("\n", out.replace("\r\n", ""), f"seed={SEED} case={case} {doc!r}")
+            self.assertEqual(kconfig.get(out, g, k), v)
+
     def test_accepted_settings_always_converge(self):
         """Whatever validate() accepts must read back exactly; otherwise a
         plan containing it would never become empty."""

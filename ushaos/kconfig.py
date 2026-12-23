@@ -41,6 +41,7 @@ def get(text: str, group: str, key: str) -> str | None:
 def set_value(text: str, group: str, key: str, value: str) -> str:
     validate(group, key, value)
     header = _header(group)
+    nl = "\r\n" if "\r\n" in text else "\n"  # keep the file's line endings
     lines = text.splitlines()
     current, group_end, found_group = None, None, False
     for i, line in enumerate(lines):
@@ -55,7 +56,7 @@ def set_value(text: str, group: str, key: str, value: str) -> str:
         if current == header:
             if "=" in s and not s.startswith("#") and s.split("=", 1)[0].strip() == key:
                 lines[i] = f"{key}={value}"
-                return "\n".join(lines) + "\n"
+                return nl.join(lines) + nl
             if s:
                 group_end = i + 1
     if found_group:
@@ -64,4 +65,4 @@ def set_value(text: str, group: str, key: str, value: str) -> str:
         if lines and lines[-1].strip():
             lines.append("")
         lines += [header, f"{key}={value}"]
-    return "\n".join(lines) + "\n"
+    return nl.join(lines) + nl
