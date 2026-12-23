@@ -73,7 +73,7 @@ class ImageTests(unittest.TestCase):
         self.assertNotIn("Fedora Project", live)
         cfg = (self.desc / "config.sh").read_text()
         self.assertTrue(cfg.endswith("fi\n\nexit 0\n"))
-        self.assertIn("/usr/lib/ushaos/image-config.sh", cfg)
+        self.assertIn("/usr/libexec/ushaos/image-config.sh", cfg)
         root = self.desc / "root"
         for f in ("usr/bin/ushaos", "usr/bin/lexe", "usr/lib/ushaos/ushaos/cli.py",
                   "usr/lib/ushaos/manifests/profiles/desktop.toml",

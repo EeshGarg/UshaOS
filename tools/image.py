@@ -100,11 +100,13 @@ def assemble(desc: Path, lexe_stage: Path) -> None:
                     ignore=shutil.ignore_patterns("__pycache__"))
     shutil.copytree(REPO / "manifests", lib / "manifests", dirs_exist_ok=True)
     shutil.copytree(lexe_stage, root, dirs_exist_ok=True)
-    for exe in ("usr/bin/ushaos", "usr/lib/ushaos/image-config.sh", "usr/lib/ushaos/healthcheck.sh"):
+    # Helper executables live in /usr/libexec (SELinux bin_t), so services
+    # running them get Fedora's unconfined service domain, as intended.
+    for exe in ("usr/bin/ushaos", "usr/libexec/ushaos/image-config.sh", "usr/libexec/ushaos/healthcheck.sh"):
         (root / exe).chmod(0o755)
     # 4. Hook UshaOS's configuration into the image's config.sh, before its final exit.
     hook = ('\n# UshaOS layer\nif [[ "$kiwi_profiles" == *"' + PROFILE + '"* ]]; then\n'
-            '\t/usr/lib/ushaos/image-config.sh\nfi\n\nexit 0\n')
+            '\t/usr/libexec/ushaos/image-config.sh\nfi\n\nexit 0\n')
     cfg = desc / "config.sh"
     text = cfg.read_text(encoding="utf-8")
     if not text.endswith("\nexit 0\n"):

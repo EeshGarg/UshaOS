@@ -9,13 +9,15 @@ say() {
 	{ [ -w /dev/ttyS0 ] && echo "USHAOS-HEALTH: $*" >/dev/ttyS0; } 2>/dev/null || true
 }
 fails=0
-log=$(mktemp)
+# Output is captured in a variable, not a temp file: a confined service
+# context may not write /tmp, and a failed redirect would skip the check.
 check() {
-	local name=$1; shift
-	if "$@" >"$log" 2>&1; then
-		say "$name ok $(head -c 160 "$log" | tr '\n' ' ')"
+	local name=$1 out rc; shift
+	out=$("$@" 2>&1); rc=$?
+	if [ "$rc" -eq 0 ]; then
+		say "$name ok $(printf '%s' "$out" | head -c 160 | tr '\n' ' ')"
 	else
-		say "$name FAIL $(tail -c 400 "$log" | tr '\n' ' ')"
+		say "$name FAIL (exit $rc) $(printf '%s' "$out" | tail -c 400 | tr '\n' ' ')"
 		fails=$((fails + 1))
 	fi
 }
@@ -50,5 +52,4 @@ if [ "$fails" -ne 0 ]; then  # enough context to diagnose from the serial log al
 	journalctl -b -p err --no-pager -o short-monotonic 2>&1 | tail -40 | while read -r line; do say "err: $line"; done
 fi
 if [ "$fails" -eq 0 ]; then say "result PASS"; else say "result FAIL ($fails failed)"; fi
-rm -f "$log"
 exit "$fails"
