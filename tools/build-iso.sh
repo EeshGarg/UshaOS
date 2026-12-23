@@ -45,9 +45,13 @@ rm -rf "$(dirname "$key")"
 echo "== assemble UshaOS description"
 python3 "$repo/tools/image.py" assemble "$work/desc" "$stage"
 
-echo "== kiwi"
+echo "== kiwi $(kiwi-ng --version 2>&1 | head -1)"
 cd "$work/desc"
-./kiwi-build --kiwi-file=UshaOS.kiwi --image-type=iso --image-profile=Desktop-Live --output-dir="$out/kiwi"
+# Same invocation as upstream's kiwi-build, minus its --color-output flag,
+# which this KIWI release rejects. Labels come from Fedora's own generator.
+read -r -a iso_args <<<"$(./scripts/fedora-live-iso-label-generator UshaOS.kiwi Desktop-Live --output-kiwi-args)"
+kiwi-ng --type=iso --profile=Desktop-Live --kiwi-file=UshaOS.kiwi system build \
+	--description "$work/desc" --target-dir "$out/kiwi-build" "${iso_args[@]}"
 
 iso=$(find "$out/kiwi-build" -maxdepth 1 -name '*.iso' | head -1)
 [ -n "$iso" ] || { echo "no ISO produced" >&2; exit 1; }

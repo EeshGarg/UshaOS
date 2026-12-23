@@ -25,6 +25,7 @@ jobs:
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/boost
           df -h /
       - name: Build ISO (disposable privileged Fedora 45 container)
+        id: build
         run: |
           mkdir -p out
           docker run --rm --privileged -v /dev:/dev -v "$PWD:/src:ro" -v "$PWD/out:/out" \
@@ -40,7 +41,7 @@ jobs:
       - name: Boot test, UEFI
         run: tools/boot-test.sh out/iso/UshaOS-desktop-live-x86_64.iso out/boot uefi
       - name: Boot test, UEFI Secure Boot (Microsoft keys enrolled)
-        if: success() || failure()
+        if: always() && steps.build.outcome == 'success'
         run: tools/boot-test.sh out/iso/UshaOS-desktop-live-x86_64.iso out/boot secureboot
       - name: Screenshots
         if: always()
