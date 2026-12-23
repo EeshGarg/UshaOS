@@ -27,7 +27,10 @@ PROFILE = "Desktop-Live"
 FEATURES = ("lexe",)
 # Image-only packages: the tool's own runtime, and .LEXE's runtime libraries
 # (the .LEXE binaries themselves come from the pinned build, not from RPMs).
-IMAGE_PACKAGES = ("python3", "gtk3", "libsodium", "bubblewrap", "mokutil")
+IMAGE_PACKAGES = ("python3", "gtk3", "libsodium", "bubblewrap", "mokutil", "generic-logos")
+# Fedora's trademark guidelines: a remix replaces Fedora's logos and does not
+# present itself as Fedora. generic-logos provides system-logos instead.
+FEDORA_BRANDED = ("fedora-logos", "fedora-logos-httpd", "plasma-welcome-fedora")
 
 
 def lock() -> dict:
@@ -50,6 +53,7 @@ def packages(features=FEATURES) -> list[str]:
 def profile_xml(features=FEATURES) -> str:
     base = lock()["base_profile"]
     pkgs = "".join(f"\t\t<package name={quoteattr(p)}/>\n" for p in packages(features))
+    pkgs += "".join(f"\t\t<ignore name={quoteattr(p)}/>\n" for p in FEDORA_BRANDED)
     return (
         "<image>\n\t<profiles>\n"
         f"\t\t<profile name=\"{PROFILE}\" description=\"UshaOS KDE live image (a Fedora Remix)\">\n"

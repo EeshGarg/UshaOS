@@ -45,6 +45,13 @@ class ImageTests(unittest.TestCase):
         self.assertNotIn("powertop", pkgs, "hardware conditionals belong to the real machine")
         self.assertEqual(image.packages(), sorted(pkgs), "deterministic order")
 
+    def test_remix_replaces_fedora_branding(self):
+        xml = image.profile_xml()
+        self.assertIn('<package name="generic-logos"/>', xml)
+        for p in ("fedora-logos", "plasma-welcome-fedora"):
+            self.assertIn(f'<ignore name="{p}"/>', xml)
+            self.assertNotIn(f'<package name="{p}"/>', xml)
+
     def test_lock_pins_full_commits(self):
         lock = image.lock()
         for k in ("kiwi_descriptions", "lexe"):
