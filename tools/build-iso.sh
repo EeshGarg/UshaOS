@@ -49,8 +49,8 @@ echo "== kiwi $(kiwi-ng --version 2>&1 | head -1)"
 cd "$work/desc"
 # Same invocation as upstream's kiwi-build, minus its --color-output flag,
 # which this KIWI release rejects. Labels come from Fedora's own generator.
-read -r -a iso_args <<<"$(./scripts/fedora-live-iso-label-generator UshaOS.kiwi Desktop-Live --output-kiwi-args)"
-kiwi-ng --type=iso --profile=Desktop-Live --kiwi-file=UshaOS.kiwi system build \
+read -r -a iso_args <<<"$(./scripts/fedora-live-iso-label-generator UshaOS.kiwi KDE-Desktop-Live --output-kiwi-args)"
+kiwi-ng --type=iso --profile=KDE-Desktop-Live --kiwi-file=UshaOS.kiwi system build \
 	--description "$work/desc" --target-dir "$out/kiwi-build" "${iso_args[@]}"
 
 iso=$(find "$out/kiwi-build" -maxdepth 1 -name '*.iso' | head -1)

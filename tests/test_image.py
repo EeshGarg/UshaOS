@@ -51,6 +51,13 @@ class ImageTests(unittest.TestCase):
         self.assertNotIn("<ignore", xml, "KIWI 11.1.31 + dnf5 fail with excludes")
         self.assertNotIn('<package name="fedora-logos"/>', xml)
 
+    def test_layer_uses_fedoras_profile_name(self):
+        # upstream config.sh sets up the KDE live session by matching "KDE" in
+        # the profile name; a new name silently skipped it (no desktop).
+        xml = image.profile_xml()
+        self.assertIn('profiles="KDE-Desktop-Live"', xml)
+        self.assertNotIn("<profile ", xml)
+
     def test_lock_pins_full_commits(self):
         lock = image.lock()
         for k in ("kiwi_descriptions", "lexe"):

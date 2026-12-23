@@ -12,10 +12,12 @@ descriptions have release branches up to `f45`.
 
 ## Decision
 - **Base**: Fedora 45's `KDE-Desktop-Live` profile, used unforked from a pinned
-  commit (`image/upstream.lock.json`). UshaOS adds one profile,
-  `Desktop-Live`, and makes only exact, counted edits
-  (`tools/image.py`). If upstream changes, the build fails loudly rather than
-  drifting silently.
+  commit (`image/upstream.lock.json`). UshaOS adds its packages to that same
+  profile rather than defining a new one: upstream `config.sh` configures the
+  live session by matching profile names, and a new name (`Desktop-Live`)
+  silently skipped the KDE live session setup. Upstream files are changed only
+  by exact, counted edits (`tools/image.py`), so an upstream change fails the
+  build loudly instead of drifting silently.
 - **Configuration**: the image *is* the Chameleon `desktop` profile. It is
   applied in the build chroot through the normal journaled `ushaos apply`
   with `--no-hardware`, so build-host capabilities never enter the image. The

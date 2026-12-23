@@ -23,7 +23,10 @@ sys.path.insert(0, str(REPO))
 from ushaos.manifest import load_profile  # noqa: E402
 
 LOCK = REPO / "image" / "upstream.lock.json"
-PROFILE = "Desktop-Live"
+# UshaOS adds to Fedora's own KDE live profile instead of defining a new one:
+# upstream config.sh configures the live session by matching profile names
+# ("KDE", "Live", "Desktop"), and the ISO label generator knows this name.
+PROFILE = "KDE-Desktop-Live"
 FEATURES = ("lexe",)
 # Image-only packages: the tool's own runtime, and .LEXE's runtime libraries
 # (the .LEXE binaries themselves come from the pinned build, not from RPMs).
@@ -53,12 +56,11 @@ def packages(features=FEATURES) -> list[str]:
 
 
 def profile_xml(features=FEATURES) -> str:
-    base = lock()["base_profile"]
+    if lock()["base_profile"] != PROFILE:
+        raise SystemExit("upstream.lock.json base_profile must match tools/image.py PROFILE")
     pkgs = "".join(f"\t\t<package name={quoteattr(p)}/>\n" for p in packages(features))
     return (
-        "<image>\n\t<profiles>\n"
-        f"\t\t<profile name=\"{PROFILE}\" description=\"UshaOS KDE live image (a Fedora Remix)\">\n"
-        f"\t\t\t<requires profile=\"{base}\"/>\n\t\t</profile>\n\t</profiles>\n"
+        "<image>\n\t<!-- UshaOS layer (a Fedora Remix) on Fedora's KDE live profile -->\n"
         f"\t<packages type=\"image\" patternType=\"plusRecommended\" profiles=\"{PROFILE}\">\n"
         f"{pkgs}\t</packages>\n</image>\n"
     )
