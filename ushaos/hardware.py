@@ -43,7 +43,7 @@ def capabilities(raw: dict) -> list[str]:
     if str(raw.get("chassis_type", "")).strip() in PORTABLE_CHASSIS or "power.battery" in caps:
         caps.add("chassis.portable")
 
-    # ASCII digits only: str.isdigit() accepts "²", which int() rejects.
+    # ASCII digits only: str.isdigit() accepts "Â²", which int() rejects.
     userns = str(raw.get("max_user_namespaces", "")).strip()
     if re.fullmatch(r"[0-9]+", userns) and int(userns) > 0:
         caps.add("kernel.userns")
