@@ -210,6 +210,20 @@ class PlanApplyTests(Sandbox):
         self.state.write_text(json.dumps(data))
         self.assertTrue(any("40" in e for e in self.plan().errors))
 
+    def test_planning_scales_to_a_real_package_count(self):
+        """A Fedora KDE install has about 3000 RPMs. Planning stays well under
+        a second (generous bound: a 5x regression on a slow CI runner fails)."""
+        import time
+        data = json.loads(self.state.read_text())
+        data["packages"] = sorted(set(data["packages"]) | {f"pkg-{i:04d}" for i in range(3000)})
+        self.state.write_text(json.dumps(data))
+        profile = load_profile(MANIFESTS, "desktop")
+        t0 = time.perf_counter()
+        for _ in range(10):
+            planner.build(profile, self.probe())
+        per_plan = (time.perf_counter() - t0) / 10
+        self.assertLess(per_plan, 0.5, f"{per_plan:.3f}s per plan")
+
     def test_upgrade_reports_released_packages(self):
         self.apply()
         m = self.write_manifest("desktop", '[target]\nmin_version = 41\n[packages]\ninstall = ["kate"]\n')
