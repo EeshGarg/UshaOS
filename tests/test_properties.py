@@ -309,8 +309,20 @@ class ManifestFuzz(unittest.TestCase):
                 if p.errors:
                     outcomes["incompatible"] += 1
                     continue
+                # Safety invariants: only declared removals, only declared paths.
+                for a in p.actions:
+                    if a["op"] == "remove":
+                        self.assertLessEqual(set(a["packages"]), profile.remove, ctx)
                 probe = env.probe()
                 t = tx.apply(p, probe, env.backend(probe))
+                declared = {x.lstrip("/") for x in profile.files} | {
+                    f"etc/xdg/{f}" for (f, _, _) in profile.kde} | {planner.STATE_PATH.lstrip("/")}
+                tree_before, tree_after = original[0], env.snapshot()[0]
+                changed = {k for k in tree_before.keys() | tree_after.keys()
+                           if tree_before.get(k) != tree_after.get(k)}
+                strays = {k for k in changed - declared
+                          if not any(d.startswith(k + "/") for d in declared)}
+                self.assertEqual(strays, set(), "touched undeclared paths: " + ctx)
                 again = planner.build(profile, env.probe())
                 self.assertEqual(again.actions, [], "plan did not converge: " + ctx)
                 tx.rollback(t, env.probe(), env.backend())
