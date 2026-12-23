@@ -113,7 +113,6 @@ def _main(argv) -> int:
             return 1
         _guard_live(args, live)
         with tx.exclusive(probe):
-            lines = tx.rollback(target, probe, backend)
-        print("\n".join(lines))
+            tx.rollback(target, probe, backend, log=lambda line: print(line, flush=True))
         return 0
     return 1

@@ -164,7 +164,7 @@ def list_transactions(probe: Probe) -> list[Path]:
     return sorted(p for p in d.iterdir() if (p / "journal.json").is_file()) if d.is_dir() else []
 
 
-def rollback(tx: Path, probe: Probe, backend) -> list[str]:
+def rollback(tx: Path, probe: Probe, backend, log=lambda line: None) -> list[str]:
     journal = json.loads((tx / "journal.json").read_text(encoding="utf-8"))
     if journal["status"] == "rolled-back":
         raise ApplyError("transaction already rolled back")
@@ -191,6 +191,7 @@ def rollback(tx: Path, probe: Probe, backend) -> list[str]:
             keep = probe.requires_closure(ours & protected_roots, ours)
             if keep:
                 done.append(f"kept protected {' '.join(sorted(keep))}")
+                log(done[-1])
             if pkgs := sorted(ours - keep):
                 backend.remove(pkgs)
             if pkgs := sorted(set(removed) - installed):
@@ -202,6 +203,7 @@ def rollback(tx: Path, probe: Probe, backend) -> list[str]:
             elif target.exists():
                 target.unlink()
         done.append(f"undo {op} {step.get('path') or ' '.join(step['packages'])}")
+        log(done[-1])
     journal["status"] = "rolled-back"
     atomic_write(tx / "journal.json", json.dumps(journal, indent=2).encode())
     return done

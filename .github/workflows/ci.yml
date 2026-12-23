@@ -50,4 +50,12 @@ jobs:
           dnf -y swap fedora-release-identity-container fedora-release-identity-kde
           grep -E '^(ID|VARIANT_ID|VERSION_ID)=' /etc/os-release
           grep -qx 'VARIANT_ID=kde' /etc/os-release
+      - name: Diagnostics - where dnf5 gets protected packages
+        run: |
+          ls -la /etc/dnf/protected.d /usr/share/dnf5/protected.d 2>&1 || true
+          grep -rH . /etc/dnf/protected.d /usr/share/dnf5/protected.d 2>/dev/null || true
+          dnf --dump-main-config 2>/dev/null | grep -i protect || true
       - run: USHAOS_DISPOSABLE_VM=1 bash tools/vm-smoke.sh desktop
+      - name: Diagnostics - protected sources after apply
+        if: always()
+        run: grep -rH . /etc/dnf/protected.d /usr/share/dnf5/protected.d 2>/dev/null || true
