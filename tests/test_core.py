@@ -2,6 +2,7 @@ import json
 import shutil
 import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 
 from ushaos import apply as tx
@@ -231,6 +232,26 @@ class PlanApplyTests(Sandbox):
         self.assertIn("fastfetch", p.released)
         self.assertNotIn("kate", p.released)
         self.assertFalse(any(a["op"] == "remove" for a in p.actions), "released packages are never removed")
+
+
+
+class SourceDateEpochTests(Sandbox):
+    """Image builds pin transaction timestamps; a pinned clock must never make
+    two transactions share (and overwrite) one journal."""
+
+    def test_pinned_epoch_names_the_transaction_deterministically(self):
+        with mock.patch.dict("os.environ", {"SOURCE_DATE_EPOCH": "1766500000"}):
+            t = self.apply()
+        self.assertTrue(t.name.startswith("20251223T142640000000Z-"), t.name)
+
+    def test_colliding_transaction_is_refused_untouched(self):
+        with mock.patch.dict("os.environ", {"SOURCE_DATE_EPOCH": "1766500000"}):
+            first = self.apply()
+            tx.rollback(first, self.probe(), tx.FixtureBackend(self.probe(), self.state))
+            journal = (first / "journal.json").read_bytes()
+            with self.assertRaises(tx.ApplyError):
+                self.apply()
+        self.assertEqual((first / "journal.json").read_bytes(), journal)
 
 
 if __name__ == "__main__":

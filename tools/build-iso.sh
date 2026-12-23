@@ -42,6 +42,9 @@ key=$(mktemp -d)/sample-key.json
 "$work/lexe-build/lexe" build "$sample" -o "$stage/usr/share/ushaos/samples/cli-hello.lexe" --key "$key" >/dev/null
 rm -rf "$(dirname "$key")"
 
+# Reproducible-builds convention: timestamps UshaOS writes come from its commit.
+SOURCE_DATE_EPOCH=$(git -c safe.directory="$repo" -C "$repo" log -1 --format=%ct)
+export SOURCE_DATE_EPOCH
 echo "== assemble UshaOS description"
 python3 "$repo/tools/image.py" assemble "$work/desc" "$stage"
 

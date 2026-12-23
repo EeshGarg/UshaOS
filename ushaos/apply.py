@@ -99,14 +99,24 @@ def exclusive(probe: Probe):
 
 
 def _now() -> str:
-    return datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
+    """Transaction timestamp. SOURCE_DATE_EPOCH (the reproducible-builds
+    convention) pins it, so an image build journals identical bytes."""
+    epoch = os.environ.get("SOURCE_DATE_EPOCH", "")
+    when = (datetime.fromtimestamp(int(epoch), timezone.utc) if epoch.isascii() and epoch.isdigit()
+            else datetime.now(timezone.utc))
+    return when.strftime("%Y%m%dT%H%M%S%fZ")
 
 
 def apply(plan: Plan, probe: Probe, backend) -> Path:
     if plan.errors:
         raise ApplyError("plan has compatibility errors; refusing to apply")
     tx = probe.path(f"{TX_DIR}/{_now()}-{plan.id}")
-    (tx / "backup").mkdir(parents=True)
+    tx.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        tx.mkdir()
+    except FileExistsError:  # only possible with a pinned SOURCE_DATE_EPOCH
+        raise ApplyError(f"transaction {tx.name} already exists; unset SOURCE_DATE_EPOCH") from None
+    (tx / "backup").mkdir()
     journal = {"plan_id": plan.id, "profile": plan.profile, "status": "running", "steps": []}
 
     def save():

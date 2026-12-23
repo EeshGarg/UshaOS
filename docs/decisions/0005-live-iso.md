@@ -66,9 +66,14 @@ apart: identical `packages.txt` (2207 RPMs), different ISO SHA-256. Limits:
 - Package set: pinned descriptions do not pin repository state. Fedora has no
   official dated repository snapshots for current releases, so the package
   set is reproducible only within one repository update window.
-- Bytes: unmeasured causes are likely timestamps, filesystem and ISO UUIDs,
-  and the rpm database. Making them deterministic (e.g. SOURCE_DATE_EPOCH) is
-  open work; diff two root filesystems first rather than guessing.
+- Bytes, measured with root filesystem manifests (`image.py rootfs-diff`,
+  builds e5a143e and 46d2c45, 238,319 entries): 72 content and 14 path
+  differences, about 20,000 mtime-only. UshaOS's own share is fixed: the
+  build transaction is named from `SOURCE_DATE_EPOCH` (the UshaOS commit
+  time), and its bytecode is checked-hash. Intended: the .LEXE sample is
+  signed with a fresh throwaway key each build. Upstream (Fedora/KIWI), left
+  as is: machine-id-named boot entries, initramfs, rpm and dnf databases and
+  logs, font and SGML caches, `etc/brlapi.key`, and file mtimes.
 
 ## Not yet verified
 installation to disk (Anaconda/live installer), updates on an installed

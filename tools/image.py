@@ -111,8 +111,12 @@ def assemble(desc: Path, lexe_stage: Path) -> None:
     for exe in ("usr/bin/ushaos", "usr/libexec/ushaos/image-config.sh", "usr/libexec/ushaos/healthcheck.sh"):
         (root / exe).chmod(0o755)
     # 4. Hook UshaOS's configuration into the image's config.sh, before its final exit.
+    # KIWI does not pass the build environment into the chroot: a reproducible
+    # build's SOURCE_DATE_EPOCH is written into the hook itself.
+    epoch = os.environ.get("SOURCE_DATE_EPOCH", "")
+    env = f"SOURCE_DATE_EPOCH={epoch} " if epoch.isascii() and epoch.isdigit() else ""
     hook = ('\n# UshaOS layer\nif [[ "$kiwi_profiles" == *"' + PROFILE + '"* ]]; then\n'
-            '\t/usr/libexec/ushaos/image-config.sh\nfi\n\nexit 0\n')
+            f'\t{env}/usr/libexec/ushaos/image-config.sh\nfi\n\nexit 0\n')
     cfg = desc / "config.sh"
     text = cfg.read_text(encoding="utf-8")
     if not text.endswith("\nexit 0\n"):

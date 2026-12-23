@@ -15,6 +15,8 @@ pk = [a for a in acts if a["op"] in ("install", "remove")]
 sys.exit(f"image definition is missing packages: {pk}" if pk else 0)'
 ushaos "${args[@]}" apply --enable lexe --yes
 ushaos "${args[@]}" plan | grep -q "no changes"
+# Bytecode that validates by source hash, not mtime, so rebuilds match.
+python3 -m compileall -q -f --invalidation-mode checked-hash /usr/lib/ushaos
 # Presets (/usr/lib/systemd/*-preset/80-ushaos.preset) keep these enabled
 # even if presets are re-applied later; enable now as well, and prove it.
 systemctl enable ushaos-healthcheck.service

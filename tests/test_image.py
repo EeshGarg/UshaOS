@@ -84,6 +84,15 @@ class ImageTests(unittest.TestCase):
             self.assertTrue((root / f).exists(), f)
         self.assertFalse(list(root.rglob("__pycache__")))
 
+    def test_hook_carries_source_date_epoch(self):
+        # KIWI runs config.sh without the build environment, so the epoch
+        # must be written into the hook for the in-chroot apply to see it.
+        from unittest import mock
+        with mock.patch.dict("os.environ", {"SOURCE_DATE_EPOCH": "1766500000"}):
+            image.assemble(self.desc, self.stage)
+        cfg = (self.desc / "config.sh").read_text()
+        self.assertIn("SOURCE_DATE_EPOCH=1766500000 /usr/libexec/ushaos/image-config.sh", cfg)
+
     def test_assemble_fails_loudly_when_upstream_changes(self):
         (self.desc / "config.sh").write_text("#!/bin/bash\necho hi\n")
         with self.assertRaises(SystemExit):

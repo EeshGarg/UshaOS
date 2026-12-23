@@ -8,7 +8,7 @@ feature scope stays frozen: the `desktop` profile only, and .LEXE stays prerequi
 |---|------|-------|-------------|
 | 15 | ISO install-to-disk test: kickstart install in QEMU via `anaconda --liveinst --cmdline`, then boot the disk and check it (`tools/install-test.sh`) | in progress (CI) | `iso` workflow |
 | 17 | ISO updates: on the installed VM, `dnf upgrade --refresh` from Fedora mirrors, reboot, health check PASS and `ushaos plan` still empty | in progress (CI, after 15; `USHAOS_UPDATE_TEST=1 tools/install-test.sh`) | `iso` workflow |
-| 18 | ISO byte reproducibility: package lists already match across builds (ADR 0005); next, diff two builds' root filesystems (file list, hashes, mtimes) to find the byte-level causes | ready | `iso` workflow (manual dispatch) |
+| 18 | ISO byte reproducibility, upstream share: measure whether KIWI honours SOURCE_DATE_EPOCH for file mtimes; report the rest upstream rather than patching Fedora | ready |
 | 11 | Full desktop VM run (`tools/vm-smoke.sh`) | blocked: no VM; container proxy is green | VM log |
 
 Owner decision pending (not ready work), seen in the verified live desktop screenshot:
