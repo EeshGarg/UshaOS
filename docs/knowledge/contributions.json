@@ -97,5 +97,38 @@
     "kind": "test-strategy",
     "title": "Live system validation in a disposable CI container with the real release identity",
     "finding": "A throwaway Fedora container in CI, given the official KDE identity package (fedora-release-identity-kde; os-release comes from the identity package, not fedora-release-kde) and a realistic baseline (systemd), runs real root-level apply/rollback with no host risk and no VM. It found three defects mocks could not."
+  },
+  {
+    "schema": "mrsk.contribution/1",
+    "compartment": "pending-owner-alias",
+    "classification": "L1",
+    "applicability": "current",
+    "transferability": "organization",
+    "id": "ushaos.pattern.crash-at-every-write",
+    "kind": "test-strategy",
+    "title": "Crash injection at every durable write, including torn writes",
+    "finding": "Patch the single atomic-write helper to raise a BaseException subclass on write N and on every later write, so cleanup handlers cannot run, just as when the process dies. Optionally leave a half-written temp file to model a torn write. Loop N from 0 until the operation completes, rolling back and comparing a full tree+mode snapshot each time. In UshaOS this found leftover temp files, leftover created directories, a non-resumable rollback and a lost dependency delta that example tests missed."
+  },
+  {
+    "schema": "mrsk.contribution/1",
+    "compartment": "pending-owner-alias",
+    "classification": "L1",
+    "applicability": "current",
+    "transferability": "organization",
+    "id": "ushaos.pattern.accepted-implies-converges",
+    "kind": "test-strategy",
+    "title": "Property: whatever the validator accepts must round-trip",
+    "finding": "For declarative config tools, fuzz the validator together with the writer and reader. Any input the validator accepts must read back exactly after writing. Otherwise the plan never converges, for example when a value with trailing whitespace is stripped by the reader. Assert the same for full manifests: accepted and compatible implies apply, then an empty re-plan, then an exact rollback."
+  },
+  {
+    "schema": "mrsk.contribution/1",
+    "compartment": "pending-owner-alias",
+    "classification": "L1",
+    "applicability": "current",
+    "transferability": "organization",
+    "id": "ushaos.lesson.isdigit-unicode",
+    "kind": "lesson",
+    "title": "Python str.isdigit() accepts digits int() rejects",
+    "finding": "'²'.isdigit() is True but int('²') raises ValueError. When parsing kernel or sysfs text, validate with re.fullmatch(r'[0-9]+', s), not isdigit()/isnumeric()."
   }
 ]
