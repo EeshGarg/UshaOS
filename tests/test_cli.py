@@ -1,5 +1,6 @@
 import contextlib
 import io
+import os
 import shutil
 import sys
 import tempfile
@@ -38,11 +39,20 @@ class CliTests(unittest.TestCase):
         self.assertEqual(run(*self.fx, "rollback")[0], 0)
         self.assertIn("rolled-back", run(*self.fx, "history")[1])
 
-    @unittest.skipIf(sys.platform == "linux", "host guard check is for non-target workstations")
-    def test_live_apply_refused_on_workstation(self):
-        code, out = run("apply", "--yes")
-        self.assertNotEqual(code, 0)
-        self.assertNotIn("applied", out)
+    def test_live_changes_refused_unless_root_target_and_yes(self):
+        import argparse
+        from unittest import mock
+        from ushaos import cli
+        on_target = sys.platform == "linux" and os.geteuid() == 0
+        if not on_target:  # this host is never a valid live target
+            with self.assertRaises(SystemExit):
+                cli._guard_live(argparse.Namespace(yes=True), live=True)
+        with mock.patch.object(cli.sys, "platform", "linux"), \
+             mock.patch.object(cli.os, "geteuid", create=True, return_value=0):
+            with self.assertRaises(SystemExit):  # root on target, but no --yes
+                cli._guard_live(argparse.Namespace(yes=False), live=True)
+            cli._guard_live(argparse.Namespace(yes=True), live=True)  # allowed
+        cli._guard_live(argparse.Namespace(yes=False), live=False)  # fixtures never guarded
 
     def test_fixture_requires_root(self):
         self.assertNotEqual(run("--fixture", "x.json", "plan")[0], 0)
