@@ -34,6 +34,11 @@ are placeholders that prove the pipeline, not a final curated set.
 
 ## Open
 - Confirm `python3` is present on a fresh Fedora KDE install (see Python correction).
-- Package rollback uses `dnf remove`/`install`; dnf history transactions may be
-  more faithful for dependency cleanup. Validate in a VM.
+- Resolved 2026-12-23 (live Fedora 41 KDE container in CI): rollback that
+  removed only the requested names left every pulled-in dependency behind.
+  Each package step now records the actual RPM delta and rollback undoes
+  that delta; it refuses when the package set changed since the transaction,
+  because dnf would otherwise remove newer software depending on those
+  libraries. The same run found dnf5 rejects `--` after the subcommand;
+  package names are validated instead.
 - .LEXE runtime and packaging interface: requested from the .LEXE project.

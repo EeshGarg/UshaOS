@@ -236,3 +236,41 @@ class RecoveryTests(Sandbox):
                                      '[[kde]]\nfile = "kdeglobals"\ngroup = "KDE"\nkey = "k"\nvalue = "v"\n')
         with self.assertRaisesRegex(ManifestError, "both as a file"):
             load_profile(m, "a")
+
+
+class DepBackend(tx.FixtureBackend):
+    """Fixture dnf that pulls in dependencies, like the real one."""
+    DEPS = {"kate": ["libkate", "libshared"], "ark": ["libshared"]}
+
+    def install(self, pkgs):
+        extra = {d for p in pkgs for d in self.DEPS.get(p, [])}
+        super().install(set(pkgs) | extra)
+
+
+class DependencyRollbackTests(Sandbox):
+    def setUp(self):
+        super().setUp()
+        data = json.loads(self.state.read_text())
+        data["packages"].remove("kate")  # so the plan installs kate and its deps
+        self.state.write_text(json.dumps(data))
+
+    def _apply(self):
+        probe = self.probe()
+        return tx.apply(planner.build(load_profile(MANIFESTS, "desktop"), probe), probe, DepBackend(probe, self.state))
+
+    def test_rollback_removes_pulled_in_dependencies(self):
+        before = self.probe().installed_packages()
+        t = self._apply()
+        self.assertTrue({"libkate", "libshared"} <= self.probe().installed_packages())
+        probe = self.probe()
+        tx.rollback(t, probe, DepBackend(probe, self.state))
+        self.assertEqual(self.probe().installed_packages(), before)
+
+    def test_rollback_refused_after_later_package_changes(self):
+        t = self._apply()
+        probe = self.probe()
+        DepBackend(probe, self.state).install(["user-app"])  # user installs something later
+        probe = self.probe()
+        with self.assertRaisesRegex(tx.ApplyError, "changed since"):
+            tx.rollback(t, probe, DepBackend(probe, self.state))
+        self.assertIn("user-app", self.probe().installed_packages())

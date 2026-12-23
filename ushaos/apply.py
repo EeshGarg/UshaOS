@@ -134,10 +134,12 @@ def apply(plan: Plan, probe: Probe, backend) -> Path:
             step["done"] = False
             journal["steps"].append(step)
             save()
-            if op == "install":
-                backend.install(a["packages"])
-            elif op == "remove":
-                backend.remove(a["packages"])
+            if op in ("install", "remove"):
+                before = probe.installed_packages()
+                (backend.install if op == "install" else backend.remove)(a["packages"])
+                after = probe.installed_packages()
+                # dnf adds dependencies and may remove dependents: record the real delta.
+                step["added"], step["removed"] = sorted(after - before), sorted(before - after)
             elif op == "file":
                 atomic_write(probe.path(a["path"]), a["content"].encode(), int(a["mode"], 8))
             else:
@@ -146,6 +148,7 @@ def apply(plan: Plan, probe: Probe, backend) -> Path:
                 atomic_write(target, kconfig.set_value(text, a["group"], a["key"], a["value"]).encode(), 0o644)
             step["done"] = True
             save()
+        journal["packages_after"] = sorted(probe.installed_packages())
         journal["status"] = "complete"
     except Exception as e:
         journal["status"] = "failed"
@@ -167,14 +170,24 @@ def rollback(tx: Path, probe: Probe, backend) -> list[str]:
         raise ApplyError("transaction already rolled back")
     done = []
     installed = probe.installed_packages()
+    pkg_steps = [s for s in journal["steps"] if s["op"] in ("install", "remove")]
+    if pkg_steps and "packages_after" in journal and set(journal["packages_after"]) != installed:
+        # Something else changed the package set since: removing this
+        # transaction's dependencies could take the user's newer software with them.
+        raise ApplyError("installed packages changed since this transaction; "
+                         "refusing automatic package rollback")
     for step in reversed(journal["steps"]):
         op = step["op"]
-        # Only undo what actually changed: a step may be pending (interrupted)
-        # or partially rolled back already. Install and remove sets are disjoint.
-        if op == "install" and (pkgs := sorted(set(step["packages"]) & installed)):
-            backend.remove(pkgs)
-        elif op == "remove" and (pkgs := sorted(set(step["packages"]) - installed)):
-            backend.install(pkgs)
+        if op in ("install", "remove"):
+            # Undo the recorded delta (dependencies included). Steps interrupted
+            # before the delta was recorded fall back to the requested names.
+            # Only what actually changed is touched, so retries are safe.
+            added = step.get("added", step["packages"] if op == "install" else [])
+            removed = step.get("removed", step["packages"] if op == "remove" else [])
+            if pkgs := sorted(set(added) & installed):
+                backend.remove(pkgs)
+            if pkgs := sorted(set(removed) - installed):
+                backend.install(pkgs)
         elif op in ("file", "kde"):
             target = probe.path(step["path"])
             if step["existed"]:
