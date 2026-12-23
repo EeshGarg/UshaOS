@@ -1,0 +1,55 @@
+[
+  {
+    "schema": "mrsk.contribution/1",
+    "compartment": "pending-owner-alias",
+    "classification": "L1",
+    "applicability": "current",
+    "id": "ushaos.lesson.journal-intent-first",
+    "kind": "lesson",
+    "title": "Journal a step's intent before executing it, not after",
+    "finding": "A transaction journal that records a step only after it succeeds has a crash window: the side effect (e.g. a package manager transaction) happens but the journal never learns of it, so rollback silently skips it.",
+    "problem": "Interrupted apply left installed packages that rollback did not remove.",
+    "root_cause": "Journal entry appended after the action completed.",
+    "solution": "Append the step as pending and fsync the journal before acting; mark done after. Rollback undoes pending and done steps, but only the part whose observed state actually changed, so an action that never started is not reversed.",
+    "evidence": [
+      {
+        "type": "test",
+        "ref": "tests/test_core.py RecoveryTests",
+        "note": "fails on the previous implementation, passes now"
+      }
+    ],
+    "commits": [
+      "bd57f21"
+    ],
+    "transferability": "organization"
+  },
+  {
+    "schema": "mrsk.contribution/1",
+    "compartment": "pending-owner-alias",
+    "classification": "L1",
+    "applicability": "current",
+    "id": "ushaos.lesson.cursor-seen-set",
+    "kind": "failed-approach",
+    "title": "A path high-water mark is not a safe cursor across directories",
+    "finding": "Polling a multi-directory channel with 'files sorted greater than the last seen path' misses new files in directories that sort earlier than the cursor's directory.",
+    "solution": "Store the set of seen relative paths and report the difference; write the cursor atomically.",
+    "commits": [
+      "55336eb"
+    ],
+    "transferability": "organization"
+  },
+  {
+    "schema": "mrsk.contribution/1",
+    "compartment": "pending-owner-alias",
+    "classification": "L1",
+    "applicability": "current",
+    "id": "ushaos.lesson.declarative-overlap",
+    "kind": "pattern",
+    "title": "Reject declarations that write the same target two ways",
+    "finding": "If a manifest manages a whole file and also individual keys inside it, each apply undoes the other and the plan never converges to empty. Detect overlapping targets at manifest load time instead of at apply time.",
+    "commits": [
+      "bd57f21"
+    ],
+    "transferability": "organization"
+  }
+]
