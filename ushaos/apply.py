@@ -170,32 +170,29 @@ def rollback(tx: Path, probe: Probe, backend, log=lambda line: None) -> list[str
         raise ApplyError("transaction already rolled back")
     done = []
     installed = probe.installed_packages()
-    protected_roots = probe.protected_packages()
     pkg_steps = [s for s in journal["steps"] if s["op"] in ("install", "remove")]
     if pkg_steps and "packages_after" in journal and set(journal["packages_after"]) != installed:
-        # Something else changed the package set since: removing this
-        # transaction's dependencies could take the user's newer software with them.
+        # Something else changed the package set since: undoing this
+        # transaction could take the user's newer software with it.
         raise ApplyError("installed packages changed since this transaction; "
                          "refusing automatic package rollback")
     for step in reversed(journal["steps"]):
         op = step["op"]
-        if op in ("install", "remove"):
-            # Undo the recorded delta (dependencies included). Steps interrupted
-            # before the delta was recorded fall back to the requested names.
-            # Only what actually changed is touched, so retries are safe.
-            added = step.get("added", step["packages"] if op == "install" else [])
-            removed = step.get("removed", step["packages"] if op == "remove" else [])
-            ours = set(added) & installed
-            # dnf rejects removing protected packages or anything they need, so
-            # keep that closure (within what this step added) and report it.
-            keep = probe.requires_closure(ours & protected_roots, ours)
-            if keep:
-                done.append(f"kept protected {' '.join(sorted(keep))}")
-                log(done[-1])
-            if pkgs := sorted(ours - keep):
+        if op == "install":
+            # Ask dnf to remove only what was requested: its resolver handles
+            # dependencies, rich dependencies and protected packages correctly.
+            if pkgs := sorted(set(step["packages"]) & installed):
                 backend.remove(pkgs)
+            installed = probe.installed_packages()
+            kept = sorted(set(step.get("added", [])) & installed)
+            if kept:  # still needed or protected according to dnf; never silent
+                done.append(f"kept by dnf {' '.join(kept)}")
+                log(done[-1])
+        elif op == "remove":
+            removed = step.get("removed", step["packages"])
             if pkgs := sorted(set(removed) - installed):
                 backend.install(pkgs)
+            installed = probe.installed_packages()
         elif op in ("file", "kde"):
             target = probe.path(step["path"])
             if step["existed"]:

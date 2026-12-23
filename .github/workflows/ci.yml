@@ -50,17 +50,6 @@ jobs:
           dnf -y swap fedora-release-identity-container fedora-release-identity-kde
           grep -E '^(ID|VARIANT_ID|VERSION_ID)=' /etc/os-release
           grep -qx 'VARIANT_ID=kde' /etc/os-release
-      - name: Diagnostics - where dnf5 gets protected packages
-        run: |
-          ls -la /etc/dnf/protected.d /usr/share/dnf5/protected.d 2>&1 || true
-          grep -rH . /etc/dnf/protected.d /usr/share/dnf5/protected.d 2>/dev/null || true
-          dnf --dump-main-config 2>/dev/null | grep -i protect || true
+      - name: Realistic desktop baseline (systemd is always present on KDE installs)
+        run: dnf -y install systemd
       - run: USHAOS_DISPOSABLE_VM=1 bash tools/vm-smoke.sh desktop
-      - name: Diagnostics - protected sources after apply
-        if: always()
-        run: |
-          grep -rH . /etc/dnf/protected.d /usr/share/dnf5/protected.d 2>/dev/null || true
-          echo "== systemd-udev requires (raw)"; rpm -q --requires systemd-udev || true
-          echo "== providers"; rpm -q --qf '[%{REQUIRENAME}\n]' systemd-udev | sort -u | while read -r c; do
-            printf '%s -> %s\n' "$c" "$(rpm -q --whatprovides --qf '%{NAME} ' "$c" 2>&1)"; done
-          echo "== dnf view"; dnf remove --assumeno $(rpm -qa --qf '%{NAME}\n' | grep -xE 'kate|ark|fwupd|flatpak|fastfetch') 2>&1 | tail -20 || true

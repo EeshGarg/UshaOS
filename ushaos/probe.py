@@ -41,30 +41,6 @@ class Probe:
         p = self.path(abs_path)
         return p.read_bytes() if p.is_file() else None
 
-    def protected_packages(self) -> set[str]:
-        """Packages dnf refuses to remove (/etc/dnf/protected.d/*.conf)."""
-        d = self.path("/etc/dnf/protected.d")
-        names = set()
-        for f in sorted(d.glob("*.conf")) if d.is_dir() else []:
-            for line in f.read_text(encoding="utf-8", errors="replace").splitlines():
-                line = line.split("#", 1)[0].strip()
-                if line:
-                    names.add(line)
-        return names
-
-
-    def requires(self, names: set[str]) -> set[str]:
-        """Installed package names that the given packages directly require."""
-        return set()
-
-    def requires_closure(self, roots: set[str], within: set[str]) -> set[str]:
-        """roots plus everything they (transitively) require, limited to `within`."""
-        keep, frontier = set(roots), set(roots)
-        while frontier:
-            frontier = (self.requires(frontier) & within) - keep
-            keep |= frontier
-        return keep
-
 
 class FixtureProbe(Probe):
     """state.json keys: os_release (text), packages (list), ostree (bool), hardware (dict)."""
@@ -85,20 +61,9 @@ class FixtureProbe(Probe):
     def hardware_raw(self):
         return self.state.get("hardware", {})
 
-    def requires(self, names):
-        req = self.state.get("requires", {})
-        return {d for n in names for d in req.get(n, [])}
-
     def save_packages(self, packages: set[str]) -> None:
         """Used by the fixture package backend to simulate dnf."""
         self.state["packages"] = sorted(packages)
-
-
-def _stdout(cmd: list[str]) -> str:
-    """stdout even on a non-zero exit (rpm -q reports misses that way)."""
-    if not shutil.which(cmd[0]):
-        return ""
-    return subprocess.run(cmd, capture_output=True, text=True, check=False).stdout
 
 
 def _run(cmd: list[str]) -> str:
@@ -122,16 +87,6 @@ class LiveProbe(Probe):
 
     def is_ostree(self):
         return self.path("/run/ostree-booted").exists()
-
-    def requires(self, names):
-        if not names:
-            return set()
-        caps = {c for c in _stdout(["rpm", "-q", "--qf", "[%{REQUIRENAME}\\n]", *sorted(names)]).splitlines()
-                if c and not c.startswith(("rpmlib(", "("))}
-        if not caps:
-            return set()
-        out = _stdout(["rpm", "-q", "--whatprovides", "--qf", "%{NAME}\\n", *sorted(caps)])
-        return {line for line in out.splitlines() if line and " " not in line}
 
     def hardware_raw(self):
         def txt(p):

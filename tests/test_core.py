@@ -239,12 +239,20 @@ class RecoveryTests(Sandbox):
 
 
 class DepBackend(tx.FixtureBackend):
-    """Fixture dnf that pulls in dependencies, like the real one."""
+    """Fixture dnf: pulls in dependencies on install and, on remove, cleans
+    dependencies nothing else needs, except protected ones."""
     DEPS = {"kate": ["libkate", "libshared"], "ark": ["libshared"]}
+    PROTECTED: set = set()
 
     def install(self, pkgs):
         extra = {d for p in pkgs for d in self.DEPS.get(p, [])}
         super().install(set(pkgs) | extra)
+
+    def remove(self, pkgs):
+        left = self.probe.installed_packages() - set(pkgs)
+        needed = {d for p in left for d in self.DEPS.get(p, [])}
+        orphans = {d for p in pkgs for d in self.DEPS.get(p, [])} - needed - self.PROTECTED
+        super().remove(set(pkgs) | orphans)
 
 
 class DependencyRollbackTests(Sandbox):
@@ -275,16 +283,14 @@ class DependencyRollbackTests(Sandbox):
             tx.rollback(t, probe, DepBackend(probe, self.state))
         self.assertIn("user-app", self.probe().installed_packages())
 
-    def test_protected_dependencies_are_kept_and_reported(self):
-        d = self.root / "etc/dnf/protected.d"
-        d.mkdir(parents=True)
-        (d / "systemd.conf").write_text("# protected\nlibshared\n")
-        data = json.loads(self.state.read_text())
-        data["requires"] = {"libshared": ["libkate"]}  # the protected package needs libkate
-        self.state.write_text(json.dumps(data))
-        before = self.probe().installed_packages()
-        t = self._apply()
-        probe = self.probe()
-        out = tx.rollback(t, probe, DepBackend(probe, self.state))
-        self.assertIn("kept protected libkate libshared", out)
-        self.assertEqual(self.probe().installed_packages(), before | {"libshared", "libkate"})
+    def test_dependencies_dnf_keeps_are_reported(self):
+        DepBackend.PROTECTED = {"libshared"}
+        try:
+            before = self.probe().installed_packages()
+            t = self._apply()
+            probe = self.probe()
+            out = tx.rollback(t, probe, DepBackend(probe, self.state))
+        finally:
+            DepBackend.PROTECTED = set()
+        self.assertIn("kept by dnf libshared", out)
+        self.assertEqual(self.probe().installed_packages(), before | {"libshared"})
