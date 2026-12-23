@@ -41,6 +41,17 @@ class Probe:
         p = self.path(abs_path)
         return p.read_bytes() if p.is_file() else None
 
+    def protected_packages(self) -> set[str]:
+        """Packages dnf refuses to remove (/etc/dnf/protected.d/*.conf)."""
+        d = self.path("/etc/dnf/protected.d")
+        names = set()
+        for f in sorted(d.glob("*.conf")) if d.is_dir() else []:
+            for line in f.read_text(encoding="utf-8", errors="replace").splitlines():
+                line = line.split("#", 1)[0].strip()
+                if line:
+                    names.add(line)
+        return names
+
 
 class FixtureProbe(Probe):
     """state.json keys: os_release (text), packages (list), ostree (bool), hardware (dict)."""

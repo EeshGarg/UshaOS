@@ -23,7 +23,10 @@ u plan --profile "$profile"
 u apply --profile "$profile" --yes
 u plan --profile "$profile" | tee /tmp/ushaos-replan.txt
 grep -q "no changes" /tmp/ushaos-replan.txt || { echo "FAIL: not idempotent" >&2; exit 1; }
-u rollback --yes
-after="$(snap)"
+u rollback --yes | tee /tmp/ushaos-rollback.txt
+# Packages dnf protects from removal are kept by design and reported; accept exactly those.
+kept="$(sed -n 's/^kept protected //p' /tmp/ushaos-rollback.txt | tr ' ' '\n' | sed '/^$/d')"
+after="$(snap | grep -vxF -f <(printf '%s\n' "${kept:-__none__}"))"
+[[ -n "$kept" ]] && echo "kept protected (expected): $(echo $kept)"
 if [[ "$before" == "$after" ]]; then echo "PASS: apply, idempotent re-plan, rollback restored packages and KDE defaults"
 else diff <(echo "$before") <(echo "$after") || true; echo "FAIL: rollback drift (dependency cleanup?)" >&2; exit 1; fi

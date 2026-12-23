@@ -274,3 +274,14 @@ class DependencyRollbackTests(Sandbox):
         with self.assertRaisesRegex(tx.ApplyError, "changed since"):
             tx.rollback(t, probe, DepBackend(probe, self.state))
         self.assertIn("user-app", self.probe().installed_packages())
+
+    def test_protected_dependencies_are_kept_and_reported(self):
+        d = self.root / "etc/dnf/protected.d"
+        d.mkdir(parents=True)
+        (d / "systemd.conf").write_text("# protected\nlibshared\n")
+        before = self.probe().installed_packages()
+        t = self._apply()
+        probe = self.probe()
+        out = tx.rollback(t, probe, DepBackend(probe, self.state))
+        self.assertIn("kept protected libshared", out)
+        self.assertEqual(self.probe().installed_packages(), before | {"libshared"})

@@ -170,6 +170,7 @@ def rollback(tx: Path, probe: Probe, backend) -> list[str]:
         raise ApplyError("transaction already rolled back")
     done = []
     installed = probe.installed_packages()
+    protected = probe.protected_packages()
     pkg_steps = [s for s in journal["steps"] if s["op"] in ("install", "remove")]
     if pkg_steps and "packages_after" in journal and set(journal["packages_after"]) != installed:
         # Something else changed the package set since: removing this
@@ -184,7 +185,10 @@ def rollback(tx: Path, probe: Probe, backend) -> list[str]:
             # Only what actually changed is touched, so retries are safe.
             added = step.get("added", step["packages"] if op == "install" else [])
             removed = step.get("removed", step["packages"] if op == "remove" else [])
-            if pkgs := sorted(set(added) & installed):
+            keep = sorted(set(added) & installed & protected)
+            if keep:  # dnf would reject the whole removal; keep and report them
+                done.append(f"kept protected {' '.join(keep)}")
+            if pkgs := sorted((set(added) & installed) - protected):
                 backend.remove(pkgs)
             if pkgs := sorted(set(removed) - installed):
                 backend.install(pkgs)
