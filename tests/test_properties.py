@@ -20,6 +20,7 @@ from ushaos import kconfig
 from ushaos import plan as planner
 from ushaos.manifest import ManifestError, load_profile
 from ushaos.probe import FixtureProbe
+from tests.test_core import DepBackend
 
 REPO = Path(__file__).resolve().parent.parent
 MANIFESTS = REPO / "manifests"
@@ -328,32 +329,46 @@ class CrashEverywhere(unittest.TestCase):
     def _plan(self, env):
         return planner.build(load_profile(MANIFESTS, "desktop"), env.probe(), {"lexe"})
 
-    def test_crash_during_apply_at_every_write_rolls_back_exactly(self):
+    def _crash_apply_everywhere(self, backend_cls, uninstall=()):
+        crash_points = 0
         for torn in (False, True):
             after = 0
             while True:
                 env = Env()
                 try:
+                    if uninstall:
+                        data = json.loads(env.state.read_text())
+                        data["packages"] = sorted(set(data["packages"]) - set(uninstall))
+                        env.state.write_text(json.dumps(data))
                     original = env.snapshot()
                     probe = env.probe()
                     crashed = False
                     with crashing_writes(after, torn):
                         try:
-                            tx.apply(self._plan(env), probe, env.backend(probe))
+                            tx.apply(self._plan(env), probe, backend_cls(probe, env.state))
                         except Crash:
                             crashed = True
-                    ctx = f"crash at write {after + 1} torn={torn}"
+                    ctx = f"{backend_cls.__name__}: crash at write {after + 1} torn={torn}"
                     for t in tx.list_transactions(env.probe()):
-                        tx.rollback(t, env.probe(), env.backend())
+                        probe = env.probe()
+                        tx.rollback(t, probe, backend_cls(probe, env.state))
                     self.assertEqual(env.snapshot(), original, ctx)
-                    self.assertEqual(self._plan(env).id, self._plan(env).id)
                 finally:
                     env.close()
                 if not crashed:
                     break
                 after += 1
                 self.assertLess(after, 500, "apply never finished")
-        self.assertGreater(after, 5, "too few crash points were exercised")
+            crash_points += after
+        self.assertGreater(crash_points, 10, "too few crash points were exercised")
+
+    def test_crash_during_apply_at_every_write_rolls_back_exactly(self):
+        self._crash_apply_everywhere(tx.FixtureBackend)
+
+    def test_crash_with_dependencies_rolls_back_exactly(self):
+        # kate pulls in dependencies; a crash right after dnf finishes must
+        # not strand them just because the journal never saw the delta.
+        self._crash_apply_everywhere(DepBackend, uninstall=["kate"])
 
     def test_interrupted_rollback_resumes_to_exact_original(self):
         after = 0

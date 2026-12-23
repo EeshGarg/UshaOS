@@ -6,7 +6,6 @@ feature scope stays frozen: the `desktop` profile only, and .LEXE stays prerequi
 
 | # | Item | State | Verified by |
 |---|------|-------|-------------|
-| 1 | Record the installed set before each package step, so a crash between dnf finishing and the journal write can still undo dependencies (ADR 0004 gap) | ready | crash-injection test with a dependency backend |
 | 2 | Live crash test in the Fedora container: kill `ushaos apply` during a real dnf transaction, then roll back and compare snapshots | ready | `live-fedora-kde` CI job |
 | 3 | Hardware fuzz: `capabilities()` never raises on random lspci, DMI and `/proc` input | ready | property test |
 | 4 | CLI contract: exit codes 0/1/2/3/4 per error class; `--json` plan schema pinned | ready | CLI tests |

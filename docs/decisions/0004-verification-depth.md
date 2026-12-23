@@ -36,7 +36,10 @@ defects that every existing test missed.
     torn write and any directories apply created that are now empty.
 
 ## Known gaps (backlog)
-- A crash after dnf finishes but before the journal records the package delta
-  loses the dependency list for that step. The requested names are still
-  undone; the dependencies are not.
+- Resolved: package steps now journal the installed set before dnf runs. If
+  dnf finished but the delta was never recorded, rollback derives the delta
+  and prints it. Manual package changes made after such a crash would be
+  included; the printout makes them visible.
+- An rpm transaction killed halfway (requested names only partly installed)
+  undoes the requested names but may leave their dependencies.
 - KConfig edits normalize CRLF line endings to LF.

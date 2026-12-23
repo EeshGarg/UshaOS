@@ -136,7 +136,10 @@ def apply(plan: Plan, probe: Probe, backend) -> Path:
                     indent=2, sort_keys=True)}
             op = a["op"]
             if op in ("install", "remove"):
-                step = {"op": op, "packages": a["packages"]}
+                # The installed set is journaled before dnf runs, so a crash
+                # after dnf but before the delta is recorded loses nothing.
+                before = probe.installed_packages()
+                step = {"op": op, "packages": a["packages"], "before": sorted(before)}
             elif op in ("file", "kde"):
                 step = {"op": op, "path": a["path"], **backup(a["path"])}
             else:
@@ -146,7 +149,6 @@ def apply(plan: Plan, probe: Probe, backend) -> Path:
             journal["steps"].append(step)
             save()
             if op in ("install", "remove"):
-                before = probe.installed_packages()
                 (backend.install if op == "install" else backend.remove)(a["packages"])
                 after = probe.installed_packages()
                 # dnf adds dependencies and may remove dependents: record the real delta.
@@ -175,6 +177,19 @@ def list_transactions(probe: Probe) -> list[Path]:
     return sorted(p for p in d.iterdir() if (p / "journal.json").is_file()) if d.is_dir() else []
 
 
+def _recover_delta(step: dict, installed: set[str]) -> bool:
+    """The step crashed before recording what dnf changed. If dnf evidently
+    finished (all requested names present, or absent for a remove), derive
+    the delta from the installed set journaled before it ran. The crashed step
+    is the last one, so only changes made by hand after the crash could be
+    mixed in; rollback prints every name it derives."""
+    before, requested = set(step["before"]), set(step["packages"])
+    finished = requested <= installed if step["op"] == "install" else not (requested & installed)
+    if finished:
+        step["added"], step["removed"] = sorted(installed - before), sorted(before - installed)
+    return finished
+
+
 def rollback(tx: Path, probe: Probe, backend, log=lambda line: None) -> list[str]:
     journal = json.loads((tx / "journal.json").read_text(encoding="utf-8"))
     if journal["status"] == "rolled-back":
@@ -200,6 +215,11 @@ def rollback(tx: Path, probe: Probe, backend, log=lambda line: None) -> list[str
     save()
     for step in reversed(journal["steps"]):
         op = step["op"]
+        if op in ("install", "remove") and "added" not in step and "before" in step:
+            if _recover_delta(step, installed):
+                done.append(f"recovered from journal: dnf added {' '.join(step['added']) or '-'}"
+                            f", removed {' '.join(step['removed']) or '-'}")
+                log(done[-1])
         if op == "install":
             # Ask dnf to remove only what was requested: its resolver handles
             # dependencies, rich dependencies and protected packages correctly.
