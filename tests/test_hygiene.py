@@ -10,7 +10,8 @@ def tracked_files():
         out = subprocess.run(["git", "ls-files", "-z"], cwd=REPO, capture_output=True, check=True).stdout
         return [REPO / f for f in out.decode().split("\0") if f]
     except (OSError, subprocess.CalledProcessError):  # no git (e.g. minimal containers)
-        return [p for p in REPO.rglob("*") if p.is_file() and ".git" not in p.parts]
+        return [p for p in REPO.rglob("*")
+                if p.is_file() and ".git" not in p.parts and "__pycache__" not in p.parts]
 
 
 class EncodingTests(unittest.TestCase):
