@@ -1,0 +1,35 @@
+name: ci
+on:
+  push:
+    branches: [main, "rapid-fire/**"]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        python: ["3.11", "3.13"]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - run: python -m unittest discover -s tests -t . -v
+
+  fedora:
+    # The real target's Python and rpm, in a throwaway container.
+    runs-on: ubuntu-latest
+    container: registry.fedoraproject.org/fedora:41
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 -m unittest discover -s tests -t . -v
+      - name: Live probe is read-only and refuses a non-KDE Fedora
+        run: |
+          set +e
+          python3 -m ushaos plan; code=$?
+          python3 -m ushaos hardware
+          test "$code" -eq 3 || { echo "expected compatibility refusal (3), got $code"; exit 1; }
