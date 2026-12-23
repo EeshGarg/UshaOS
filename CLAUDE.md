@@ -68,7 +68,9 @@ UshaOS-specific rules above stay in force and win where stricter.
   B harmonization (`rapid-fire/harmonization/<scope>`), C experimental
   (`rapid-fire/experimental/<scope>`). Nothing merges to `main` without owner approval.
 - Validation: CI (`.github/workflows/ci.yml`, public repo, free runners) covers
-  Ubuntu/Windows and a Fedora container. The existing WSL distro may run the
+  Ubuntu/Windows, a Fedora container, and `live-fedora-kde`: real dnf apply,
+  re-plan and rollback as root in a disposable container with the Fedora KDE
+  release identity. Changes to apply/rollback must keep that job green. The existing WSL distro may run the
   suite read-only for a quick POSIX check; never install or reconfigure distros.
 - MrLAN workers run npm jobs on Windows only; UshaOS (Python, ~1 s suite) has
   no eligible offload. Re-check when the dispatcher supports other job types.
