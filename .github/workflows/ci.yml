@@ -23,7 +23,7 @@ jobs:
   fedora:
     # The real target's Python and rpm, in a throwaway container.
     runs-on: ubuntu-latest
-    container: registry.fedoraproject.org/fedora:41
+    container: registry.fedoraproject.org/fedora:45
     steps:
       - uses: actions/checkout@v4
       # The minimal container image has no Python (dnf5 is not Python-based).
@@ -41,7 +41,7 @@ jobs:
     # carrying Fedora's official KDE release identity. Never on a workstation.
     needs: fedora
     runs-on: ubuntu-latest
-    container: registry.fedoraproject.org/fedora:41
+    container: registry.fedoraproject.org/fedora:45
     steps:
       - uses: actions/checkout@v4
       - run: dnf -y install python3
