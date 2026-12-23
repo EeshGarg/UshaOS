@@ -174,5 +174,16 @@
     "id": "ushaos.lesson.no-git-fallback-scope",
     "title": "Repository hygiene tests need a no-git fallback that skips build caches",
     "finding": "Minimal CI containers lack git, so a test over 'tracked files' that falls back to walking the tree also scans __pycache__ and flags .pyc bytecode. Exclude caches in the fallback, and run the suite in such a container before trusting the test."
+  },
+  {
+    "schema": "mrsk.contribution/1",
+    "compartment": "pending-owner-alias",
+    "classification": "L1",
+    "applicability": "current",
+    "transferability": "organization",
+    "kind": "lesson",
+    "id": "ushaos.lesson.rpm-midtransaction-crash",
+    "title": "A killed rpm transaction leaves a prefix installed: recover from the pre-step snapshot",
+    "finding": "rpm commits a dnf transaction package by package, dependencies first. SIGKILL inside the transaction (verified in a Fedora 45 container) left 4 dependency libraries installed without the requested packages. Recovery that only trusts the delta when dnf 'evidently finished' strands them. Journal the installed set before each package step and, on recovery, always derive added/removed from it; test by killing a fixture package manager after every proper prefix and once for real by polling rpm -qa and SIGKILLing the process group."
   }
 ]
