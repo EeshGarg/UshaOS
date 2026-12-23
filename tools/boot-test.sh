@@ -45,8 +45,10 @@ for i in $(seq 1 240); do  # up to 20 minutes
 	sleep 5
 done
 # Wake the display first: after the health check the screen may be blanked.
-echo "sendkey shift" | socat - UNIX-CONNECT:"$dir/mon.sock" >/dev/null 2>&1 || true
-sleep 3
+for cmd in "sendkey shift" "mouse_move 40 40"; do
+	echo "$cmd" | socat - UNIX-CONNECT:"$dir/mon.sock" >/dev/null 2>&1 || true
+done
+sleep 10  # first wake showed only a cursor on black: give Plasma time to repaint
 echo "screendump $dir/screen-$mode.ppm" | socat - UNIX-CONNECT:"$dir/mon.sock" >/dev/null 2>&1 || true
 sleep 2
 kill "$(cat "$dir/qemu.pid")" 2>/dev/null || true
