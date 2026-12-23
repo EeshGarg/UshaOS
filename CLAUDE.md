@@ -79,3 +79,15 @@ UshaOS-specific rules above stay in force and win where stricter.
   never redeem resets or spend automatically.
 - Reports: separate verified, advisory, experimental and unimplemented items;
   missing measurements are "unknown", never zero.
+
+## Productive utilization (Rapid Fire mandate, 2026-12-23)
+- Do not wait idly on CI or long test runs: start the next ready item in
+  `docs/backlog.md`, then return to the results. Fix failures before promoting.
+- Keep `docs/backlog.md` prioritized and immediately executable. The feature
+  freeze still holds: backlog work improves correctness, reliability,
+  security, docs or maintainability.
+- Add tests only when they check a new invariant, never padding. Property,
+  fuzz and crash tests live in `tests/test_properties.py` (ADR 0004).
+- Utilization targets never override the safeguards above. Never activate a
+  reset or spend: the owner decides. Report allowance use, idle time and
+  waiting time only when measured; otherwise report them as unknown.

@@ -1,0 +1,439 @@
+"""Property-based, fuzz and crash-injection tests (stdlib only, seeded).
+
+Every case is generated from a fixed seed, so failures reproduce exactly.
+Set USHAOS_PROP_SEED to explore other inputs and USHAOS_PROP_SCALE to run
+more cases (for example USHAOS_PROP_SCALE=20 for a long soak).
+"""
+
+import json
+import os
+import random
+import shutil
+import tempfile
+import tomllib
+import unittest
+from pathlib import Path
+from unittest import mock
+
+from ushaos import apply as tx
+from ushaos import kconfig
+from ushaos import plan as planner
+from ushaos.manifest import ManifestError, load_profile
+from ushaos.probe import FixtureProbe
+
+REPO = Path(__file__).resolve().parent.parent
+MANIFESTS = REPO / "manifests"
+FIXTURE = REPO / "tests" / "fixtures" / "fedora-kde-41"
+SEED = int(os.environ.get("USHAOS_PROP_SEED", "20261223"))
+SCALE = max(1, int(os.environ.get("USHAOS_PROP_SCALE", "1")))
+OWN = ("var/lib/ushaos/transactions", "var/lib/ushaos/lock")
+
+
+def rng(name: str) -> random.Random:
+    return random.Random(f"{SEED}:{name}")
+
+
+class Env:
+    """A disposable fixture system."""
+
+    def __init__(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        shutil.copytree(FIXTURE, self.tmp / "fx")
+        self.state = self.tmp / "fx" / "state.json"
+        self.root = self.tmp / "fx" / "root"
+
+    def close(self):
+        shutil.rmtree(self.tmp)
+
+    def probe(self):
+        return FixtureProbe(self.state, self.root)
+
+    def backend(self, probe=None):
+        probe = probe or self.probe()
+        return tx.FixtureBackend(probe, self.state)
+
+    def snapshot(self):
+        """Everything rollback must restore: the tree (minus UshaOS's own
+        transaction records), file bytes and modes, and the package set."""
+        tree = {}
+        for p in sorted(self.root.rglob("*")):
+            rel = p.relative_to(self.root).as_posix()
+            if any(rel == o or rel.startswith(o + "/") for o in OWN):
+                continue
+            if "var/lib/ushaos".startswith(rel) and p.is_dir():
+                continue  # parents of the transaction store
+            mode = p.stat().st_mode & 0o777 if os.name == "posix" else None
+            tree[rel] = (p.read_bytes() if p.is_file() else "<dir>", mode)
+        return tree, sorted(json.loads(self.state.read_text())["packages"])
+
+
+class Crash(BaseException):
+    """Process death: not an Exception, so no handler in apply() swallows it."""
+
+
+def crashing_writes(after: int, torn: bool):
+    """Patch atomic_write so the process 'dies' on write number after+1:
+    that write and every later one never happen. A torn crash leaves the
+    temporary file behind, as a power cut between write and rename would."""
+    real, calls = tx.atomic_write, [0]
+
+    def fake(path, data, mode=None):
+        calls[0] += 1
+        if calls[0] > after:
+            if torn and calls[0] == after + 1:
+                Path(path).parent.mkdir(parents=True, exist_ok=True)
+                tx.tmp_path(Path(path)).write_bytes(data[: len(data) // 2])
+            raise Crash()
+        real(path, data, mode)
+
+    return mock.patch.object(tx, "atomic_write", fake)
+
+
+# --------------------------------------------------------------------------
+# KConfig editor
+
+
+GROUPS = ["General", "KDE", "A/B", "A", "Icons"]
+KEYS = ["k", "SingleClick", "Name", "x.y", "a b"]
+VALUES = ["", "v", "false", "a b", "x=y", "[z]", "#nc", "\u00fc", "1"]
+NOISY = " \t=#[]/\n\rab;"
+
+
+def random_doc(r: random.Random) -> str:
+    lines = []
+    for _ in range(r.randrange(12)):
+        kind = r.randrange(7)
+        if kind == 0:
+            lines.append("".join(f"[{p}]" for p in r.choice(GROUPS).split("/")))
+        elif kind == 1:
+            lines.append(f"{r.choice(KEYS)}={r.choice(VALUES)}")
+        elif kind == 2:
+            lines.append(f" {r.choice(KEYS)} = {r.choice(VALUES)} ")
+        elif kind == 3:
+            lines.append(f"# {r.choice(KEYS)}=commented")
+        elif kind == 4:
+            lines.append("")
+        elif kind == 5:
+            lines.append("Name[de]=lokal")
+        else:
+            lines.append("no equals sign here")
+    return "\n".join(lines) + ("\n" if r.random() < 0.7 else "")
+
+
+def is_subsequence(small, big):
+    it = iter(big)
+    return all(any(x == y for y in it) for x in small)
+
+
+class KConfigProperties(unittest.TestCase):
+    def test_set_value_properties(self):
+        r = rng("kconfig")
+        for case in range(400 * SCALE):
+            doc, g, k, v = random_doc(r), r.choice(GROUPS), r.choice(KEYS), r.choice(VALUES)
+            ctx = f"seed={SEED} case={case} doc={doc!r} set {g}/{k}={v!r}"
+            out = kconfig.set_value(doc, g, k, v)
+            self.assertEqual(kconfig.get(out, g, k), v, ctx)
+            self.assertEqual(kconfig.set_value(out, g, k, v), out, "not idempotent: " + ctx)
+            for g2 in GROUPS:
+                for k2 in KEYS:
+                    if (g2, k2) != (g, k):
+                        self.assertEqual(kconfig.get(out, g2, k2), kconfig.get(doc, g2, k2),
+                                         f"{g2}/{k2} disturbed: {ctx}")
+            before, after = doc.splitlines(), out.splitlines()
+            replaced = (len(before) == len(after)
+                        and sum(a != b for a, b in zip(before, after)) <= 1)
+            header = "".join(f"[{p}]" for p in g.split("/"))
+            inserted = (is_subsequence(before, after) and len(after) - len(before) <= 3
+                        and set(after) - set(before) <= {"", header, f"{k}={v}"})
+            self.assertTrue(replaced or inserted, "unrelated lines changed: " + ctx)
+
+    def test_accepted_settings_always_converge(self):
+        """Whatever validate() accepts must read back exactly; otherwise a
+        plan containing it would never become empty."""
+        r = rng("kconfig-noise")
+
+        def noise():
+            return "".join(r.choice(NOISY) for _ in range(r.randrange(5)))
+
+        accepted = 0
+        for case in range(1500 * SCALE):
+            g, k, v = noise() or "G", noise(), noise()
+            try:
+                kconfig.validate(g, k, v)
+            except ValueError:
+                with self.assertRaises(ValueError):
+                    kconfig.set_value("", g, k, v)
+                continue
+            accepted += 1
+            doc = random_doc(r)
+            out = kconfig.set_value(doc, g, k, v)
+            self.assertEqual(kconfig.get(out, g, k), v, f"seed={SEED} case={case} {g!r} {k!r} {v!r}")
+        self.assertGreater(accepted, 0, "generator never produced a valid setting")
+
+
+# --------------------------------------------------------------------------
+# Manifest fuzzing
+
+STRINGS = ["", "kate", "fastfetch", "-rf", "../x", "/etc/a", "/etc/a/b", "/etc/xdg/kdeglobals",
+           "/var/lib/ushaos/state.json", "/etc/", "//etc/x", "/etc/./x", "0644", "0999", "755",
+           "kdeglobals", "kwinrc", "..", ".hidden", "KDE", "A/B", " k", "v ", "a\nb", "true",
+           "feature.lexe", "chassis.portable", "lexe", "x=y", "fedora", "kde", "41", "\u00fc"]
+
+
+def toml_value(v) -> str:
+    if isinstance(v, bool):
+        return "true" if v else "false"
+    if isinstance(v, (int, float)):
+        return repr(v)
+    if isinstance(v, str):
+        return json.dumps(v)  # JSON string escapes are valid TOML basic strings
+    if isinstance(v, list):
+        return "[" + ", ".join(toml_value(x) for x in v) + "]"
+    return "{" + ", ".join(f"{json.dumps(k)} = {toml_value(x)}" for k, x in v.items()) + "}"
+
+
+def to_toml(doc: dict) -> str:
+    return "".join(f"{json.dumps(k)} = {toml_value(v)}\n" for k, v in doc.items())
+
+
+def junk(r: random.Random, depth=0):
+    kind = r.randrange(7 if depth < 2 else 4)
+    if kind == 0:
+        return r.choice(STRINGS)
+    if kind == 1:
+        return r.choice([0, 1, -1, 41, 10 ** 12])
+    if kind == 2:
+        return r.random() < 0.5
+    if kind == 3:
+        return 1.5
+    if kind == 4:
+        return [r.choice(STRINGS) for _ in range(r.randrange(3))]
+    if kind == 5:
+        return {r.choice(["path", "file", "x", "install"]): junk(r, depth + 1)}
+    return [junk(r, depth + 1) for _ in range(r.randrange(3))]
+
+
+def maybe(r, good, p=0.8):
+    return good() if r.random() < p else junk(r)
+
+
+def random_manifest(r: random.Random) -> dict:
+    pkgs = lambda: [r.choice(STRINGS[:6] + ["htop", "powertop", "kate"]) for _ in range(r.randrange(4))]
+    doc = {"schema": maybe(r, lambda: 1, 0.95), "id": maybe(r, lambda: "p", 0.95)}
+    if r.random() < 0.3:
+        doc["target"] = maybe(r, lambda: {"min_version": r.choice([0, 41, 99])})
+    if r.random() < 0.6:
+        doc["packages"] = maybe(r, lambda: {r.choice(["install", "remove"]): pkgs()})
+    if r.random() < 0.5:
+        doc["files"] = maybe(r, lambda: [
+            {"path": r.choice(STRINGS), "content": maybe(r, lambda: r.choice(STRINGS)),
+             **({"mode": r.choice(STRINGS + ["0600", "0755"])} if r.random() < 0.5 else {})}
+            for _ in range(r.randrange(3))])
+    if r.random() < 0.6:
+        doc["kde"] = maybe(r, lambda: [
+            {f: maybe(r, lambda: r.choice(STRINGS), 0.9) for f in ("file", "group", "key", "value")
+             if r.random() < 0.95}
+            for _ in range(r.randrange(3))])
+    if r.random() < 0.3:
+        doc["conditional"] = maybe(r, lambda: [{"if": r.choice(STRINGS), "install": pkgs()}])
+    if r.random() < 0.2:
+        doc["features"] = maybe(r, lambda: {"enable": [r.choice(["lexe", "x"])]})
+    if r.random() < 0.05:
+        doc[r.choice(["extra", "Packages", "extends"])] = junk(r)
+    return doc
+
+
+def mutate_text(r: random.Random, text: str) -> str:
+    for _ in range(r.randrange(1, 4)):
+        i = r.randrange(len(text) + 1)
+        op = r.randrange(3)
+        if op == 0:
+            text = text[:i] + text[i + r.randrange(1, 8):]
+        elif op == 1:
+            text = text[:i] + r.choice(['"', "=", "[", "]]", "\n", '"\\n"', "-x", "..", ",", "{", "\x00"]) + text[i:]
+        else:
+            lines = text.splitlines(keepends=True)
+            if lines:
+                text = "".join(lines + [r.choice(lines)])
+    return text
+
+
+class ManifestFuzz(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        (self.tmp / "profiles").mkdir()
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp)
+
+    def load(self, text: str):
+        (self.tmp / "profiles" / "p.toml").write_bytes(text.encode("utf-8", "surrogatepass"))
+        return load_profile(self.tmp, "p")
+
+    def test_malformed_text_only_raises_manifest_error(self):
+        r = rng("manifest-text")
+        src = (MANIFESTS / "profiles" / "desktop.toml").read_text(encoding="utf-8")
+        src = src.replace('id = "desktop"', 'id = "p"').replace('extends = ["base"]', "")
+        for case in range(300 * SCALE):
+            text = mutate_text(r, src)
+            try:
+                self.load(text)
+            except ManifestError:
+                pass
+            except Exception as e:  # pragma: no cover - the failure being tested for
+                self.fail(f"seed={SEED} case={case}: {type(e).__name__}: {e}\n{text}")
+
+    def test_structured_manifests_are_rejected_or_converge_and_roll_back(self):
+        """Accepted + compatible implies: apply works, the re-plan is empty,
+        and rollback restores the system exactly."""
+        r = rng("manifest-structured")
+        outcomes = {"rejected": 0, "incompatible": 0, "applied": 0}
+        for case in range(250 * SCALE):
+            doc = random_manifest(r)
+            text = to_toml(doc)
+            ctx = f"seed={SEED} case={case}\n{text}"
+            tomllib.loads(text)  # the generator itself must emit valid TOML
+            try:
+                profile = self.load(text)
+            except ManifestError:
+                outcomes["rejected"] += 1
+                continue
+            except Exception as e:  # pragma: no cover
+                self.fail(f"{type(e).__name__}: {e}\n{ctx}")
+            env = Env()
+            try:
+                original = env.snapshot()
+                p = planner.build(profile, env.probe())
+                if p.errors:
+                    outcomes["incompatible"] += 1
+                    continue
+                probe = env.probe()
+                t = tx.apply(p, probe, env.backend(probe))
+                again = planner.build(profile, env.probe())
+                self.assertEqual(again.actions, [], "plan did not converge: " + ctx)
+                tx.rollback(t, env.probe(), env.backend())
+                self.assertEqual(env.snapshot(), original, "rollback not exact: " + ctx)
+                outcomes["applied"] += 1
+            finally:
+                env.close()
+        # Guard against a generator that silently stops exercising a path.
+        self.assertTrue(all(n > 0 for n in outcomes.values()), outcomes)
+
+
+# --------------------------------------------------------------------------
+# Crash injection at every durable write
+
+
+class CrashEverywhere(unittest.TestCase):
+    def _plan(self, env):
+        return planner.build(load_profile(MANIFESTS, "desktop"), env.probe(), {"lexe"})
+
+    def test_crash_during_apply_at_every_write_rolls_back_exactly(self):
+        for torn in (False, True):
+            after = 0
+            while True:
+                env = Env()
+                try:
+                    original = env.snapshot()
+                    probe = env.probe()
+                    crashed = False
+                    with crashing_writes(after, torn):
+                        try:
+                            tx.apply(self._plan(env), probe, env.backend(probe))
+                        except Crash:
+                            crashed = True
+                    ctx = f"crash at write {after + 1} torn={torn}"
+                    for t in tx.list_transactions(env.probe()):
+                        tx.rollback(t, env.probe(), env.backend())
+                    self.assertEqual(env.snapshot(), original, ctx)
+                    self.assertEqual(self._plan(env).id, self._plan(env).id)
+                finally:
+                    env.close()
+                if not crashed:
+                    break
+                after += 1
+                self.assertLess(after, 500, "apply never finished")
+        self.assertGreater(after, 5, "too few crash points were exercised")
+
+    def test_interrupted_rollback_resumes_to_exact_original(self):
+        after = 0
+        while True:
+            env = Env()
+            try:
+                original = env.snapshot()
+                probe = env.probe()
+                t = tx.apply(self._plan(env), probe, env.backend(probe))
+                crashed = False
+                with crashing_writes(after, torn=after % 2 == 1):
+                    try:
+                        tx.rollback(t, env.probe(), env.backend())
+                    except Crash:
+                        crashed = True
+                if crashed:
+                    tx.rollback(t, env.probe(), env.backend())
+                self.assertEqual(env.snapshot(), original, f"rollback crash at write {after + 1}")
+                status = json.loads((t / "journal.json").read_text())["status"]
+                self.assertEqual(status, "rolled-back")
+            finally:
+                env.close()
+            if not crashed:
+                break
+            after += 1
+            self.assertLess(after, 500)
+        self.assertGreater(after, 3)
+
+
+# --------------------------------------------------------------------------
+# Planner determinism and safety
+
+
+class PlannerProperties(unittest.TestCase):
+    def test_plan_id_ignores_declaration_order(self):
+        r = rng("order")
+        tmp = Path(tempfile.mkdtemp())
+        env = Env()
+        try:
+            for case in range(40 * SCALE):
+                pkgs = r.sample(["htop", "kate", "ark", "powertop", "vim-enhanced", "git"], r.randrange(1, 6))
+                kde = [{"file": "kdeglobals", "group": g, "key": k, "value": "1"}
+                       for g, k in r.sample([("KDE", "a"), ("General", "b"), ("A/B", "c")], 3)]
+                conds = [{"if": "chassis.portable", "install": ["powertop"]}, {"if": "gpu.intel", "install": ["intel-gpu-tools"]}]
+                ids = set()
+                for attempt in range(3):
+                    r.shuffle(pkgs), r.shuffle(kde), r.shuffle(conds)
+                    d = tmp / f"m{case}-{attempt}" / "profiles"
+                    d.mkdir(parents=True)
+                    (d / "p.toml").write_text(to_toml({
+                        "schema": 1, "id": "p", "packages": {"install": pkgs},
+                        "kde": kde, "conditional": conds}), encoding="utf-8")
+                    ids.add(planner.build(load_profile(d.parent, "p"), env.probe()).id)
+                self.assertEqual(len(ids), 1, f"seed={SEED} case={case}")
+        finally:
+            shutil.rmtree(tmp)
+            env.close()
+
+    def test_symlinks_and_directories_are_refused(self):
+        env = Env()
+        try:
+            (env.root / "etc" / "realdir").mkdir(parents=True)
+            target = env.root / "etc" / "linked"
+            try:
+                target.symlink_to(env.root / "etc" / "xdg" / "kdeglobals")
+            except (OSError, NotImplementedError):
+                target = None  # symlinks need privileges on some Windows hosts
+            d = env.tmp / "m" / "profiles"
+            d.mkdir(parents=True)
+            files = [{"path": "/etc/realdir", "content": "x"}]
+            if target:
+                files.append({"path": "/etc/linked", "content": "x"})
+            (d / "p.toml").write_text(to_toml({"schema": 1, "id": "p", "files": files}), encoding="utf-8")
+            p = planner.build(load_profile(d.parent, "p"), env.probe())
+            self.assertEqual(len(p.errors), len(files), p.errors)
+            with self.assertRaises(tx.ApplyError):
+                tx.apply(p, env.probe(), env.backend())
+        finally:
+            env.close()
+
+
+if __name__ == "__main__":
+    unittest.main()

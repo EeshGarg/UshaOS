@@ -89,6 +89,32 @@ class ManifestTests(Sandbox):
         with self.assertRaisesRegex(ManifestError, "absolute"):
             load_profile(m, "b")
 
+    def test_unsafe_or_unconvergent_declarations_rejected(self):
+        kde = '[[kde]]\nfile = "{f}"\ngroup = "G"\nkey = "{k}"\nvalue = "{v}"\n'
+        cases = {
+            "reserved": '[[files]]\npath = "/var/lib/ushaos/state.json"\ncontent = ""\n',
+            "inside another": '[[files]]\npath = "/etc/a"\ncontent = ""\n'
+                              '[[files]]\npath = "/etc/a/b"\ncontent = ""\n',
+            "normalized": '[[files]]\npath = "/etc/./x"\ncontent = ""\n',
+            "octal": '[[files]]\npath = "/etc/x"\ncontent = ""\nmode = "0999"\n',
+            "bare KDE": kde.format(f="..", k="k", v="v"),
+            "invalid KConfig value": kde.format(f="kdeglobals", k="k", v="v "),
+            "invalid KConfig key": kde.format(f="kdeglobals", k="a=b", v="v"),
+            "expected a table": 'packages = ["kate"]\n',
+            "invalid TOML": 'packages = = 1\n',
+            "non-negative integer": '[target]\nmin_version = "41"\n',
+        }
+        for i, (message, body) in enumerate(cases.items()):
+            m = self.write_manifest(f"c{i}", body)
+            with self.subTest(message), self.assertRaisesRegex(ManifestError, message):
+                load_profile(m, f"c{i}")
+
+    def test_kde_booleans_use_kconfig_spelling(self):
+        m = self.write_manifest("a", '[[kde]]\nfile = "kdeglobals"\ngroup = "KDE"\n'
+                                     'key = "SingleClick"\nvalue = false\n')
+        [s] = load_profile(m, "a").kde.values()
+        self.assertEqual(s.value, "false")
+
 
 class HardwareTests(unittest.TestCase):
     def test_desktop_amd_nvidia(self):

@@ -12,6 +12,19 @@ def _header(group: str) -> str:
     return "".join(f"[{part}]" for part in group.split("/"))
 
 
+def validate(group: str, key: str, value: str) -> None:
+    """Reject settings that could not be read back exactly, which would make
+    the plan never converge, or that would corrupt the file's structure."""
+    parts = group.split("/")
+    if any(not g or g != g.strip() or any(c in g for c in "[]\n\r\0") for g in parts):
+        raise ValueError(f"invalid KConfig group {group!r}")
+    if (not key or key != key.strip() or key[0] in "#[" or "=" in key
+            or any(c in key for c in "\n\r\0")):
+        raise ValueError(f"invalid KConfig key {key!r}")
+    if value != value.strip() or any(c in value for c in "\n\r\0"):
+        raise ValueError(f"invalid KConfig value {value!r}: no surrounding whitespace or line breaks")
+
+
 def get(text: str, group: str, key: str) -> str | None:
     header, current = _header(group), None
     for line in text.splitlines():
@@ -21,13 +34,12 @@ def get(text: str, group: str, key: str) -> str | None:
         elif current == header and "=" in s and not s.startswith("#"):
             k, v = s.split("=", 1)
             if k.strip() == key:
-                return v
+                return v.strip()  # KConfig ignores whitespace around values
     return None
 
 
 def set_value(text: str, group: str, key: str, value: str) -> str:
-    if "\n" in value or "\n" in key:
-        raise ValueError("KConfig keys and values must be single-line")
+    validate(group, key, value)
     header = _header(group)
     lines = text.splitlines()
     current, group_end, found_group = None, None, False

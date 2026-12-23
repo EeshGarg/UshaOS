@@ -27,9 +27,13 @@ class ApplyError(RuntimeError):
     pass
 
 
+def tmp_path(path: Path) -> Path:
+    return path.with_name(f".{path.name}.ushaos-tmp")
+
+
 def atomic_write(path: Path, data: bytes, mode: int | None = None) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_name(f".{path.name}.ushaos-tmp")
+    tmp = tmp_path(path)
     with open(tmp, "wb") as fh:
         fh.write(data)
         fh.flush()
@@ -111,7 +115,13 @@ def apply(plan: Plan, probe: Probe, backend) -> Path:
     def backup(path: str) -> dict:
         cur = probe.path(path)
         if not cur.is_file():
-            return {"existed": False}
+            # Directories apply creates for a new file go again on rollback.
+            created = []
+            for parent in cur.parents:
+                if parent == probe.root or parent.exists():
+                    break
+                created.append("/" + parent.relative_to(probe.root).as_posix())
+            return {"existed": False, "created_dirs": created}
         name = f"{len(journal['steps']):03d}"
         atomic_write(tx / "backup" / name, cur.read_bytes())
         return {"existed": True, "backup": name, "mode": cur.stat().st_mode & 0o777}
@@ -172,11 +182,22 @@ def rollback(tx: Path, probe: Probe, backend, log=lambda line: None) -> list[str
     done = []
     installed = probe.installed_packages()
     pkg_steps = [s for s in journal["steps"] if s["op"] in ("install", "remove")]
-    if pkg_steps and "packages_after" in journal and set(journal["packages_after"]) != installed:
+    # An interrupted rollback has already changed packages itself, so it resumes
+    # from its own journal instead of failing the "nothing changed since" check.
+    resuming = journal["status"] == "rolling-back"
+    if (not resuming and pkg_steps and "packages_after" in journal
+            and set(journal["packages_after"]) != installed):
         # Something else changed the package set since: undoing this
         # transaction could take the user's newer software with it.
         raise ApplyError("installed packages changed since this transaction; "
                          "refusing automatic package rollback")
+    # Every undo step is idempotent, so a resumed rollback simply runs them all again.
+    journal["status"] = "rolling-back"
+
+    def save():
+        atomic_write(tx / "journal.json", json.dumps(journal, indent=2).encode())
+
+    save()
     for step in reversed(journal["steps"]):
         op = step["op"]
         if op == "install":
@@ -215,8 +236,15 @@ def rollback(tx: Path, probe: Probe, backend, log=lambda line: None) -> list[str
                 atomic_write(target, (tx / "backup" / step["backup"]).read_bytes(), step["mode"])
             elif target.exists():
                 target.unlink()
+            # A crash inside atomic_write leaves its temporary file behind.
+            tmp_path(target).unlink(missing_ok=True)
+            for d in step.get("created_dirs", []):  # deepest first; keep any the user filled
+                try:
+                    probe.path(d).rmdir()
+                except OSError:
+                    break
         done.append(f"undo {op} {step.get('path') or ' '.join(step['packages'])}")
         log(done[-1])
     journal["status"] = "rolled-back"
-    atomic_write(tx / "journal.json", json.dumps(journal, indent=2).encode())
+    save()
     return done

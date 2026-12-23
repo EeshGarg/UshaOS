@@ -1,0 +1,33 @@
+name: soak
+# Long property/fuzz/crash run with a fresh seed each time. The seed is printed
+# so any failure reproduces locally:
+#   USHAOS_PROP_SEED=<seed> python -m unittest tests.test_properties
+on:
+  schedule:
+    - cron: "17 6 * * *"
+  workflow_dispatch:
+    inputs:
+      scale:
+        description: "Case multiplier"
+        default: "20"
+permissions:
+  contents: read
+jobs:
+  soak:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    env:
+      USHAOS_PROP_SEED: ${{ github.run_id }}
+      USHAOS_PROP_SCALE: ${{ inputs.scale || '20' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: echo "seed=$USHAOS_PROP_SEED scale=$USHAOS_PROP_SCALE"
+        shell: bash
+      - run: python -m unittest tests.test_properties -v

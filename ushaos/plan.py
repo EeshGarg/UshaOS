@@ -81,6 +81,20 @@ def _previous_state(probe: Probe) -> dict:
     return json.loads(raw) if raw else {}
 
 
+def _unmanageable(probe: Probe, path: str) -> str | None:
+    target = probe.path(path)
+    if target.is_symlink():
+        return "is a symbolic link; UshaOS only manages regular files"
+    if target.exists() and not target.is_file():
+        return "exists and is not a regular file"
+    for parent in target.parents:
+        if parent == probe.root:
+            break
+        if parent.exists() and not parent.is_dir():
+            return f"parent {parent.relative_to(probe.root).as_posix()} is not a directory"
+    return None
+
+
 def build(profile: Profile, probe: Probe, enable: set[str] = frozenset(),
           disable: set[str] = frozenset()) -> Plan:
     hw = capabilities(probe.hardware_raw())
@@ -101,6 +115,12 @@ def build(profile: Profile, probe: Probe, enable: set[str] = frozenset(),
             desired.update(c.install)
     desired -= profile.remove
     plan.managed = sorted(desired)
+
+    # Only regular files are managed: replacing a symlink or a directory would
+    # not be restored exactly by rollback, so such targets are refused up front.
+    for path in sorted(set(profile.files) | {f"{XDG_DIR}/{f}" for (f, _, _) in profile.kde}):
+        if problem := _unmanageable(probe, path):
+            plan.errors.append(f"{path}: {problem}")
 
     installed = probe.installed_packages()
     to_install = sorted(desired - installed)
