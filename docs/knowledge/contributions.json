@@ -141,5 +141,38 @@
     "kind": "lesson",
     "title": "Python write_text on Windows writes the locale code page, not UTF-8",
     "finding": "Path.write_text()/open() without encoding= on Windows writes cp1252, so a non-ASCII character becomes an invalid UTF-8 byte. Python 3.12 still imported a source file with such a byte in a comment; Fedora 45's newer Python rejected it with SyntaxError, breaking the build only on the target. Always pass encoding='utf-8' (or write bytes), and add a test that every tracked file decodes as UTF-8."
+  },
+  {
+    "schema": "mrsk.contribution/1",
+    "compartment": "pending-owner-alias",
+    "classification": "L1",
+    "applicability": "current",
+    "transferability": "organization",
+    "kind": "lesson",
+    "id": "ushaos.lesson.selinux-libexec-helpers",
+    "title": "Scripts run by systemd units belong in /usr/libexec, not /usr/lib",
+    "finding": "On Fedora with SELinux enforcing, a script under /usr/lib/<pkg>/ gets lib_t and a service's ExecStart of it fails instantly; every check reported an empty FAIL. Under /usr/libexec it gets bin_t and transitions normally. Diagnose with serial-console output from inside the image; also capture command output in a variable rather than redirecting through /tmp in early boot."
+  },
+  {
+    "schema": "mrsk.contribution/1",
+    "compartment": "pending-owner-alias",
+    "classification": "L1",
+    "applicability": "current",
+    "transferability": "organization",
+    "kind": "lesson",
+    "id": "ushaos.lesson.kiwi-profile-name-coupling",
+    "title": "Extend Fedora's KIWI profile instead of renaming it",
+    "finding": "Fedora's kiwi descriptions config.sh selects live-session setup by matching profile names (e.g. *KDE*, *Desktop*). A custom profile name booted to a text login with no live session. Attach additional packages to the upstream profile (packages profiles=\"KDE-Desktop-Live\") and enable units through systemd presets: systemctl enable in the build chroot did not persist."
+  },
+  {
+    "schema": "mrsk.contribution/1",
+    "compartment": "pending-owner-alias",
+    "classification": "L1",
+    "applicability": "current",
+    "transferability": "organization",
+    "kind": "lesson",
+    "id": "ushaos.lesson.no-git-fallback-scope",
+    "title": "Repository hygiene tests need a no-git fallback that skips build caches",
+    "finding": "Minimal CI containers lack git, so a test over 'tracked files' that falls back to walking the tree also scans __pycache__ and flags .pyc bytecode. Exclude caches in the fallback, and run the suite in such a container before trusting the test."
   }
 ]
