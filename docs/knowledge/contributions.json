@@ -51,5 +51,51 @@
       "bd57f21"
     ],
     "transferability": "organization"
+  },
+  {
+    "schema": "mrsk.contribution/1",
+    "compartment": "pending-owner-alias",
+    "classification": "L1",
+    "applicability": "current",
+    "transferability": "organization",
+    "id": "ushaos.lesson.dnf5-double-dash",
+    "kind": "regression",
+    "title": "dnf5 rejects '--' after the subcommand",
+    "finding": "Passing '--' to end option parsing (dnf install -y -- pkgs) works with dnf4 but makes dnf5 (Fedora 41+) fail with 'Unknown argument --'. Unit tests with a mocked backend cannot catch this; only a live run did.",
+    "solution": "Drop '--' and block option injection by validating package names (RPM name charset, never starting with '-').",
+    "evidence": [
+      {
+        "type": "test",
+        "ref": "CI job live-fedora-kde"
+      }
+    ]
+  },
+  {
+    "schema": "mrsk.contribution/1",
+    "compartment": "pending-owner-alias",
+    "classification": "L1",
+    "applicability": "current",
+    "transferability": "organization",
+    "id": "ushaos.lesson.dnf5-weak-deps-rollback",
+    "kind": "lesson",
+    "title": "Undoing a dnf install: remove the recorded delta, not just the requested names",
+    "finding": "After 'dnf remove' of the packages a transaction requested, dnf5 left about 35 weak dependencies installed. Re-implementing dnf's dependency and protection rules with rpm queries was tried and failed (missed rich dependencies). What worked: remove the requested names (dnf resolves), then remove the rest of the recorded RPM delta, retrying one by one when dnf rejects a batch, and report anything dnf keeps.",
+    "evidence": [
+      {
+        "type": "test",
+        "ref": "CI job live-fedora-kde: exact package-set restore"
+      }
+    ]
+  },
+  {
+    "schema": "mrsk.contribution/1",
+    "compartment": "pending-owner-alias",
+    "classification": "L1",
+    "applicability": "current",
+    "transferability": "organization",
+    "id": "ushaos.pattern.disposable-live-container",
+    "kind": "test-strategy",
+    "title": "Live system validation in a disposable CI container with the real release identity",
+    "finding": "A throwaway Fedora container in CI, given the official KDE identity package (fedora-release-identity-kde; os-release comes from the identity package, not fedora-release-kde) and a realistic baseline (systemd), runs real root-level apply/rollback with no host risk and no VM. It found three defects mocks could not."
   }
 ]
