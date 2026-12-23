@@ -26,7 +26,7 @@ defects that every existing test missed.
   - Manifests are type-checked per table. TOML errors become manifest errors.
     Modes must be octal. File paths must be normalized and absolute.
     `/var/lib/ushaos` is reserved. A declared file may not be inside another
-    declared file. KDE file names must be bare.
+    declared file. KDE file names must be plain tokens (a 20x soak found a trailing-space name).
   - KConfig groups, keys and values that could not be read back are rejected
     at load. KDE booleans are written `true`/`false`.
   - The planner refuses symlinked targets, non-regular files and non-directory

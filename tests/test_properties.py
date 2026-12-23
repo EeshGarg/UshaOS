@@ -178,7 +178,7 @@ class KConfigProperties(unittest.TestCase):
 
 STRINGS = ["", "kate", "fastfetch", "-rf", "../x", "/etc/a", "/etc/a/b", "/etc/xdg/kdeglobals",
            "/var/lib/ushaos/state.json", "/etc/", "//etc/x", "/etc/./x", "0644", "0999", "755",
-           "kdeglobals", "kwinrc", "..", ".hidden", "KDE", "A/B", " k", "v ", "a\nb", "true",
+           "kdeglobals", "kwinrc", "..", ".hidden", "v ", "a:b", "KDE", "A/B", " k", "v ", "a\nb", "true",
            "feature.lexe", "chassis.portable", "lexe", "x=y", "fedora", "kde", "41", "\u00fc"]
 
 

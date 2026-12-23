@@ -21,6 +21,8 @@ SCHEMA_VERSION = 1
 # read as a dnf option.
 PACKAGE_NAME = re.compile(r"^[A-Za-z0-9_+][A-Za-z0-9_.+-]*$")
 MODE = re.compile(r"^[0-7]{3,4}$")
+# KDE config names: kdeglobals, kwinrc, plasma-org.kde.plasma.desktop-appletsrc.
+KDE_FILE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.+-]*$")
 # UshaOS's own state and journals: a manifest must never be able to overwrite them.
 RESERVED_DIR = "/var/lib/ushaos"
 
@@ -160,8 +162,7 @@ def _apply_layer(profile: Profile, data: dict, name: str) -> None:
             s = KdeSetting(*(_kde_scalar(k[f], f"{where}.{f}") for f in ("file", "group", "key", "value")))
         except KeyError as e:
             raise ManifestError(f"{where}: missing {e.args[0]}") from None
-        if (not s.file or s.file in (".", "..") or s.file.startswith(".")
-                or any(c in s.file for c in "/\\\0\n\r")):
+        if not KDE_FILE.match(s.file):
             raise ManifestError(f"{where}: file must be a bare KDE config name")
         try:
             kconfig.validate(s.group, s.key, s.value)
