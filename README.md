@@ -40,3 +40,6 @@ python -m ushaos --fixture COPY/state.json --root COPY/root plan
 ```
 
 Copy `tests/fixtures/fedora-kde-41` first; fixture `apply` writes to it.
+
+Full end-to-end validation: `tools/vm-smoke.sh` inside a snapshotted, disposable
+Fedora KDE VM (it refuses to run on bare metal).
