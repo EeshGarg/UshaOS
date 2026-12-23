@@ -6,10 +6,14 @@ feature scope stays frozen: the `desktop` profile only, and .LEXE stays prerequi
 
 | # | Item | State | Verified by |
 |---|------|-------|-------------|
-| 14 | ISO branding: capture the KDE desktop in the boot screenshot (display is woken before the screendump), then review visually | in progress (CI) | `iso` workflow screenshot |
 | 15 | ISO install-to-disk test: kickstart install in QEMU via `anaconda --liveinst --cmdline`, then boot the disk and check it (`tools/install-test.sh`) | in progress (CI) | `iso` workflow |
 | 11 | Full desktop VM run (`tools/vm-smoke.sh`) | blocked: no VM; container proxy is green | VM log |
 
-Owner decision pending (not ready work): os-release still reads "Fedora Linux 45 (KDE Plasma Desktop Edition)". Whether a remix keeps `fedora-release-*` or switches to `generic-release` is a branding/trademark call for the owner.
+Owner decision pending (not ready work), seen in the verified live desktop screenshot:
+os-release still reads "Fedora Linux 45 (KDE Plasma Desktop Edition)", so the
+Welcome Center says "Welcome to Fedora Linux!", and the installer's icon is the
+Fedora mark (shipped by Anaconda, not fedora-logos). Whether the remix keeps
+`fedora-release-*` or switches to `generic-release`/an UshaOS identity, and how
+to treat the installer icon, is a branding/trademark call for the owner.
 
 Done items move to the commit history; this file lists only open work.

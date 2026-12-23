@@ -54,8 +54,12 @@ bubblewrap sandbox, and installing, diagnosing and running the signed sample.
 Lesson: helpers run from systemd must live in `/usr/libexec` (SELinux
 `bin_t`); scripts under `/usr/lib` are `lib_t` and failed instantly.
 
+Visual check (commit 7eebe8d): the screenshot shows the Plasma live desktop
+with panel, Welcome Center and installer icon. It also shows remaining Fedora
+identity: the Welcome Center names Fedora Linux (from os-release) and the
+installer icon is the Fedora mark (from Anaconda). These belong to the
+owner's release-identity decision above.
+
 ## Not yet verified
-A visual check of the desktop and branding (the screenshot showed a blanked
-text console),
 installation to disk (Anaconda/live installer), updates on an installed
 system, and physical hardware.
