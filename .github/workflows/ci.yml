@@ -58,4 +58,9 @@ jobs:
       - run: USHAOS_DISPOSABLE_VM=1 bash tools/vm-smoke.sh desktop
       - name: Diagnostics - protected sources after apply
         if: always()
-        run: grep -rH . /etc/dnf/protected.d /usr/share/dnf5/protected.d 2>/dev/null || true
+        run: |
+          grep -rH . /etc/dnf/protected.d /usr/share/dnf5/protected.d 2>/dev/null || true
+          echo "== systemd-udev requires (raw)"; rpm -q --requires systemd-udev || true
+          echo "== providers"; rpm -q --qf '[%{REQUIRENAME}\n]' systemd-udev | sort -u | while read -r c; do
+            printf '%s -> %s\n' "$c" "$(rpm -q --whatprovides --qf '%{NAME} ' "$c" 2>&1)"; done
+          echo "== dnf view"; dnf remove --assumeno $(rpm -qa --qf '%{NAME}\n' | grep -xE 'kate|ark|fwupd|flatpak|fastfetch') 2>&1 | tail -20 || true
