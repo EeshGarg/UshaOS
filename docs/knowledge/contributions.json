@@ -130,5 +130,16 @@
     "kind": "lesson",
     "title": "Python str.isdigit() accepts digits int() rejects",
     "finding": "'²'.isdigit() is True but int('²') raises ValueError. When parsing kernel or sysfs text, validate with re.fullmatch(r'[0-9]+', s), not isdigit()/isnumeric()."
+  },
+  {
+    "schema": "mrsk.contribution/1",
+    "compartment": "pending-owner-alias",
+    "classification": "L1",
+    "applicability": "current",
+    "transferability": "organization",
+    "id": "ushaos.lesson.windows-locale-encoding",
+    "kind": "lesson",
+    "title": "Python write_text on Windows writes the locale code page, not UTF-8",
+    "finding": "Path.write_text()/open() without encoding= on Windows writes cp1252, so a non-ASCII character becomes an invalid UTF-8 byte. Python 3.12 still imported a source file with such a byte in a comment; Fedora 45's newer Python rejected it with SyntaxError, breaking the build only on the target. Always pass encoding='utf-8' (or write bytes), and add a test that every tracked file decodes as UTF-8."
   }
 ]

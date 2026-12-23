@@ -193,6 +193,23 @@ class PlanApplyTests(Sandbox):
         with self.assertRaises(tx.ApplyError):
             self.apply(p)
 
+    def test_release_upgrade_keeps_the_system_converged(self):
+        """After `dnf system-upgrade` (here 41 -> 45) the applied profile still
+        plans empty: no reinstall, no file churn, nothing removed."""
+        self.apply()
+        data = json.loads(self.state.read_text())
+        data["os_release"] = data["os_release"].replace("VERSION_ID=41", "VERSION_ID=45")
+        self.assertIn("VERSION_ID=45", data["os_release"])
+        self.state.write_text(json.dumps(data))
+        p = self.plan()
+        self.assertEqual((p.errors, p.actions, p.released), ([], [], []))
+
+    def test_release_below_profile_minimum_is_refused(self):
+        data = json.loads(self.state.read_text())
+        data["os_release"] = data["os_release"].replace("VERSION_ID=41", "VERSION_ID=40")
+        self.state.write_text(json.dumps(data))
+        self.assertTrue(any("40" in e for e in self.plan().errors))
+
     def test_upgrade_reports_released_packages(self):
         self.apply()
         m = self.write_manifest("desktop", '[target]\nmin_version = 41\n[packages]\ninstall = ["kate"]\n')
