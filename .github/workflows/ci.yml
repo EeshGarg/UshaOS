@@ -26,6 +26,8 @@ jobs:
     container: registry.fedoraproject.org/fedora:41
     steps:
       - uses: actions/checkout@v4
+      # The minimal container image has no Python (dnf5 is not Python-based).
+      - run: dnf -y install python3
       - run: python3 -m unittest discover -s tests -t . -v
       - name: Live probe is read-only and refuses a non-KDE Fedora
         run: |

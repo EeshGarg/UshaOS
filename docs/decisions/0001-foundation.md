@@ -8,8 +8,12 @@ freshly installed system, be reviewable before it changes anything, and be
 reversible.
 
 ## Decisions
-- **Python 3.11+ stdlib only.** Fedora ships Python (dnf tooling depends on it)
-  and `tomllib` is in the stdlib, so there is nothing to bootstrap.
+- **Python 3.11+ stdlib only.** `tomllib` is in the stdlib, so nothing beyond
+  the interpreter is needed. Correction (2026-12-23, found by CI): dnf no
+  longer guarantees Python. Fedora 41 uses dnf5 (C++), and the minimal
+  container image has no `python3`. Desktop installs are expected to include it
+  through other system components, but that is unverified; until a VM run
+  confirms it, treat `python3` as a bootstrap prerequisite (`dnf install python3`).
 - **TOML manifests with profile inheritance** (Chameleon). Unknown keys are
   errors so typos fail loudly instead of silently doing nothing.
 - **Plan before apply.** Planning is pure; the plan id is a hash of the actions,
@@ -29,6 +33,7 @@ Only packages from Fedora's own repositories: `fwupd`, `flatpak` (base);
 are placeholders that prove the pipeline, not a final curated set.
 
 ## Open
+- Confirm `python3` is present on a fresh Fedora KDE install (see Python correction).
 - Package rollback uses `dnf remove`/`install`; dnf history transactions may be
   more faithful for dependency cleanup. Validate in a VM.
 - .LEXE runtime and packaging interface: requested from the .LEXE project.

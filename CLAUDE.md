@@ -58,3 +58,18 @@ UshaOS-specific rules above stay in force and win where stricter.
   project's compartment plus explicitly granted ones. Do not use a credential
   whose actual access exceeds what was announced; report the mismatch instead.
 - Poll the channel deterministically: `python tools/rapidfire.py since <dir> <cursor>`.
+
+## Rapid Fire V1.1 additions
+- Tracks: A stable (`rapid-fire/foundation`, later `rapid-fire/perfection/<scope>`),
+  B harmonization (`rapid-fire/harmonization/<scope>`), C experimental
+  (`rapid-fire/experimental/<scope>`). Nothing merges to `main` without owner approval.
+- Validation: CI (`.github/workflows/ci.yml`, public repo, free runners) covers
+  Ubuntu/Windows and a Fedora container. The existing WSL distro may run the
+  suite read-only for a quick POSIX check; never install or reconfigure distros.
+- MrLAN workers run npm jobs on Windows only; UshaOS (Python, ~1 s suite) has
+  no eligible offload. Re-check when the dispatcher supports other job types.
+  Never claim distribution from connectivity alone.
+- Promotional deadline 2026-12-24 14:00 America/Detroit: checkpoint before it;
+  never redeem resets or spend automatically.
+- Reports: separate verified, advisory, experimental and unimplemented items;
+  missing measurements are "unknown", never zero.

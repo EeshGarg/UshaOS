@@ -12,7 +12,8 @@ ushaos history                        # transactions
 ushaos rollback [TRANSACTION] --yes   # undo, latest by default
 ```
 
-Run with `python -m ushaos` from a checkout; Python 3.11+ stdlib only.
+Run with `python3 -m ushaos` from a checkout; needs only Python 3.11+
+(`sudo dnf install python3` if it is missing; minimal Fedora images lack it).
 
 ## How it works
 
