@@ -96,6 +96,11 @@ type_serial "" 5
 wait_log "reboot: Restarting system" 300 || true
 stop_vm
 
+installed_pass() { # the current serial log shows an installed-system PASS
+	grep -aq "USHAOS-HEALTH: begin.*live=no" "$serial" &&
+		[[ "$(grep -a "USHAOS-HEALTH: result" "$serial" | tail -1)" == *"result PASS"* ]]
+}
+
 # 3. Installed boot: the disk alone.
 vm installed -boot c
 wait_log "USHAOS-HEALTH: result" 1200 || true
