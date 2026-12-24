@@ -30,6 +30,7 @@ not_idempotent() {  # name the owner of every file the re-plan wants to change a
   done
   echo "FAIL: not idempotent" >&2; exit 1; }
 grep -q "no changes" /tmp/ushaos-replan.txt || not_idempotent
+if [[ -n "${USHAOS_SMOKE_CHECK:-}" ]]; then bash "$USHAOS_SMOKE_CHECK"; fi  # e.g. tools/vm-guest-check.sh
 if [[ -n "${USHAOS_SMOKE_SWITCH:-}" ]]; then  # profile switch away and back, then revert
   for target in "$USHAOS_SMOKE_SWITCH" "$profile"; do
     u switch "$target" --yes
