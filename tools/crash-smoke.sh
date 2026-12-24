@@ -16,7 +16,7 @@ fi
 profile="${1:-desktop}"
 read -r -a extra <<< "${USHAOS_PLAN_ARGS:-}"
 snap() { rpm -qa --queryformat '%{NAME}.%{ARCH}\n' | sort; sha256sum /etc/xdg/kdeglobals 2>/dev/null || echo "kdeglobals absent"
-  find /var/lib/flatpak/app /var/lib/flatpak/runtime -mindepth 1 -maxdepth 1 2>/dev/null | sort; }
+  { find /var/lib/flatpak/app /var/lib/flatpak/runtime -mindepth 1 -maxdepth 1 2>/dev/null || true; } | sort; }
 before="$(snap)"
 log=/tmp/ushaos-crash-apply.log
 base=$(rpm -qa | wc -l)
