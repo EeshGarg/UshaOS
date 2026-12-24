@@ -73,7 +73,8 @@ def compatibility(profile: Profile, probe: Probe) -> list[str]:
 
 
 # Opt-in features and the system capabilities they cannot work without.
-REPO_DIRS = ("/etc/yum.repos.d/", "/etc/pki/rpm-gpg/")
+REPO_DIRS = ("/etc/yum.repos.d/", "/etc/pki/rpm-gpg/", "/etc/flatpak/remotes.d/")
+FLATPAK = "flatpak:"  # package-set prefix for system Flatpak apps and runtimes
 FEATURE_REQUIRES = {"lexe": ["kernel.userns"]}  # .LEXE never launches unconfined
 
 
@@ -123,6 +124,7 @@ def build(profile: Profile, probe: Probe, enable: set[str] = frozenset(),
     for c in profile.conditionals:
         if c.capability in caps:
             desired.update(c.install)
+            desired.update(f"{FLATPAK}{app}" for app in c.flatpak)
             for spec in c.files:
                 if files.get(spec.path, spec) != spec:
                     plan.errors.append(f"{spec.path}: declared twice with different content")

@@ -44,18 +44,34 @@ def atomic_write(path: Path, data: bytes, mode: int | None = None) -> None:
 
 
 class DnfBackend:
-    def _run(self, args: list[str]) -> None:
-        r = subprocess.run(["dnf", *args], check=False)
+    """RPMs through dnf; "flatpak:" entries through flatpak, system-wide."""
+
+    def _run(self, tool: str, args: list[str]) -> None:
+        r = subprocess.run([tool, *args], check=False)
         if r.returncode != 0:
-            raise ApplyError(f"dnf {' '.join(args[:1])} failed with exit code {r.returncode}")
+            raise ApplyError(f"{tool} {' '.join(args[:1])} failed with exit code {r.returncode}")
+
+    @staticmethod
+    def _split(pkgs):
+        flat = [p[len("flatpak:"):] for p in pkgs if p.startswith("flatpak:")]
+        return [p for p in pkgs if not p.startswith("flatpak:")], flat
 
     # dnf5 rejects "--" after the subcommand; option injection is instead
-    # prevented by manifest validation (package names cannot start with "-").
+    # prevented by manifest validation (package names and Flatpak IDs cannot
+    # start with "-"; runtime refs come from flatpak's own listing).
     def install(self, pkgs):
-        self._run(["install", "-y", *pkgs])
+        rpms, flat = self._split(pkgs)
+        if rpms:  # first: flatpak itself, or a repository it needs, may be among them
+            self._run("dnf", ["install", "-y", *rpms])
+        if flat:
+            self._run("flatpak", ["install", "--system", "--noninteractive", "-y", "flathub", *flat])
 
     def remove(self, pkgs):
-        self._run(["remove", "-y", *pkgs])
+        rpms, flat = self._split(pkgs)
+        if flat:  # before dnf: removing flatpak itself would strand them
+            self._run("flatpak", ["uninstall", "--system", "--noninteractive", "-y", *flat])
+        if rpms:
+            self._run("dnf", ["remove", "-y", *rpms])
 
 
 class FixtureBackend:
@@ -247,7 +263,11 @@ def rollback(tx: Path, probe: Probe, backend, log=lambda line: None) -> list[str
         if op == "install":
             # Ask dnf to remove only what was requested: its resolver handles
             # dependencies, rich dependencies and protected packages correctly.
-            if pkgs := sorted(set(step["packages"]) & installed):
+            # Flatpaks the step added (runtimes included) go in the same call, so
+            # they leave before the flatpak RPM, which may be among the requested;
+            # once it is gone they could neither be removed nor seen.
+            flat = {p for p in step.get("added", []) if p.startswith("flatpak:")}
+            if pkgs := sorted((set(step["packages"]) | flat) & installed):
                 backend.remove(pkgs)
             installed = probe.installed_packages()
             # dnf5 does not clean weak dependencies on remove: take the rest of

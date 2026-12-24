@@ -64,3 +64,13 @@ owner machine); and keep a plain-Fedora return path at all times.
 Fedora's packages follow Fedora's codec policy: VLC and OBS play and encode
 what Fedora can legally ship; fuller codec support comes with the
 install-on-machine sources above.
+
+## Implementation notes (2026-12-24)
+- Flathub apps are opt-in features (`onlyoffice`, `handbrake`, `vscodium`)
+  installed system-wide. Flathub is a static remote in
+  `/etc/flatpak/remotes.d/flathub.flatpakrepo`. Its signing key is pinned and
+  was identical from `dl.flathub.org` and `flathub.org` (fingerprint 6E5C 05D9
+  79C7 6DAF 93C0 8135 4184 DD4D 907A 7CAE).
+- Flatpak apps and runtimes join the package set as `flatpak:<id or ref>`, so
+  they share the journal, the crash recovery and rollback. Rollback removes
+  them in the same call as the flatpak RPM, before it.

@@ -63,6 +63,10 @@ jobs:
         # Install-on-machine app (ADR 0007): repository file and keys first, then
         # the package; rollback must also remove the imported signing keys.
         run: USHAOS_DISPOSABLE_VM=1 USHAOS_PLAN_ARGS="--enable lexe --enable brave" bash tools/vm-smoke.sh desktop
+      - name: VSCodium from Flathub (pinned remote), then rollback
+        # Flathub apps (ADR 0007): the app and the runtimes it brings must all
+        # leave on rollback, before the flatpak RPM itself.
+        run: USHAOS_DISPOSABLE_VM=1 USHAOS_PLAN_ARGS="--enable lexe --enable vscodium" bash tools/vm-smoke.sh desktop
       - name: Profile switch away and back, then revert to plain Fedora
         run: USHAOS_DISPOSABLE_VM=1 USHAOS_PLAN_ARGS="--enable lexe" USHAOS_SMOKE_SWITCH=base bash tools/vm-smoke.sh desktop
       - name: Power cut inside the dnf transaction, then rollback

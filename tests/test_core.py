@@ -78,9 +78,27 @@ class ManifestTests(Sandbox):
     def test_dnf_backend_never_passes_double_dash(self):
         calls = []
         b = tx.DnfBackend()
-        b._run = calls.append
+        b._run = lambda tool, args: calls.append([tool, *args])
         b.install(["kate"]); b.remove(["ark"])
-        self.assertEqual(calls, [["install", "-y", "kate"], ["remove", "-y", "ark"]])
+        self.assertEqual(calls, [["dnf", "install", "-y", "kate"], ["dnf", "remove", "-y", "ark"]])
+
+    def test_backend_routes_flatpaks_and_orders_them_around_dnf(self):
+        calls = []
+        b = tx.DnfBackend()
+        b._run = lambda tool, args: calls.append([tool, *args])
+        b.install(["flatpak:org.example.App", "flatpak"])
+        b.remove(["flatpak", "flatpak:org.example.App", "flatpak:org.example.Platform/x86_64/1"])
+        self.assertEqual(calls, [
+            ["dnf", "install", "-y", "flatpak"],  # flatpak itself first
+            ["flatpak", "install", "--system", "--noninteractive", "-y", "flathub", "org.example.App"],
+            ["flatpak", "uninstall", "--system", "--noninteractive", "-y",
+             "org.example.App", "org.example.Platform/x86_64/1"],  # before flatpak goes
+            ["dnf", "remove", "-y", "flatpak"]])
+
+    def test_flatpak_ids_are_validated(self):
+        m = self.write_manifest("f", '[[conditional]]\nif = "x"\nflatpak = ["--user"]\n')
+        with self.assertRaisesRegex(ManifestError, "not a Flatpak application ID"):
+            load_profile(m, "f")
 
     def test_unknown_key_and_relative_path_rejected(self):
         m = self.write_manifest("a", 'pakages = {}\n')
@@ -151,11 +169,23 @@ class LiveProbePackageTests(unittest.TestCase):
         from ushaos import probe
         rpm = ("glibc x86_64 2.44-3\nglibc i686 2.44-3\nbash x86_64 5.3-1\ntzdata noarch 2026a-1\n"
                "gpg-pubkey (none) 31645531-66b6dccf\ngpg-pubkey (none) 20038257-63ab09c9\n")
-        with mock.patch.object(probe, "_run", return_value=rpm), \
+        out = {"rpm": rpm, "flatpak": ""}
+        with mock.patch.object(probe, "_run", side_effect=lambda cmd: out[cmd[0]]), \
              mock.patch.object(probe.platform, "machine", return_value="x86_64"):
             self.assertEqual(probe.LiveProbe().installed_packages(),
                              {"glibc", "glibc.i686", "bash", "tzdata", "gpg-pubkey",
                               "gpg-pubkey-31645531-66b6dccf", "gpg-pubkey-20038257-63ab09c9"})
+
+    def test_system_flatpak_apps_and_runtimes_join_the_package_set(self):
+        from ushaos import probe
+        def run(cmd):
+            if cmd[0] == "rpm":
+                return "flatpak x86_64 1.16-1\n"
+            return "org.example.App\n" if "--app" in cmd else "org.example.Platform/x86_64/24.08\n"
+        with mock.patch.object(probe, "_run", side_effect=run), \
+             mock.patch.object(probe.platform, "machine", return_value="x86_64"):
+            self.assertEqual(probe.LiveProbe().installed_packages(),
+                             {"flatpak", "flatpak:org.example.App", "flatpak:org.example.Platform/x86_64/24.08"})
 
 
 class KConfigTests(unittest.TestCase):
@@ -217,6 +247,47 @@ class PlanApplyTests(Sandbox):
         self.assertEqual(self.probe().installed_packages(), before_pkgs)
         self.assertFalse((self.root / "etc/yum.repos.d/brave-browser.repo").exists())
         self.assertFalse((self.root / "etc/pki/rpm-gpg/RPM-GPG-KEY-brave").exists())
+
+    def test_flathub_app_remote_first_then_app_and_rolls_back(self):
+        before_pkgs = self.probe().installed_packages()
+        probe = self.probe()
+        p = planner.build(load_profile(MANIFESTS, "desktop"), probe, {"onlyoffice", "vscodium"})
+        self.assertEqual(p.errors, [], "the shared remote file is declared identically")
+        self.assertEqual((p.actions[0]["op"], p.actions[0]["path"]),
+                         ("file", "/etc/flatpak/remotes.d/flathub.flatpakrepo"))
+        installs = next(a for a in p.actions if a["op"] == "install")["packages"]
+        self.assertIn("flatpak:org.onlyoffice.desktopeditors", installs)
+        self.assertIn("flatpak:com.vscodium.codium", installs)
+        t = tx.apply(p, probe, tx.FixtureBackend(probe, self.state))
+        self.assertEqual(self.plan().actions, [])
+        tx.rollback(t, self.probe(), tx.FixtureBackend(self.probe(), self.state))
+        self.assertEqual(self.probe().installed_packages(), before_pkgs)
+        self.assertFalse((self.root / "etc/flatpak/remotes.d/flathub.flatpakrepo").exists())
+
+    def test_rollback_removes_flatpak_runtimes_before_the_flatpak_rpm(self):
+        runtime = "flatpak:org.freedesktop.Platform/x86_64/24.08"
+
+        class Backend(tx.FixtureBackend):  # like flatpak: an app brings its runtime
+            removals = []
+            def install(self, pkgs):
+                super().install(list(pkgs) + ([runtime] if any(p.startswith("flatpak:") for p in pkgs) else []))
+            def remove(self, pkgs):
+                Backend.removals.append(sorted(pkgs))
+                super().remove(pkgs)
+
+        data = json.loads(self.state.read_text())  # a minimal system: no flatpak RPM yet
+        data["packages"] = [x for x in data["packages"] if x != "flatpak"]
+        self.state.write_text(json.dumps(data))
+        before_pkgs = self.probe().installed_packages()
+        probe = self.probe()
+        p = planner.build(load_profile(MANIFESTS, "desktop"), probe, {"vscodium"})
+        self.assertIn("flatpak", next(a for a in p.actions if a["op"] == "install")["packages"])
+        t = tx.apply(p, probe, Backend(probe, self.state))
+        tx.rollback(t, self.probe(), Backend(self.probe(), self.state))
+        first = Backend.removals[0]
+        self.assertIn("flatpak", first)
+        self.assertIn(runtime, first, "runtime must leave in the same call as the flatpak RPM")
+        self.assertEqual(self.probe().installed_packages(), before_pkgs)
 
     def test_failed_apply_is_journaled_and_rollbackable(self):
         probe = self.probe()

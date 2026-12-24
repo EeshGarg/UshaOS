@@ -51,6 +51,7 @@ class Conditional:
     capability: str
     install: tuple[str, ...] = ()
     files: tuple[FileSpec, ...] = ()
+    flatpak: tuple[str, ...] = ()  # application IDs, installed system-wide from Flathub
 
 
 @dataclass
@@ -66,6 +67,10 @@ class Profile:
     kde: dict[tuple[str, str, str], KdeSetting] = field(default_factory=dict)
     conditionals: list[Conditional] = field(default_factory=list)
     features: set[str] = field(default_factory=set)  # opt-in, exposed as "feature.<name>"
+
+
+# Reverse-DNS with at least three elements, as Flatpak requires; never an option.
+FLATPAK_ID = re.compile(r"[A-Za-z][A-Za-z0-9_-]*(\.[A-Za-z_][A-Za-z0-9_-]*){2,}\Z")
 
 
 def _file_spec(f: dict, where: str) -> FileSpec:
@@ -182,7 +187,11 @@ def _apply_layer(profile: Profile, data: dict, name: str) -> None:
             raise ManifestError(f"{where}: 'if' must name a capability")
         files = tuple(_file_spec(f, f"{where}.files[{j}]")
                       for j, f in enumerate(_tables(c.get("files", []), f"{where}.files")))
-        profile.conditionals.append(Conditional(cap, tuple(_pkg_list(c.get("install", []), where)), files))
+        apps = tuple(_str_list(c.get("flatpak", []), f"{where}.flatpak"))
+        for app in apps:
+            if not FLATPAK_ID.match(app):
+                raise ManifestError(f"{where}.flatpak: {app!r} is not a Flatpak application ID")
+        profile.conditionals.append(Conditional(cap, tuple(_pkg_list(c.get("install", []), where)), files, apps))
 
     feats = _table(data.get("features", {}), f"{name}.features")
     if unknown := set(feats) - {"enable", "disable"}:

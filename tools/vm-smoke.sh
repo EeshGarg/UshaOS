@@ -17,7 +17,8 @@ echo "isolation: $isolated"
 profile="${1:-desktop}"
 read -r -a extra <<< "${USHAOS_PLAN_ARGS:-}"  # e.g. "--enable lexe"
 u() { python3 -m ushaos "$@"; }
-snap() { rpm -qa --queryformat '%{NAME}.%{ARCH}\n' | sort; sha256sum /etc/xdg/kdeglobals 2>/dev/null || echo "kdeglobals absent"; }
+snap() { rpm -qa --queryformat '%{NAME}.%{ARCH}\n' | sort; sha256sum /etc/xdg/kdeglobals 2>/dev/null || echo "kdeglobals absent"
+  find /var/lib/flatpak/app /var/lib/flatpak/runtime -mindepth 1 -maxdepth 1 2>/dev/null | sort; }
 before="$(snap)"
 
 u plan --profile "$profile" "${extra[@]}"

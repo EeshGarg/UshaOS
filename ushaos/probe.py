@@ -101,6 +101,12 @@ class LiveProbe(Probe):
                     pkgs.add(f"{name}.{arch}")
                 if name == "gpg-pubkey" and vr:
                     pkgs.add(f"gpg-pubkey-{vr}")
+        # System-wide Flatpaks share the package set under a "flatpak:" prefix:
+        # applications by ID, runtimes by ref, so runtimes an app pulled in are
+        # in the delta and rollback removes them too.
+        apps = _run(["flatpak", "list", "--system", "--app", "--columns=application"])
+        runtimes = _run(["flatpak", "list", "--system", "--runtime", "--columns=ref"])
+        pkgs.update(f"flatpak:{x.strip()}" for x in (apps + runtimes).splitlines() if x.strip())
         return pkgs
 
     def is_ostree(self):
