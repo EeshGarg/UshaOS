@@ -50,8 +50,10 @@ jobs:
           dnf -y swap fedora-release-identity-container fedora-release-identity-kde
           grep -E '^(ID|VARIANT_ID|VERSION_ID)=' /etc/os-release
           grep -qx 'VARIANT_ID=kde' /etc/os-release
-      - name: Realistic desktop baseline (systemd is always present on KDE installs)
-        run: dnf -y install systemd
+      - name: Realistic desktop baseline (present on every Fedora KDE install)
+        # dnf protects the SELinux policy once installed and will not remove it,
+        # so a container without it would report drift no real desktop has.
+        run: dnf -y install systemd selinux-policy-targeted rpm-plugin-selinux
       - name: Live apply / re-plan / rollback (with the opt-in .LEXE prerequisites)
         run: USHAOS_DISPOSABLE_VM=1 USHAOS_PLAN_ARGS="--enable lexe" bash tools/vm-smoke.sh desktop
       - name: Power cut inside the dnf transaction, then rollback
