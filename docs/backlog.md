@@ -14,7 +14,7 @@ ADR 0007 (owner directive 2026-12-24).
 | 25 | zram check in the health check: added | in progress (CI) | `iso` health check |
 | 26 | Chameleon profile selector (`ushaos profiles`, switch = revert + apply) | ready after 19 | fixture tests |
 | 27 | USHA VM prototype (libvirt/QEMU, VMware-style layout) on an experimental branch | ready (design first) | VM boot of a guest in CI |
-| 28 | Per-app network sandboxing: evaluate OpenSnitch, firewalld zones, systemd-run IPAddressDeny | ready (research) | ADR + container test |
+| 28 | Per-app network sandboxing (ADR 0009, proposed): step 1 "Offline" launch via `bwrap --unshare-net`; then measure `IPAddressDeny=` on user scopes on Fedora 45 vs nftables cgroupv2 | ready (step 1) | container test: offline app cannot connect, same app outside can |
 | 29 | Machine-tuned builds (ADR 0008): level detection done (`cpu.level.x86-64-v2..v4`); next, benchmark one Fedora library rebuilt into `glibc-hwcaps` in CI | ready (benchmark) | CI benchmark, >= 5% or drop |
 | 30 | Task/device manager: Plasma System Monitor and Info Center layout | ready (research) | screenshot |
 | 18 | ISO byte reproducibility, upstream share: UshaOS's own share is done (ADR 0005, two builds of one commit). The rest needs KIWI's SOURCE_DATE_EPOCH mode, which crashes on Fedora's empty live-root label (`_generate_seed_uuid`, kiwi/filesystem/base.py, KIWI 11.1.31) | blocked: upstream report needs owner approval |
