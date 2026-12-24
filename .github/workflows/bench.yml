@@ -12,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        candidate: [xz, zstd, lz4]
+        candidate: [xz, zstd]  # lz4: the tool is not linked to liblz4 (ADR 0008)
     runs-on: ubuntu-latest
     container: registry.fedoraproject.org/fedora:45
     timeout-minutes: 60

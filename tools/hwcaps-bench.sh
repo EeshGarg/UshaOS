@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ADR 0008 step 2 measurement, for a DISPOSABLE Fedora container (CI). Never on a workstation.
-# Usage: hwcaps-bench.sh [xz|zstd|lz4]. Rebuilds the candidate's library from Fedora's own
+# Usage: hwcaps-bench.sh [xz|zstd]. Rebuilds the candidate's library from Fedora's own
 # source RPM twice, with Fedora's flags (control) and with -march=x86-64-v3 added, then times
 # its command-line tool on one corpus with each library, interleaved. Also checks that the
 # loader picks the tuned copy from glibc-hwcaps.
@@ -11,7 +11,6 @@ cand="${1:-xz}"
 case "$cand" in  # source package, library package, soname, tool, compress args, decompress args
   xz)   libpkg=xz-libs;  so=liblzma.so.5;  tool=xz;   cargs="-6 -T1 -c"; dargs="-d -T1 -c" ;;
   zstd) libpkg=libzstd;  so=libzstd.so.1;  tool=zstd; cargs="-3 -T1 -c"; dargs="-d -c" ;;
-  lz4)  libpkg=lz4-libs; so=liblz4.so.1;   tool=lz4;  cargs="-1 -c";     dargs="-d -c" ;;
   *) echo "unknown candidate $cand" >&2; exit 2 ;;
 esac
 dnf -y -q install rpm-build cpio dnf5-plugins "$tool" >/dev/null

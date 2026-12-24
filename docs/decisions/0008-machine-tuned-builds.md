@@ -1,6 +1,6 @@
 # 0008: Machine-tuned builds stay on Fedora's packages
 
-Status: accepted, 2026-12-24 (step 1 implemented; step 2 measured on liblzma: no gain, not shipped)
+Status: accepted, 2026-12-24 (step 1 implemented; step 2 measured on liblzma and libzstd: no gain, nothing shipped)
 
 ## Context
 The 2026-12-24 directive asks for builds tuned to the machine, with a generic
@@ -58,3 +58,26 @@ The next candidate needs a named workload where the compiler can vectorize
 hot loops that the library does not already dispatch at runtime. Libraries
 with their own CPU dispatch (zlib-ng, libjpeg-turbo, x264, OpenSSL) are
 excluded, because they already use the wider instructions.
+
+## Measurement 2: liblzma again, and libzstd (bench run 51623216791)
+Same method, a second runner per library:
+
+| Workload | Control | x86-64-v3 | Gain |
+|---|---|---|---|
+| `xz -6 -T1` compress | 36.914 s | 36.553 s | +1.0% |
+| `xz -d -T1` decompress | 0.985 s | 0.978 s | +0.7% |
+| `zstd -3 -T1` compress (libzstd 1.6.0) | 0.298 s | 0.294 s | +1.2% |
+| `zstd -d` decompress | 0.076 s | 0.074 s | +1.7% |
+
+liblzma agrees with measurement 1 within noise. libzstd gains under 2%.
+libzstd already selects BMI2 code at run time, so most of the v3 benefit is
+already there. Neither ships.
+
+lz4 cannot be measured this way: Fedora's `lz4` tool does not load
+`liblz4.so.1` (the loader check found no shared copy), so a tuned library
+would not change it. It was removed from the bench.
+
+Conclusion so far: for the compression libraries a desktop uses most,
+x86-64-v3 rebuilds give less than 2%. This matches the independent
+benchmarks in `competitors/cachyos.md`, which are mixed. Step 2 stays open for
+a candidate with a named workload, but none is queued.
