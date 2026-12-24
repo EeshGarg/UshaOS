@@ -10,6 +10,7 @@ ushaos plan [--profile desktop]       # dry run, read-only (--json for machines)
 ushaos apply --yes                    # change the system (root, Fedora KDE only)
 ushaos apply --enable brave --yes     # opt in: Brave Origin from Brave's repository
 ushaos apply --enable onlyoffice --yes  # opt in: ONLYOFFICE, HandBrake (handbrake), VSCodium (vscodium) from Flathub
+ushaos apply --enable vm --yes        # opt in: USHA VM (KVM/libvirt, virt-manager)
 ushaos history                        # transactions
 ushaos rollback [TRANSACTION] --yes   # undo, latest by default
 ushaos revert --yes                   # undo everything: back to plain Fedora

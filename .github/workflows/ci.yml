@@ -57,8 +57,8 @@ jobs:
         # dnf protects the SELinux policy once installed and will not remove it,
         # so a container without it would report drift no real desktop has.
         run: dnf -y install systemd selinux-policy-targeted rpm-plugin-selinux
-      - name: Live apply / re-plan / rollback (with the opt-in .LEXE prerequisites)
-        run: USHAOS_DISPOSABLE_VM=1 USHAOS_PLAN_ARGS="--enable lexe" bash tools/vm-smoke.sh desktop
+      - name: Live apply / re-plan / rollback (with the opt-in .LEXE prerequisites and USHA VM)
+        run: USHAOS_DISPOSABLE_VM=1 USHAOS_PLAN_ARGS="--enable lexe --enable vm" bash tools/vm-smoke.sh desktop
       - name: Brave Origin from Brave's repository (pinned keys), then rollback
         # Install-on-machine app (ADR 0007): repository file and keys first, then
         # the package; rollback must also remove the imported signing keys.

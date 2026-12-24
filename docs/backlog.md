@@ -11,7 +11,7 @@ ADR 0007 (owner directive 2026-12-24).
 | 22 | Usha+A, I launcher: `ushaos-ai` (config, then Brave, then default browser), KDE default shortcut `Meta+A, I` in /etc/xdg; boot test presses the keys and counts logged launches (report only, not yet a gate) | in progress (CI) | `iso` boot test "usha-key test" line |
 | 23 | ISO build speedup: profile done (42.5 min; erofs packing 23m21s dominates, `docs/PARALLELISM.md`). Next: KIWI mkfs.erofs `--workers` check and measurement | ready | `iso` step timings before/after |
 | 26 | Chameleon profile selector: `ushaos switch <profile>` (revert, then apply; features kept) done in the CLI; next, a Plasma Setup step after first boot that offers the profiles | ready (UI design) | fixture test; `iso` boot test for the UI |
-| 27 | USHA VM prototype (libvirt/QEMU, VMware-style layout) on an experimental branch | ready (design first) | VM boot of a guest in CI |
+| 27 | USHA VM (ADR 0010): feature `vm` (qemu-kvm, libvirt, virt-manager) added; next, boot a guest in CI (nested KVM) and track Karton toward stable | in progress (CI) | live apply/rollback of `vm`; guest boot |
 | 28 | Per-app network sandboxing (ADR 0009): step 1 `ushaos-offline` (bwrap --unshare-net) added with health check `offline-sandbox`; next, measure `IPAddressDeny=` on user scopes on Fedora 45 vs nftables cgroupv2 | in progress (CI) | `iso` health check `offline-sandbox` |
 | 29 | Machine-tuned builds (ADR 0008): level detection done (`cpu.level.x86-64-v2..v4`); next, benchmark one Fedora library rebuilt into `glibc-hwcaps` in CI | ready (benchmark) | CI benchmark, >= 5% or drop |
 | 30 | Task/device manager: Plasma System Monitor and Info Center layout | ready (research) | screenshot |

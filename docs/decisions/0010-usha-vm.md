@@ -1,0 +1,36 @@
+# 0010: USHA VM is KVM/libvirt with a KDE front end, not a new hypervisor
+
+Status: accepted, 2026-12-24 (step 1 implemented)
+
+## Context
+The 2026-12-24 directive asks for "USHA VM": a VMware-style layout on GNU
+internals (QEMU/KVM). The real failure it fixes: VirtualBox and VMware
+Workstation need out-of-tree kernel modules (`vboxdrv`, `vmmon`, `vmnet`).
+Under UEFI Secure Boot these refuse to load until the user signs them and
+enrolls a key (MOK), and they break on kernel updates. KVM is part of the
+kernel Fedora already signs, so it works under Secure Boot, which UshaOS
+verifies in CI.
+
+Front ends, checked 2026-12-24:
+- virt-manager: mature, in Fedora. GTK, with one window per VM rather than a
+  library with tabs.
+- GNOME Boxes: simple, GTK.
+- [Karton](https://github.com/KDE/karton): KDE's own libvirt manager (Qt,
+  Kirigami), from GSoC 2025, packaged in Fedora. Its README warns that it is
+  early development and "will likely break existing virtual machines".
+
+## Decision
+1. **Feature `vm`** (opt-in): Fedora's `qemu-kvm`, `libvirt` and
+   `virt-manager`. Journaled and reversible like every other feature. No
+   hypervisor work of our own.
+2. **KDE front end:** Karton becomes the default once it declares a stable
+   release. Until then, virt-manager is the reliable fallback.
+3. **The "VMware layout"** (a library sidebar with tabbed consoles) is
+   contributed to Karton upstream rather than built as a UshaOS fork. Doctrine:
+   take proven FOSS work instead of reinventing it.
+
+## Consequences
+- Nothing to sign and no kernel modules of our own: Secure Boot keeps working.
+- Verification: the live container applies and rolls back `vm`. Starting a
+  guest needs nested virtualization in CI, which is the open part of backlog
+  27.
