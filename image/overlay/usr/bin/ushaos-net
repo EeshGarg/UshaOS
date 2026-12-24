@@ -1,0 +1,10 @@
+#!/bin/sh
+# Run a program with only the networks /etc/ushaos/net/<app>.policy allows
+# (ADR 0009 step 2, experimental). Everything else is denied. For no network
+# at all, ushaos-offline needs no administrator approval.
+[ $# -ge 3 ] || { echo "usage: ushaos-net <app> -- <program> [args...]" >&2; exit 2; }
+set -- --env "DISPLAY=${DISPLAY:-}" --env "WAYLAND_DISPLAY=${WAYLAND_DISPLAY:-}" \
+	--env "XAUTHORITY=${XAUTHORITY:-}" --env "XDG_RUNTIME_DIR=${XDG_RUNTIME_DIR:-}" \
+	--env "DBUS_SESSION_BUS_ADDRESS=${DBUS_SESSION_BUS_ADDRESS:-}" --env "LANG=${LANG:-}" \
+	--env "XDG_CURRENT_DESKTOP=${XDG_CURRENT_DESKTOP:-}" "$@"
+exec pkexec /usr/libexec/ushaos/net-scope "$@"

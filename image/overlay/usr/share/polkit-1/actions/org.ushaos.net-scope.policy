@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<policyconfig>
+  <vendor>UshaOS</vendor>
+  <action id="org.ushaos.net-scope">
+    <description>Run a program with a network allow list</description>
+    <message>Authentication is required to start a program with restricted network access</message>
+    <!-- Default pending an owner decision (ADR 0009): administrator, kept briefly. -->
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/ushaos/net-scope</annotate>
+  </action>
+</policyconfig>

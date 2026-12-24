@@ -54,6 +54,13 @@ also passed: inside the sandbox only loopback exists.
   user with `IPAddressAllow=`/`IPAddressDeny=` from a per-app policy file.
   Nothing persists on the system except that policy file, which is journaled
   like every other UshaOS file.
+- Prototype (experimental, not yet offered in the desktop):
+  `ushaos-net <app> -- <program>`, with policies of the form
+  `allow <network|localhost|link-local|multicast>`. The root half
+  (`ushaos/netscope.py`) validates the app name and the policy, refuses to
+  run anything as root, and passes on only the display and session
+  variables. The VM health check `net-allow-list` requires an empty policy to
+  block and an allowed address to open, and reports the escape measurement.
 - nftables cgroupv2 rules stay the fallback if the helper approach fails the
   escape test below.
 

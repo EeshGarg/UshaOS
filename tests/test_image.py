@@ -121,6 +121,15 @@ class OverlayLauncherTests(unittest.TestCase):
         self.assertTrue((self.OVERLAY / "usr" / "share" / "applications" / "ushaos-ai.desktop").is_file())
 
 
+    def test_polkit_actions_name_shipped_executables(self):
+        import re
+        actions = sorted((self.OVERLAY / "usr" / "share" / "polkit-1" / "actions").glob("*.policy"))
+        self.assertTrue(actions)
+        for action in actions:
+            for path in re.findall(r'exec\.path">([^<]+)<', action.read_text(encoding="utf-8")):
+                self.assertTrue((self.OVERLAY / path.lstrip("/")).is_file(), f"{action.name}: {path}")
+
+
 class RootfsManifestTests(unittest.TestCase):
     """Reproducibility triage depends on the diff putting each difference
     in the right category: a mislabelled mtime-only change would hide a

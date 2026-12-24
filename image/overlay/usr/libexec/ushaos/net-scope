@@ -1,0 +1,6 @@
+#!/bin/sh
+# Root half of ushaos-net (ADR 0009 step 2): starts the program as the calling
+# user in a system scope with the app's IP allow list. Isolated mode (-I): no
+# user-controlled module path reaches this root process.
+exec /usr/bin/python3 -I -c 'import sys; sys.path.insert(0, "/usr/lib/ushaos")
+from ushaos.netscope import main; sys.exit(main(sys.argv[1:]))' "$@"
