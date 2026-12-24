@@ -58,6 +58,12 @@ if [ "$live" = yes ]; then
 else
 	check sandbox runuser -u nobody -- bwrap --ro-bind / / --unshare-all --die-with-parent true
 fi
+# ADR 0009 step 1: inside ushaos-offline only loopback exists; outside there is more.
+offline_net() { local inside
+	inside=$("$@" ushaos-offline cat /proc/net/dev | awk -F: 'NR>2 {gsub(/ /, "", $1); print $1}')
+	echo "inside: $inside"; [ "$inside" = lo ] && [ "$(awk 'NR>2' /proc/net/dev | wc -l)" -gt 1 ]; }
+if [ "$live" = yes ]; then check offline-sandbox offline_net as_user
+else check offline-sandbox offline_net runuser -u nobody --; fi
 session lexe-sample-install as_user lexe install /usr/share/ushaos/samples/cli-hello.lexe --yes --trust
 sample_run() { as_user lexe run org.lexe.examples.cli-tool -- 16 | grep -F "sqrt(16) = 4.000000"; }
 session lexe-doctor as_user lexe doctor

@@ -1,0 +1,6 @@
+#!/bin/sh
+# Run a program with no network access (ADR 0009 step 1). Inside, only the
+# loopback interface exists. Files, the display and D-Bus are unchanged, so a
+# program can still ask another process (for example a browser) to fetch for it.
+[ $# -gt 0 ] || { echo "usage: ushaos-offline <program> [args...]" >&2; exit 2; }
+exec bwrap --dev-bind / / --unshare-net --die-with-parent -- "$@"

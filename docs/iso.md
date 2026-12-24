@@ -40,6 +40,10 @@ rebuild changed.
   installed, otherwise in your default browser. To use another provider, put
   `url=<address>` or `command=<program>` in `~/.config/ushaos/ai.conf`. Change
   the keys in System Settings > Shortcuts > UshaOS AI.
+- **Offline apps**: `ushaos-offline <program>` runs a program with no network
+  access at all. The program can still use files, the display and D-Bus, so it
+  can ask another program to go online for it. Per-app allow and deny lists
+  are planned (ADR 0009).
 
 ## Installing
 The live image includes Fedora's live installer. CI installs it unattended
