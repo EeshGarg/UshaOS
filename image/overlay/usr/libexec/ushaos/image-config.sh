@@ -17,6 +17,14 @@ ushaos "${args[@]}" apply --enable lexe --yes
 ushaos "${args[@]}" plan | grep -q "no changes"
 # Bytecode that validates by source hash, not mtime, so rebuilds match.
 python3 -m compileall -q -f --invalidation-mode checked-hash /usr/lib/ushaos
+# Usha+A, I opens the AI launcher. A system default in /etc/xdg: a user's own
+# kglobalshortcutsrc entry overrides it.
+if command -v kwriteconfig6 >/dev/null; then
+	kwriteconfig6 --file /etc/xdg/kglobalshortcutsrc --group services --group ushaos-ai.desktop \
+		--key _launch "Meta+A, I"
+else
+	printf '\n[services][ushaos-ai.desktop]\n_launch=Meta+A, I\n' >>/etc/xdg/kglobalshortcutsrc
+fi
 # Presets (/usr/lib/systemd/*-preset/80-ushaos.preset) keep these enabled
 # even if presets are re-applied later; enable now as well, and prove it.
 systemctl enable ushaos-healthcheck.service

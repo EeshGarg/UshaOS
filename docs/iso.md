@@ -35,6 +35,11 @@ rebuild changed.
 - **.LEXE**: double-click a `.lexe` file, or `lexe install <file>`. A sample
   is at `/usr/share/ushaos/samples/cli-hello.lexe`. Its publisher is
   deliberately unknown (throwaway key).
+- **AI assistant**: press **Usha+A**, then **I** (the Usha key is the key
+  with the Windows logo). It opens Brave's AI search in Brave if Brave is
+  installed, otherwise in your default browser. To use another provider, put
+  `url=<address>` or `command=<program>` in `~/.config/ushaos/ai.conf`. Change
+  the keys in System Settings > Shortcuts > UshaOS AI.
 
 ## Installing
 The live image includes Fedora's live installer. CI installs it unattended

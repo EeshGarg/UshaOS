@@ -100,6 +100,24 @@ class ImageTests(unittest.TestCase):
 
 
 
+class OverlayLauncherTests(unittest.TestCase):
+    OVERLAY = REPO / "image" / "overlay"
+
+    def test_overlay_launchers_point_at_shipped_programs(self):
+        apps = sorted((self.OVERLAY / "usr" / "share" / "applications").glob("*.desktop"))
+        self.assertTrue(apps)
+        for app in apps:
+            exec_ = next(l for l in app.read_text(encoding="utf-8").splitlines()
+                         if l.startswith("Exec="))[5:].split()[0]
+            self.assertTrue((self.OVERLAY / "usr" / "bin" / exec_).is_file(), app.name)
+
+    def test_usha_key_shortcut_names_a_shipped_launcher(self):
+        config = (self.OVERLAY / "usr" / "libexec" / "ushaos" / "image-config.sh").read_text(encoding="utf-8")
+        self.assertIn('"Meta+A, I"', config)
+        self.assertIn("--group ushaos-ai.desktop", config)
+        self.assertTrue((self.OVERLAY / "usr" / "share" / "applications" / "ushaos-ai.desktop").is_file())
+
+
 class RootfsManifestTests(unittest.TestCase):
     """Reproducibility triage depends on the diff putting each difference
     in the right category: a mislabelled mtime-only change would hide a

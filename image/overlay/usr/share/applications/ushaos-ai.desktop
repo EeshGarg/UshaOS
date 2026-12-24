@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=UshaOS AI
+Comment=Open your AI assistant (Usha+A, then I)
+Exec=ushaos-ai
+Icon=help-hint
+Categories=Utility;

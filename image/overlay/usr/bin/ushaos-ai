@@ -1,0 +1,17 @@
+#!/bin/sh
+# Usha+A, I: open the user's AI assistant.
+# Order: ~/.config/ushaos/ai.conf (command= or url=), then Brave if installed,
+# then the default browser. Every launch is logged as "ushaos-ai: launched ...".
+conf=${XDG_CONFIG_HOME:-$HOME/.config}/ushaos/ai.conf
+url=https://search.brave.com/ask
+cmd=
+if [ -r "$conf" ]; then
+	v=$(sed -n 's/^command=//p' "$conf" | tail -1); [ -n "$v" ] && cmd=$v
+	v=$(sed -n 's/^url=//p' "$conf" | tail -1); [ -n "$v" ] && url=$v
+fi
+launch() { logger -t ushaos-ai "ushaos-ai: launched $*" 2>/dev/null; exec "$@"; }
+if [ -n "$cmd" ]; then launch sh -c "$cmd"; fi
+for b in brave-origin brave-browser brave; do
+	command -v "$b" >/dev/null 2>&1 && launch "$b" "$url"
+done
+launch xdg-open "$url"

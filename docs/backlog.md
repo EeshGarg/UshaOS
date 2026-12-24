@@ -9,7 +9,7 @@ ADR 0007 (owner directive 2026-12-24).
 | 19 | `ushaos revert` back to plain Fedora: implemented; crash property test and CLI test pass locally; live revert after a real SIGKILL in `live-fedora-kde` | in progress (CI) | `live-fedora-kde` |
 | 20 | Included apps (ADR 0007): Fedora packages into the desktop manifest; vendor repos/Flathub per the Sources table | ready after research | `iso` package list + health check |
 | 21 | Graphics fallback: verify the ISO boot menu offers basic graphics (nomodeset) and document it for NVIDIA machines | ready | ISO grub.cfg in CI evidence |
-| 22 | Usha+A, I launcher (`ushaos-ai`, default Brave AI, configurable) with a KDE global shortcut | ready after 20 | `iso` boot test sends the keys and checks the process |
+| 22 | Usha+A, I launcher: `ushaos-ai` (config, then Brave, then default browser), KDE default shortcut `Meta+A, I` in /etc/xdg; boot test presses the keys and counts logged launches (report only, not yet a gate) | in progress (CI) | `iso` boot test "usha-key test" line |
 | 23 | ISO build profile (timestamped log) then the measured speedup: RPM cache, parallel downloads, compressor threads (`docs/PARALLELISM.md`) | in progress (CI) | `iso` step timings before/after |
 | 25 | zram check in the health check: added | in progress (CI) | `iso` health check |
 | 26 | Chameleon profile selector (`ushaos profiles`, switch = revert + apply) | ready after 19 | fixture tests |

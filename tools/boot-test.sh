@@ -51,6 +51,16 @@ done
 sleep 10  # first wake showed only a cursor on black: give Plasma time to repaint
 echo "screendump $dir/screen-$mode.ppm" | socat - UNIX-CONNECT:"$dir/mon.sock" >/dev/null 2>&1 || true
 sleep 2
+# Usha key test: Usha+A, then I must start the AI launcher (it logs each launch).
+for cmd in "sendkey meta_l-a" "sendkey i"; do
+	echo "$cmd" | socat - UNIX-CONNECT:"$dir/mon.sock" >/dev/null 2>&1 || true; sleep 1
+done
+sleep 8
+echo "screendump $dir/screen-$mode-ai.ppm" | socat - UNIX-CONNECT:"$dir/mon.sock" >/dev/null 2>&1 || true
+type_serial "" 2; type_serial liveuser 8
+type_serial "echo KEYTEST-\$(sudo journalctl -b -t ushaos-ai --no-pager -o cat | grep -c 'ushaos-ai: launched')" 6
+keytest=$(grep -ao 'KEYTEST-[0-9]*' "$serial" | tail -1 | cut -d- -f2)
+echo "usha-key test: ${keytest:-unknown} launch(es) logged (expected >= 1; not yet a gate)"
 kill "$(cat "$dir/qemu.pid")" 2>/dev/null || true
 grep -a "USHAOS-HEALTH" "$serial" || true
 [ -n "$verdict" ] || sed -n '/### /,$p' "$serial" | tr -d '\000' | tail -150
