@@ -197,15 +197,18 @@ def mr(*args: str) -> dict:
     return json.loads(r.stdout) if r.stdout.strip().startswith("{") else {"output": r.stdout.strip()}
 
 
-def execute(acts: list[dict], ledger: Ledger, call=mr, now=None) -> None:
-    base = slot(now or datetime.now(timezone.utc))
+def execute(acts: list[dict], ledger: Ledger, call=mr, now=None) -> list[dict]:
+    """Runs the actions; returns the ones that failed (each recorded as missed)."""
+    base, failed = slot(now or datetime.now(timezone.utc)), []
     for a in acts:
         try:
             _execute_one(a, ledger, call, base)
         except (RuntimeError, OSError, subprocess.SubprocessError) as e:
+            failed.append({**a, "error": str(e)[:200]})
             # A failed call is a missed obligation with a cause, never silence.
             ledger.append({**base, "event": "missed", "epoch": a.get("epoch"),
                            "cause": "application-defect", "action": a["do"], "note": str(e)[:200]})
+    return failed
 
 
 def _execute_one(a: dict, ledger: Ledger, call, base: dict) -> None:
@@ -284,11 +287,16 @@ def main(argv=None) -> int:
             print(f"recorded missed obligation: {e}", file=sys.stderr)
             agenda, status = {}, 1
         acts = decide_sessions(agenda, facts(), args.rep_session)
+        failed = []
         if args.dry_run:
             print(json.dumps(acts, indent=2))
         else:
-            execute(acts, ledger)
-        for a in acts:
+            failed = execute(acts, ledger)
+        for f in failed:
+            print(f"FAILED {f['do']} {f.get('session', '')}: {f['error']}", file=sys.stderr)
+            status = 1
+        done = [a for a in acts if a not in [{k: v for k, v in f.items() if k != "error"} for f in failed]]
+        for a in done:
             if a["do"] == "deliberate":
                 print(f"DELIBERATION NEEDED: session {a['session']} ({a['phase']}) items {a['items']}")
             elif a["do"] == "ack":

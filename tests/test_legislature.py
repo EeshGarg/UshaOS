@@ -147,6 +147,18 @@ class SessionTests(unittest.TestCase):
         finally:
             shutil.rmtree(tmp)
 
+    def test_failed_ack_is_reported_not_claimed(self):
+        tmp = Path(tempfile.mkdtemp())
+        try:
+            def boom(*a):
+                raise RuntimeError("E_FORBIDDEN")
+            failed = leg.execute([{"do": "ack", "session": "S", "rep_session": "R", "capacity": {}}],
+                                 leg.Ledger(tmp), call=boom)
+            self.assertEqual([f["error"] for f in failed], ["E_FORBIDDEN"])
+            self.assertEqual([e["event"] for e in leg.Ledger(tmp).entries()], ["missed"])
+        finally:
+            shutil.rmtree(tmp)
+
 
 if __name__ == "__main__":
     unittest.main()
