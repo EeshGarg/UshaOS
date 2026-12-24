@@ -1,6 +1,6 @@
 # 0009: Per-app network sandboxing
 
-Status: proposed, 2026-12-24 (research; nothing ships until each step's test passes)
+Status: step 1 accepted and verified; step 2 proposed (2026-12-24)
 
 ## Context
 The 2026-12-24 directive asks for network sandboxing per app. The real
@@ -33,8 +33,34 @@ Candidates, checked on 2026-12-24:
 3. **OpenSnitch** only by an owner decision on its third-party repository
    (CLAUDE.md). It remains the reference for the prompt-on-connect experience.
 
+## Measurement (ISO run 51612813164, commit 93b8556, 2026-12-24)
+The VM health check opened a TCP connection to 1.1.1.1:443 as the desktop
+user, on the live Fedora 45 image, in both UEFI and Secure Boot boots:
+
+| Where the probe ran | Result |
+|---|---|
+| plain user process | open |
+| `systemd-run --user --scope -p IPAddressDeny=any` | open (not blocked) |
+| `systemd-run --scope --uid=<user> -p IPAddressDeny=any` (started by root) | blocked |
+
+The user-scope limitation still holds on Fedora 45. Step 1 (`ushaos-offline`)
+also passed: inside the sandbox only loopback exists.
+
+## Step 2 direction (from the measurement)
+- **Blocking an app entirely** needs no privilege: `ushaos-offline` already
+  does it. Step 2 is only for allow and deny lists.
+- **Allow and deny lists** will use a root-started scope, the mechanism that
+  blocked. A small helper, guarded by polkit, starts the app as the calling
+  user with `IPAddressAllow=`/`IPAddressDeny=` from a per-app policy file.
+  Nothing persists on the system except that policy file, which is journaled
+  like every other UshaOS file.
+- nftables cgroupv2 rules stay the fallback if the helper approach fails the
+  escape test below.
+
 ## Open questions
-- Does the `IPAddressDeny=` limitation for user scopes still hold on Fedora
-  45's systemd? Measure it; do not assume it.
 - Under step 2, can an app escape by starting a helper outside its scope?
-  The adversarial tester's case.
+  Child processes inherit the scope, but D-Bus activation and portals start
+  services elsewhere. The adversarial tester's case, and the gate for step 2.
+- The polkit rule's default: an administrator prompt per launch, or a
+  one-time grant per app. This is a usability and security call, so it goes
+  to the owner before step 2 ships.

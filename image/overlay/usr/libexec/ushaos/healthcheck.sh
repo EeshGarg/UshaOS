@@ -73,6 +73,17 @@ net_measure() { local u probe; u=$(session_user)
 		"user-scope=$(as_user systemd-run --user --scope -q -p IPAddressDeny=any bash -c "$probe" 2>&1 | tail -1)" \
 		"system-scope=$(systemd-run --scope -q --uid="$u" -p IPAddressDeny=any bash -c "$probe" 2>&1 | tail -1)"; }
 session net-policy-measure net_measure
+# UshaOS Setup (ADR 0007): autostarts at first login and offers the opt-in features;
+# in the live session it must exit without opening or marking anything.
+setup_ready() { local f n
+	grep -qx 'Exec=ushaos-setup --first-run' /etc/xdg/autostart/ushaos-setup.desktop && test -x /usr/bin/ushaos-setup || return 1
+	f=$(ushaos features) || return 1
+	for n in brave onlyoffice handbrake vscodium vm; do echo "$f" | grep -q "^$n " || { echo "missing feature $n"; return 1; }; done
+	echo "$f" | tr '\n' ' '; }
+check setup-dialog setup_ready
+setup_live_skip() { local home; home=$(getent passwd "$(session_user)" | cut -d: -f6)
+	as_user env HOME="$home" ushaos-setup --first-run && test ! -e "$home/.config/ushaos/setup-done" && echo "skipped, no marker"; }
+session setup-live-skip setup_live_skip
 session lexe-sample-install as_user lexe install /usr/share/ushaos/samples/cli-hello.lexe --yes --trust
 sample_run() { as_user lexe run org.lexe.examples.cli-tool -- 16 | grep -F "sqrt(16) = 4.000000"; }
 session lexe-doctor as_user lexe doctor
