@@ -71,5 +71,17 @@ git -c safe.directory="$repo" -C "$repo" rev-parse HEAD >"$out/ushaos-commit.txt
 root="$out/kiwi-build/build/image-root"
 if [ -d "$root" ]; then python3 "$repo/tools/image.py" rootfs-manifest "$root" "$out/rootfs-manifest.tsv.gz"
 else echo "no KIWI image-root: rootfs manifest skipped"; fi
+# One-off measurement (docs/PARALLELISM.md): mkfs.erofs with Fedora's live options
+# on the same subset of the root, 1 worker vs default vs one per CPU.
+if [ "${USHAOS_EROFS_BENCH:-}" = 1 ] && [ -d "$root/usr/lib64" ]; then
+	echo "== erofs bench: $(mkfs.erofs --version 2>&1 | head -1); $(nproc) CPUs; $(du -sh "$root/usr/lib64" | cut -f1) usr/lib64"
+	for w in "--workers=1" "" "--workers=$(nproc)"; do
+		start=$(date +%s%N)
+		if mkfs.erofs -zlzma,level=6 -Efragments -C 1048576 $w /tmp/bench.erofs "$root/usr/lib64" >/dev/null 2>/tmp/bench.err; then
+			echo "== erofs bench ${w:-default}: $(( ($(date +%s%N) - start) / 1000000 )) ms, $(stat -c %s /tmp/bench.erofs) bytes"
+		else echo "== erofs bench ${w:-default}: failed: $(tail -2 /tmp/bench.err | tr '\n' ' ')"; fi
+		rm -f /tmp/bench.erofs
+	done
+fi
 rm -rf "$out/kiwi-build"
 echo "== done"; cat "$out/SHA256SUMS"
