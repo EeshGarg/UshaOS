@@ -73,7 +73,7 @@ health
 # liveimg payload instead. A serial login has no session bus and Anaconda needs one (it
 # inhibits the screensaver at start), so it runs inside a private one.
 # The marker is assembled at run time so the echoed command line
-# never matches it. No reboot directive: Anaconda waits for ENTER, then we power off.
+# never matches it.
 type_serial "" 2; type_serial liveuser 8
 type_serial "echo $(printf '%s\n' "$ks" | base64 -w0) | base64 -d > /tmp/ks.cfg" 2
 # The payload is the live medium's own root image, so the installed system is
@@ -82,22 +82,19 @@ type_serial "img=\$(ls /run/initramfs/live/LiveOS/*.img | head -1); echo \"paylo
 # Anaconda's own logs stream to the serial console, so a stall shows where.
 type_serial "sudo sh -c 'touch /tmp/anaconda.log /tmp/packaging.log /tmp/storage.log; tail -n0 -F /tmp/anaconda.log /tmp/packaging.log > /dev/ttyS0 2>&1 &'" 2
 type_serial "sudo setenforce 0; sudo dbus-run-session -- anaconda --cmdline --kickstart=/tmp/ks.cfg 2>&1 | tee /tmp/inst.out; rc=\${PIPESTATUS[0]}; sudo tail -30 /tmp/storage.log; echo \"INSTALL-\"\"DONE rc=\$rc\"" 5
-# A kickstart without a reboot directive ends at "Press ENTER to quit".
+# A kickstart without a reboot directive ends at "Installation complete. Press
+# ENTER to quit"; ENTER then reboots the VM. The marker only appears if
+# Anaconda exits early with an error.
 if ! wait_log "INSTALL-DONE rc=\|Installation complete. Press ENTER" 2700; then
 	sed -n '/USHAOS-HEALTH: result/,$p' "$serial" | tr -d '\000' | tail -200; stop_vm; exit 1
 fi
-grep -aq "INSTALL-DONE rc=" "$serial" || type_serial "" 5
-if ! wait_log "INSTALL-DONE rc=" 300; then tail -80 "$serial"; stop_vm; exit 1; fi
-sed -n '/USHAOS-HEALTH: result/,$p' "$serial" | tr -d '\000' | tail -150
-grep -aq "INSTALL-DONE rc=0" "$serial" || { stop_vm; echo "verdict: install failed"; exit 1; }
-type_serial "sudo poweroff" 5
-for _ in $(seq 1 60); do running || break; sleep 2; done
+if ! grep -aq "Installation complete. Press ENTER" "$serial"; then
+	sed -n '/USHAOS-HEALTH: result/,$p' "$serial" | tr -d '\000' | tail -200; stop_vm; echo "verdict: install failed"; exit 1
+fi
+echo "install complete"
+type_serial "" 5
+wait_log "reboot: Restarting system" 300 || true
 stop_vm
-
-installed_pass() { # the current serial log shows an installed-system PASS
-	grep -aq "USHAOS-HEALTH: begin.*live=no" "$serial" &&
-		[[ "$(grep -a "USHAOS-HEALTH: result" "$serial" | tail -1)" == *"result PASS"* ]]
-}
 
 # 3. Installed boot: the disk alone.
 vm installed -boot c
