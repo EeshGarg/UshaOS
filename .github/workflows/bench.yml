@@ -1,5 +1,5 @@
 name: bench
-# ADR 0008 step 2: measure one glibc-hwcaps rebuild before anything ships.
+# ADR 0008 step 2: measure glibc-hwcaps rebuilds before anything ships.
 on:
   workflow_dispatch:
   push:
@@ -8,14 +8,18 @@ defaults:
   run:
     shell: bash  # pipefail, so a failing script cannot pass through tee
 jobs:
-  hwcaps-xz:
+  hwcaps:
+    strategy:
+      fail-fast: false
+      matrix:
+        candidate: [xz, zstd, lz4]
     runs-on: ubuntu-latest
     container: registry.fedoraproject.org/fedora:45
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - run: dnf -y -q install python3 tar
-      - name: Rebuild liblzma (control and x86-64-v3) and time xz
-        run: bash tools/hwcaps-bench.sh | tee bench.txt
+      - name: Rebuild the library (control and x86-64-v3) and time its tool
+        run: bash tools/hwcaps-bench.sh ${{ matrix.candidate }} | tee bench.txt
       - run: cat bench.txt >> "$GITHUB_STEP_SUMMARY"
         if: always()
