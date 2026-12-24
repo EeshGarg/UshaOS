@@ -16,13 +16,16 @@
 | Live apply/rollback | CI (`live-fedora-kde`) | `tools/vm-smoke.sh` in a disposable container |
 | Soak | CI daily (`soak`), local on demand | `USHAOS_PROP_SCALE=20 python -m unittest tests.test_properties` |
 | ISO build and boot | CI (`iso`) | `tools/build-iso.sh`, `tools/boot-test.sh` (UEFI, Secure Boot) |
+| Install and update | CI (`iso`) | `tools/install-test.sh` under Secure Boot |
+| Reproducibility | CI artifacts | `tools/image.py rootfs-diff` on two builds' manifests |
 
 Untested work is never reported as verified. A VM boot is not
 physical-hardware verification.
 
 ## Compute placement
-- Development workstation: coordination and the ~1 min unit suite only.
-  Never builds images, never runs apply/rollback live.
+- Development workstation (coordinator): coordination and single test files
+  being changed. RAM at most 70% while workers have room; full suites run in
+  CI. Never builds images, never runs apply/rollback live.
 - ISO builds: free GitHub-hosted runners, in a disposable privileged
   container. Cost: none (public repository).
 - MrLAN fleet workers (within their operating windows): the dispatcher runs npm jobs on

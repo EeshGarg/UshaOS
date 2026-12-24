@@ -1,12 +1,18 @@
-# Chameleon Desktop profile (initial priority). Additional profiles are
-# deliberately not created until there is a concrete requirement.
+# Chameleon Desktop profile. Further profiles follow ADR 0007's selector.
 schema = 1
 id = "desktop"
 description = "General-purpose KDE desktop"
 extends = ["base"]
 
 [packages]
-install = ["kate", "ark", "fastfetch"]
+# Included applications from Fedora's own repositories (ADR 0007): media,
+# torrents, recording, local AI, toolchains, Vim and Docker (Moby).
+install = [
+  "kate", "ark", "fastfetch",
+  "vlc", "qbittorrent", "obs-studio", "ollama",
+  "python3", "gcc", "gcc-c++", "make",
+  "vim-enhanced", "moby-engine", "docker-cli",
+]
 
 # System-wide KDE defaults under /etc/xdg; user settings in $HOME still win.
 [[kde]]

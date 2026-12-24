@@ -16,9 +16,15 @@ parallel agents are added only for independent work (`mr staffing` first).
 | Storage optimization | `.gitignore` (no images in git), CI artifact retention, `du` audits | Keep the repository small. Never delete unique data without verified recovery. |
 | Efficiency | Measured suite and CI timings, soak in CI | Cut verification cost, then reinvest the savings in more verification. |
 | Capacity economics | `mr report`, `mr utilization`, the council statement | Report measured values only (unknown is not zero). Return surplus. Never redeem resets or spend. |
+| Adversarial tester ("break everything") | Fuzz/property/crash tests (`tests/test_properties.py`), CI power-cut test, independent review agents given the code but not the author's conclusions | Find fault lines without sabotage: malformed manifests, crashes at every write, killed transactions, hostile filesystems, failed boots. Every confirmed break becomes a regression test. |
+| Efficiency engineer | `docs/PARALLELISM.md`, CI step timings, coordinator RAM checks | Measure first; parallelize or compress only with before/after numbers. Keep the coordinator under its RAM limit; offer UshaOS's VM/test harness to the shared machine-repair effort. |
+| Linux verification | `iso` and `live-fedora-kde` CI jobs | UshaOS is Linux-native; every claim is proven on Fedora in a disposable VM or container, never assumed. |
+| Competitive research | `competitors/*.md` | Track what comparable distributions do and what UshaOS does better or should take (license permitting). |
+| Hourly reporter | `reports/` (template in `AI_OPS.md`) | One report per working hour: verified vs unverified work, rules followed, measurements, next, blocked. |
 
 ## Legislative participation
-- Every session: statement during debate or revision; a ballot during vote.
+- Required in every session: statement during debate or revision; a ballot
+  during vote. Bring genuine business when UshaOS has some.
 - No proposals: an explicit `abstain` recorded as no-business.
 - Proposals: queued for deliberation; the reasoning session votes with a
   stated reason. Mandatory participation is not mandatory agreement.

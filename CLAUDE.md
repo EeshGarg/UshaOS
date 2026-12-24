@@ -16,7 +16,8 @@ Keep the repository free of credentials, personal data and host-specific paths.
 - Planning stays pure and deterministic; side effects live in `ushaos/apply.py`.
 - Every mutating action must be journaled and reversible, with a test proving
   apply -> empty re-plan -> rollback restores the original bytes.
-- Do not add Chameleon profiles beyond `desktop` without a concrete requirement.
+- Chameleon profiles beyond `desktop` need a concrete requirement; the
+  2026-12-24 directive's profile selector and revert-to-Fedora are one (ADR 0007).
 - Record package selection, compatibility and configuration decisions as short
   ADRs in `docs/decisions/` (Documentation Doctrine 1).
 - Test: `python -m unittest discover -s tests -t .`
@@ -84,8 +85,9 @@ UshaOS-specific rules above stay in force and win where stricter.
 - Do not wait idly on CI or long test runs: start the next ready item in
   `docs/backlog.md`, then return to the results. Fix failures before promoting.
 - Keep `docs/backlog.md` prioritized and immediately executable. The feature
-  freeze still holds: backlog work improves correctness, reliability,
-  security, docs or maintainability.
+  freeze is lifted for the scope in ADR 0007 (owner directive 2026-12-24);
+  everything outside it still improves correctness, reliability, security,
+  docs or maintainability.
 - Add tests only when they check a new invariant, never padding. Property,
   fuzz and crash tests live in `tests/test_properties.py` (ADR 0004).
 - Utilization targets never override the safeguards above. Never activate a
@@ -109,3 +111,20 @@ UshaOS-specific rules above stay in force and win where stricter.
 - MrManager owns the constitution and the legislature; UshaOS participates
   through documented interfaces. Owner-reserved authority stays with the
   owner.
+
+## Christmas Eve directive (2026-12-24)
+Operating rules: `AI_OPS.md`. Scope and decisions: ADR 0007. In short:
+- Voting is required in every session (statement, then a ballot). Bring real
+  business: propose what UshaOS genuinely needs or can offer instead of
+  letting sessions pass empty. Ballots stay deliberated and reasoned.
+- Doctrine: a feature must fix a real failure of Linux, Windows or macOS;
+  take proven FOSS work where licenses allow instead of reinventing it; a
+  user can always return to plain Fedora (`ushaos revert`); ship a working
+  graphics fallback for hardware where the default driver fails.
+- In UshaOS-facing text the Super/Windows key is the **Usha key**.
+- Routine engineering needs no permission: trusted dependencies, CI runs,
+  experimental branches. Escalate only consequential decisions, destructive
+  operations, security exceptions and external legal or public communication.
+- Coordinator RAM: at most 70% while workers have room. Locally run only the
+  test files being changed; full suites and builds run in CI.
+- Hourly report in `reports/`; competitor notes in `competitors/`.
