@@ -3,13 +3,26 @@
 # health check verdict on the serial console. Changes nothing on the host
 # beyond its working directory.
 #
-#   tools/boot-test.sh <iso> <workdir> [secureboot]
+#   tools/boot-test.sh <iso> <workdir> [uefi|secureboot|basicgfx]
+# basicgfx boots the ISO's own kernel and initrd with the boot menu's
+# "basic graphics mode" command line (nomodeset): the fallback for GPUs whose
+# default driver fails. It must reach the same health-check PASS.
 set -euo pipefail
 iso=$1; dir=$(mkdir -p "$2" && cd "$2" && pwd); mode=${3:-uefi}
+extra=()
 case "$mode" in
 	uefi)       code=/usr/share/OVMF/OVMF_CODE_4M.fd;    vars=/usr/share/OVMF/OVMF_VARS_4M.fd ;;
 	secureboot) code=/usr/share/OVMF/OVMF_CODE_4M.ms.fd; vars=/usr/share/OVMF/OVMF_VARS_4M.ms.fd ;;
-	*) echo "mode: uefi|secureboot" >&2; exit 2 ;;
+	basicgfx)   code=/usr/share/OVMF/OVMF_CODE_4M.fd;    vars=/usr/share/OVMF/OVMF_VARS_4M.fd
+		xorriso -osirrox on -indev "$iso" -extract /boot/grub2/grub.cfg "$dir/grub.cfg" \
+			-extract /boot/x86_64/loader/linux "$dir/linux" -extract /boot/x86_64/loader/initrd "$dir/initrd" >/dev/null 2>&1
+		# The menu entry's own command line, with ${basicgfx} as the menu sets it.
+		cmdline=$(sed -n '/basic graphics mode/,/initrd/s/^[[:space:]]*linux ([^)]*)[^ ]* //p' "$dir/grub.cfg" | head -1)
+		cmdline=${cmdline/'${basicgfx}'/nomodeset}
+		case "$cmdline" in *nomodeset*) ;; *) echo "no basic graphics entry in the boot menu" >&2; exit 1 ;; esac
+		echo "basic graphics command line: $cmdline"
+		extra=(-kernel "$dir/linux" -initrd "$dir/initrd" -append "$cmdline") ;;
+	*) echo "mode: uefi|secureboot|basicgfx" >&2; exit 2 ;;
 esac
 cp "$vars" "$dir/vars.fd"
 serial=$dir/serial-$mode.log; : >"$serial"
@@ -18,7 +31,7 @@ qemu-system-x86_64 -machine q35,accel=$accel,smm=on -cpu max -smp 4 -m 6144 \
 	-global driver=cfi.pflash01,property=secure,value=on \
 	-drive if=pflash,format=raw,unit=0,readonly=on,file="$code" \
 	-drive if=pflash,format=raw,unit=1,file="$dir/vars.fd" \
-	-cdrom "$iso" -boot d -netdev user,id=n0 -device virtio-net-pci,netdev=n0 \
+	-cdrom "$iso" -boot d "${extra[@]}" -netdev user,id=n0 -device virtio-net-pci,netdev=n0 \
 	-device virtio-vga -display none \
 	-chardev socket,id=ser0,path="$dir/serial-$mode.sock",server=on,wait=off,logfile="$serial" \
 	-serial chardev:ser0 \
@@ -60,7 +73,7 @@ echo "screendump $dir/screen-$mode-ai.ppm" | socat - UNIX-CONNECT:"$dir/mon.sock
 type_serial "" 2; type_serial liveuser 8
 type_serial "echo KEYTEST-\$(sudo journalctl -b -t ushaos-ai --no-pager -o cat | grep -c 'ushaos-ai: launched')" 6
 keytest=$( { grep -ao 'KEYTEST-[0-9]*' "$serial" || true; } | tail -1 | cut -d- -f2)
-echo "usha-key test: ${keytest:-unknown} launch(es) logged (expected >= 1; not yet a gate)"
+echo "usha-key test: ${keytest:-unknown} launch(es) logged (expected >= 1)"
 if [ "${keytest:-0}" = 0 ]; then  # separate: shortcut not registered / not invoked / keys not delivered
 	type_serial "echo USHA-DIAG-BEGIN" 2
 	for c in "grep -A1 ushaos-ai /etc/xdg/kglobalshortcutsrc" "grep -A1 ushaos-ai ~/.config/kglobalshortcutsrc" \
@@ -78,4 +91,6 @@ kill "$(cat "$dir/qemu.pid")" 2>/dev/null || true
 grep -a "USHAOS-HEALTH" "$serial" || true
 [ -n "$verdict" ] || sed -n '/### /,$p' "$serial" | tr -d '\000' | tail -150
 echo "verdict: ${verdict:-none (timed out or VM exited)}"
-[[ "$verdict" == *"result PASS"* ]]
+[[ "$verdict" == *"result PASS"* ]] || exit 1
+# The Usha key is verified (Usha+A, I started the launcher): now a gate.
+[[ "${keytest:-0}" =~ ^[0-9]+$ && "${keytest:-0}" -ge 1 ]] || { echo "usha-key test FAIL" >&2; exit 1; }

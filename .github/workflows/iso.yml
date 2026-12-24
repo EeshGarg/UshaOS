@@ -55,6 +55,8 @@ jobs:
           grep -H "menuentry\|linux\|nomodeset\|basic graphics" out/bootcfg/*.cfg || echo "no boot entries found"
       - name: Boot test, UEFI
         run: tools/boot-test.sh out/iso/UshaOS-desktop-live-x86_64.iso out/boot uefi
+      - name: Boot test, basic graphics mode (nomodeset fallback from the boot menu)
+        run: tools/boot-test.sh out/iso/UshaOS-desktop-live-x86_64.iso out/boot basicgfx
       - name: Boot test, UEFI Secure Boot (Microsoft keys enrolled)
         # only after UEFI passes: a shared failure would just double the wait
         run: tools/boot-test.sh out/iso/UshaOS-desktop-live-x86_64.iso out/boot secureboot

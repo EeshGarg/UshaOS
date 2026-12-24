@@ -52,6 +52,12 @@ that passed in a VM. It has not been tried on physical hardware, so install
 only on a machine you can wipe.
 
 ## Recovery and troubleshooting
+- **Black screen or a frozen boot** (common on NVIDIA GPUs whose default
+  driver, nouveau, fails): at the boot menu choose **Troubleshooting -->
+  Start UshaOS in basic graphics mode**. It starts the same system with
+  `nomodeset`, using the firmware's framebuffer: slower graphics, but the
+  live session and the installer work, so you can install and then add the
+  NVIDIA driver. CI boots this entry and requires the same health check PASS.
 - Boot fails: in the boot menu choose the media test entry, to detect a bad
   download or USB write. Check the ISO against `SHA256SUMS` first.
 - No graphical session: switch to a text console (Ctrl+Alt+F3), then run

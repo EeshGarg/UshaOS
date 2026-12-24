@@ -7,8 +7,7 @@ ADR 0007 (owner directive 2026-12-24).
 | # | Item | State | Verified by |
 |---|------|-------|-------------|
 | 20 | Install-on-machine apps (ADR 0007): Brave Origin (`--enable brave`) and Flathub apps (`onlyoffice`, `handbrake`, `vscodium`) implemented with pinned keys; live CI steps for Brave and VSCodium | in progress (CI) | `live-fedora-kde` Brave and VSCodium steps |
-| 21 | Graphics fallback: verify the ISO boot menu offers basic graphics (nomodeset) and document it for NVIDIA machines | ready | ISO grub.cfg in CI evidence |
-| 22 | Usha+A, I launcher: diagnosed in the VM, where kglobalaccel ignored the /etc/xdg-only entry (component not registered; D-Bus invoke impossible). Fix: the entry is seeded into new users' kglobalshortcutsrc via /etc/skel | in progress (CI) | `iso` boot test "usha-key test" >= 1 |
+| 21 | Graphics fallback: the boot menu offers "Troubleshooting --> Start UshaOS in basic graphics mode" (nomodeset; boot-menu evidence, run 51593462155). CI now boots that entry's exact command line and requires health check PASS; documented for NVIDIA in docs/iso.md | in progress (CI) | `iso` "Boot test, basic graphics mode" |
 | 26 | Chameleon profile selector: `ushaos switch <profile>` (revert, then apply; features kept) done in the CLI; next, a Plasma Setup step after first boot that offers the profiles | ready (UI design) | fixture test; `iso` boot test for the UI |
 | 27 | USHA VM (ADR 0010): feature `vm` (qemu-kvm, libvirt, virt-manager) added; next, boot a guest in CI (nested KVM) and track Karton toward stable | in progress (CI) | live apply/rollback of `vm`; guest boot |
 | 28 | Per-app network sandboxing (ADR 0009): step 1 `ushaos-offline` (bwrap --unshare-net) added with health check `offline-sandbox`; next, measure `IPAddressDeny=` on user scopes on Fedora 45 vs nftables cgroupv2 | in progress (CI) | `iso` health check `offline-sandbox` |
