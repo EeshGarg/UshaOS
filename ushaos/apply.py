@@ -70,8 +70,18 @@ class DnfBackend:
         rpms, flat = self._split(pkgs)
         if flat:  # before dnf: removing flatpak itself would strand them
             self._run("flatpak", ["uninstall", "--system", "--noninteractive", "-y", *flat])
+        # dnf refuses imported signing keys (gpg-pubkey-VERSION-RELEASE); rpm
+        # removes them, or rpmkeys on rpm versions that manage keys separately.
+        keys = [p for p in rpms if p.startswith("gpg-pubkey-")]
+        rpms = [p for p in rpms if p not in keys]
         if rpms:
             self._run("dnf", ["remove", "-y", *rpms])
+        if keys:
+            try:
+                self._run("rpm", ["-e", *keys])
+            except ApplyError:
+                for k in keys:  # gpg-pubkey-<keyid>-<release>
+                    self._run("rpmkeys", ["--delete", k[len("gpg-pubkey-"):].rsplit("-", 1)[0]])
 
 
 class FixtureBackend:

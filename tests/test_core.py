@@ -95,6 +95,19 @@ class ManifestTests(Sandbox):
              "org.example.App", "org.example.Platform/x86_64/1"],  # before flatpak goes
             ["dnf", "remove", "-y", "flatpak"]])
 
+    def test_signing_keys_are_removed_with_rpm_not_dnf(self):
+        calls = []
+        b = tx.DnfBackend()
+        def run(tool, args):
+            calls.append([tool, *args])
+            if tool == "rpm":
+                raise tx.ApplyError("rpm refuses")  # newer rpm: keys via rpmkeys
+        b._run = run
+        b.remove(["brave-origin", "gpg-pubkey-47d32a74e9a9e013-67d85d73"])
+        self.assertEqual(calls, [["dnf", "remove", "-y", "brave-origin"],
+                                 ["rpm", "-e", "gpg-pubkey-47d32a74e9a9e013-67d85d73"],
+                                 ["rpmkeys", "--delete", "47d32a74e9a9e013"]])
+
     def test_flatpak_ids_are_validated(self):
         m = self.write_manifest("f", '[[conditional]]\nif = "x"\nflatpak = ["--user"]\n')
         with self.assertRaisesRegex(ManifestError, "not a Flatpak application ID"):
