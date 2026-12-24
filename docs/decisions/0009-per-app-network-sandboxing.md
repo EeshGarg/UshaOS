@@ -64,10 +64,22 @@ also passed: inside the sandbox only loopback exists.
 - nftables cgroupv2 rules stay the fallback if the helper approach fails the
   escape test below.
 
+## Prototype result (ISO run 51624625221, commit a7311a6)
+- `net-allow-list`: empty policy blocked, `allow 1.1.1.1/32` open. The
+  allow list works.
+- Escape measured: from inside an empty-policy scope,
+  `systemd-run --user --scope` started a process with open network. The
+  user's own service manager is reachable through `XDG_RUNTIME_DIR` and the
+  session bus, and it starts processes outside the restricted scope.
+  `ushaos-net` therefore limits honest programs only. It is not a sandbox
+  against a hostile one, and it is not offered in the desktop until this is
+  closed.
+
 ## Open questions
-- Under step 2, can an app escape by starting a helper outside its scope?
-  Child processes inherit the scope, but D-Bus activation and portals start
-  services elsewhere. The adversarial tester's case, and the gate for step 2.
+- Closing the escape: filter the session bus the way Flatpak does
+  (`xdg-dbus-proxy`, already in Fedora) and hide
+  `$XDG_RUNTIME_DIR/systemd` from the app with bwrap. Gate: the same
+  escape probe must report blocked.
 - The polkit rule's default: an administrator prompt per launch, or a
   one-time grant per app. This is a usability and security call, so it goes
   to the owner before step 2 ships.
