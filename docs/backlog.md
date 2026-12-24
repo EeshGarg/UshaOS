@@ -6,7 +6,7 @@ feature scope stays frozen: the `desktop` profile only, and .LEXE stays prerequi
 
 | # | Item | State | Verified by |
 |---|------|-------|-------------|
-| 18 | ISO byte reproducibility, upstream share: KIWI's SOURCE_DATE_EPOCH mode (mtime clamping, seeded erofs UUIDs) crashes on Fedora's live description: `_generate_seed_uuid` runs `reduce()` over an empty label (TypeError, kiwi/filesystem/base.py, KIWI 11.1.31). Report upstream with that reproducer; until fixed, only UshaOS's own step gets the epoch. Then dispatch two builds of one commit and `rootfs-diff` them | ready (upstream report) |
+| 18 | ISO byte reproducibility, upstream share: UshaOS's own share is done (ADR 0005, two builds of one commit). The rest needs KIWI's SOURCE_DATE_EPOCH mode, which crashes on Fedora's empty live-root label (`_generate_seed_uuid`, kiwi/filesystem/base.py, KIWI 11.1.31) | blocked: upstream report needs owner approval |
 | 11 | Full desktop VM run (`tools/vm-smoke.sh`) | blocked: no VM; container proxy is green | VM log |
 
 Owner decision pending (not ready work), seen in the verified live desktop screenshot:

@@ -86,6 +86,11 @@ apart: identical `packages.txt` (2207 RPMs), different ISO SHA-256. Limits:
   signed with a fresh throwaway key each build. Upstream (Fedora/KIWI), left
   as is: machine-id-named boot entries, initramfs, rpm and dnf databases and
   logs, font and SGML caches, `etc/brlapi.key`, and file mtimes.
+- Confirmed with two builds of one commit (4339857, 2026-12-24): identical
+  package sets; 60 content and 8 path differences, about 20,000 mtime-only.
+  The only UshaOS file left is the intended fresh-keyed .LEXE sample; the
+  path differences are machine-id-named boot entries. The rest needs KIWI's
+  SOURCE_DATE_EPOCH mode, which currently crashes on Fedora's description.
 
 ## Not yet verified
 a large update set on an installed system, an interactive install through the
