@@ -11,6 +11,7 @@ ushaos apply --yes                    # change the system (root, Fedora KDE only
 ushaos history                        # transactions
 ushaos rollback [TRANSACTION] --yes   # undo, latest by default
 ushaos revert --yes                   # undo everything: back to plain Fedora
+ushaos mcp                            # read-only MCP server on stdio (plan, hardware, history)
 ```
 
 Run with `python3 -m ushaos` from a checkout; needs only Python 3.11+

@@ -10,9 +10,8 @@ ADR 0007 (owner directive 2026-12-24).
 | 20 | Included apps (ADR 0007): Fedora packages into the desktop manifest; vendor repos/Flathub per the Sources table | ready after research | `iso` package list + health check |
 | 21 | Graphics fallback: verify the ISO boot menu offers basic graphics (nomodeset) and document it for NVIDIA machines | ready | ISO grub.cfg in CI evidence |
 | 22 | Usha+A, I launcher (`ushaos-ai`, default Brave AI, configurable) with a KDE global shortcut | ready after 20 | `iso` boot test sends the keys and checks the process |
-| 23 | Parallel UEFI and Secure Boot boot tests on one runner (measured) | ready | `iso` step timings before/after |
-| 24 | Read-only MCP server (`ushaos mcp`): plan, hardware, history over stdio | ready | unit test with a scripted client |
-| 25 | zram check in the health check (memory compression is active) | ready | `iso` health check |
+| 23 | ISO build profile (timestamped log) then the measured speedup: RPM cache, parallel downloads, compressor threads (`docs/PARALLELISM.md`) | in progress (CI) | `iso` step timings before/after |
+| 25 | zram check in the health check: added | in progress (CI) | `iso` health check |
 | 26 | Chameleon profile selector (`ushaos profiles`, switch = revert + apply) | ready after 19 | fixture tests |
 | 27 | USHA VM prototype (libvirt/QEMU, VMware-style layout) on an experimental branch | ready (design first) | VM boot of a guest in CI |
 | 28 | Per-app network sandboxing: evaluate OpenSnitch, firewalld zones, systemd-run IPAddressDeny | ready (research) | ADR + container test |

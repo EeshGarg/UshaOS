@@ -76,6 +76,7 @@ def _main(argv) -> int:
     rb.add_argument("--yes", action="store_true")
     rv = sub.add_parser("revert", help="undo every UshaOS transaction: back to plain Fedora")
     rv.add_argument("--yes", action="store_true")
+    sub.add_parser("mcp", help="read-only MCP server on stdio (plan, hardware, history, profiles)")
     args = ap.parse_args(argv)
 
     if args.cmd == "profiles":
@@ -83,6 +84,12 @@ def _main(argv) -> int:
         return 0
 
     probe, backend, live = _context(args)
+
+    if args.cmd == "mcp":
+        from . import mcp
+        # A fresh probe per call, so answers follow the system as it changes.
+        mcp.serve(sys.stdin, sys.stdout, lambda: _context(args)[0], args.manifests)
+        return 0
 
     if args.cmd == "hardware":
         print("\n".join(capabilities(probe.hardware_raw())) or "(none)")
