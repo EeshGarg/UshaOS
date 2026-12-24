@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Devices and Drivers
+Comment=See which driver each device uses, and which devices have none
+Exec=ushaos-devices
+Icon=preferences-devices-tree
+Categories=System;Monitor;
+Keywords=device;driver;hardware;pci;gpu;
