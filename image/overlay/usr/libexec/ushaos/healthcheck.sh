@@ -80,20 +80,22 @@ net_measure() { local u probe; u=$(session_user)
 		"system-scope=$(systemd-run --scope -q --uid="$u" -p IPAddressDeny=any bash -c "$probe" 2>&1 | tail -1)"; }
 session net-policy-measure net_measure
 # ADR 0009 step 2 (experimental): ushaos-net's root helper. An empty policy must block,
-# an allowed address must open. The escape route (asking the user's own systemd to start
-# a process outside the scope) is measured and reported, not judged here.
-net_allow() { local u rt probe none one esc; u=$(session_user); rt="/run/user/$(id -u "$u")"
+# an allowed address must open, and the app must not escape through the user's own
+# service manager (systemd-run --user starting a process outside the scope).
+net_allow() { local u uid rt probe ns none one esc; u=$(session_user); uid=$(id -u "$u"); rt="/run/user/$uid"
 	probe='timeout 5 bash -c "exec 3<>/dev/tcp/1.1.1.1/443" 2>/dev/null && echo open || echo blocked'
+	ns() { /usr/libexec/ushaos/net-scope --uid "$uid" --env XDG_RUNTIME_DIR="$rt" \
+		--env DBUS_SESSION_BUS_ADDRESS="unix:path=$rt/bus" "$@" 2>&1 | tail -1; }
 	mkdir -p /etc/ushaos/net
 	: >/etc/ushaos/net/health-none.policy; echo "allow 1.1.1.1/32" >/etc/ushaos/net/health-one.policy
-	none=$(/usr/libexec/ushaos/net-scope --uid "$(id -u "$u")" health-none -- bash -c "$probe" 2>&1 | tail -1)
-	one=$(/usr/libexec/ushaos/net-scope --uid "$(id -u "$u")" health-one -- bash -c "$probe" 2>&1 | tail -1)
-	esc=$(/usr/libexec/ushaos/net-scope --uid "$(id -u "$u")" health-none -- \
-		env XDG_RUNTIME_DIR="$rt" systemd-run --user --scope -q bash -c "$probe" 2>&1 | tail -1)
+	none=$(ns health-none -- bash -c "$probe")
+	one=$(ns health-one -- bash -c "$probe")
+	esc=$(ns health-none -- systemd-run --user --scope -q bash -c "$probe")
 	rm -f /etc/ushaos/net/health-none.policy /etc/ushaos/net/health-one.policy
 	rmdir /etc/ushaos/net 2>/dev/null || true
+	[ "$esc" = open ] || esc="blocked ($(printf '%s' "$esc" | head -c 60))"
 	echo "empty-policy=$none allow-1.1.1.1=$one escape-via-user-manager=$esc"
-	[ "$none" = blocked ] && [ "$one" = open ]; }
+	[ "$none" = blocked ] && [ "$one" = open ] && [ "${esc%% *}" = blocked ]; }
 session net-allow-list net_allow
 # UshaOS Setup (ADR 0007): autostarts at first login and offers the opt-in features;
 # in the live session it must exit without opening or marking anything.

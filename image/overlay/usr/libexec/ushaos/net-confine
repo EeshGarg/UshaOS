@@ -1,0 +1,29 @@
+#!/bin/sh
+# Runs as the user inside the restricted scope that net-scope starts (ADR 0009).
+# Closes the measured escape: the app cannot reach the user's service manager
+# (systemd-run --user), so it cannot start a process outside the scope.
+#   - $XDG_RUNTIME_DIR/systemd (the manager's private socket) is hidden.
+#   - The session bus is replaced by a filtered proxy (xdg-dbus-proxy, as
+#     Flatpak does). It allows desktop services, not the service manager or
+#     KDE's launchers.
+set -eu
+[ $# -gt 0 ] || { echo "usage: net-confine <program> [args...]" >&2; exit 2; }
+rt=${XDG_RUNTIME_DIR:?}
+dir=$(mktemp -d "$rt/ushaos-net.XXXXXX")
+trap 'rm -rf "$dir"' EXIT
+proxy=""
+if [ -n "${DBUS_SESSION_BUS_ADDRESS:-}" ]; then
+	xdg-dbus-proxy "$DBUS_SESSION_BUS_ADDRESS" "$dir/bus" --filter \
+		--talk='org.freedesktop.portal.*' --talk=org.freedesktop.Notifications \
+		--talk=org.kde.StatusNotifierWatcher --talk=org.freedesktop.FileManager1 \
+		--talk=org.freedesktop.ScreenSaver --talk=org.a11y.Bus --talk=ca.desrt.dconf \
+		--own='org.mpris.MediaPlayer2.*' &
+	proxy=$!
+	i=0; while [ ! -S "$dir/bus" ] && [ $i -lt 50 ]; do sleep 0.1; i=$((i + 1)); done
+	[ -S "$dir/bus" ] || { echo "net-confine: bus proxy did not start" >&2; exit 1; }
+	trap 'kill "$proxy" 2>/dev/null; rm -rf "$dir"' EXIT
+fi
+mkdir "$dir/empty"
+set -- bwrap --dev-bind / / --bind "$dir/empty" "$rt/systemd" \
+	${proxy:+--bind "$dir/bus" "$rt/bus"} --die-with-parent -- "$@"
+DBUS_SESSION_BUS_ADDRESS="unix:path=$rt/bus" "$@"

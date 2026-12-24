@@ -19,6 +19,7 @@ import sys
 from pathlib import Path
 
 POLICY_DIR = Path("/etc/ushaos/net")
+CONFINE = "/usr/libexec/ushaos/net-confine"  # hides the user's service manager (escape fix)
 APP_NAME = re.compile(r"[a-z0-9][a-z0-9._-]{0,63}\Z")
 KEYWORDS = ("localhost", "link-local", "multicast")
 # Only what a desktop program needs to reach its display, session bus and locale.
@@ -75,7 +76,7 @@ def build_argv(uid: int, app: str, allowed: tuple[str, ...], env: dict[str, str]
     if allowed:
         argv += ["-p", "IPAddressAllow=" + " ".join(allowed)]
     passed = [f"{k}={env[k]}" for k in PASS_ENV if k in env and "\n" not in env[k]]
-    return argv + ["--", "/usr/bin/env", "-i", *account, *passed, *command]
+    return argv + ["--", "/usr/bin/env", "-i", *account, *passed, CONFINE, *command]
 
 
 def _uid() -> int:

@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from ushaos.netscope import PolicyError, build_argv, load_policy, parse_args, parse_policy
+from ushaos.netscope import CONFINE, PolicyError, build_argv, load_policy, parse_args, parse_policy
 
 
 class PolicyTests(unittest.TestCase):
@@ -35,7 +35,7 @@ class CommandTests(unittest.TestCase):
         self.assertEqual(argv[:4], ["systemd-run", "--scope", "--quiet", "--uid=1000"])
         props = [argv[i + 1] for i, a in enumerate(argv) if a == "-p"]
         self.assertEqual(props, ["IPAddressDeny=any", "IPAddressAllow=10.0.0.0/8 localhost"])
-        self.assertEqual(argv[argv.index("--"):], ["--", "/usr/bin/env", "-i", "curl", "x"])
+        self.assertEqual(argv[argv.index("--"):], ["--", "/usr/bin/env", "-i", CONFINE, "curl", "x"])
 
     def test_empty_policy_means_no_network(self):
         argv = build_argv(1000, "none", (), {}, ["app"])
@@ -49,7 +49,7 @@ class CommandTests(unittest.TestCase):
     def test_only_display_variables_pass_and_cleanly(self):
         argv = build_argv(1000, "lan", (), {"DISPLAY": ":0", "LANG": "a\nLD_PRELOAD=x"}, ["app"])
         tail = argv[argv.index("-i") + 1:]
-        self.assertEqual(tail, ["DISPLAY=:0", "app"])
+        self.assertEqual(tail, ["DISPLAY=:0", CONFINE, "app"])
 
     def test_arguments(self):
         uid, env, app, cmd = parse_args(["--env", "DISPLAY=:1", "--env", "LD_PRELOAD=/x",
