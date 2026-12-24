@@ -42,10 +42,15 @@ jobs:
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
       - name: Boot menu evidence (graphics fallback entries)
         run: |
-          for f in /boot/grub2/grub.cfg /EFI/BOOT/grub.cfg; do
-            xorriso -osirrox on -indev out/iso/UshaOS-desktop-live-x86_64.iso -extract "$f" "out/iso/$(echo "$f" | tr / _ | sed 's/^_//')" 2>/dev/null || echo "absent: $f"
-          done
-          grep -h "menuentry\|linux" out/iso/*grub.cfg || true
+          # KIWI's layout differs from Fedora's own ISOs: take every config file.
+          iso=out/iso/UshaOS-desktop-live-x86_64.iso; mkdir -p out/iso/cfg
+          xorriso -indev "$iso" -find / -name '*.cfg' 2>/dev/null | tr -d "'" | tee out/iso/cfg/list.txt
+          while read -r f; do
+            xorriso -osirrox on -indev "$iso" -extract "$f" "out/iso/cfg/$(echo "$f" | tr / _ | sed 's/^_//')" 2>/dev/null || echo "extract failed: $f"
+          done < out/iso/cfg/list.txt
+          # If the menu lives inside the EFI image instead, the boot file list shows where.
+          xorriso -indev "$iso" -find / -type f 2>/dev/null | tr -d "'" | grep -iE "boot|efi|grub|loader" | tee out/iso/cfg/boot-files.txt
+          grep -H "menuentry\|linux\|nomodeset\|basic graphics" out/iso/cfg/*.cfg || echo "no boot entries found"
       - name: Boot test, UEFI
         run: tools/boot-test.sh out/iso/UshaOS-desktop-live-x86_64.iso out/boot uefi
       - name: Boot test, UEFI Secure Boot (Microsoft keys enrolled)
@@ -68,7 +73,7 @@ jobs:
             out/iso/upstream.lock.json
             out/iso/ushaos-commit.txt
             out/iso/rootfs-manifest.tsv.gz
-            out/iso/*grub.cfg
+            out/iso/cfg/
             out/boot/*.log
             out/boot/*.png
             out/install/*.log

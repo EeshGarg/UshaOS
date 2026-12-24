@@ -61,6 +61,18 @@ type_serial "" 2; type_serial liveuser 8
 type_serial "echo KEYTEST-\$(sudo journalctl -b -t ushaos-ai --no-pager -o cat | grep -c 'ushaos-ai: launched')" 6
 keytest=$(grep -ao 'KEYTEST-[0-9]*' "$serial" | tail -1 | cut -d- -f2)
 echo "usha-key test: ${keytest:-unknown} launch(es) logged (expected >= 1; not yet a gate)"
+if [ "${keytest:-0}" = 0 ]; then  # separate: shortcut not registered / not invoked / keys not delivered
+	type_serial "echo USHA-DIAG-BEGIN" 2
+	for c in "grep -A1 ushaos-ai /etc/xdg/kglobalshortcutsrc" "grep -A1 ushaos-ai ~/.config/kglobalshortcutsrc" \
+		"busctl --user call org.kde.kglobalaccel /kglobalaccel org.kde.KGlobalAccel allComponents | tr ' ' '\\n' | grep -i usha" \
+		"busctl --user call org.kde.kglobalaccel /component/ushaos_ai_desktop org.kde.kglobalaccel.Component shortcutNames" \
+		"busctl --user call org.kde.kglobalaccel /component/ushaos_ai_desktop org.kde.kglobalaccel.Component invokeShortcut s _launch; sleep 5" \
+		"echo DBUSTEST-\$(sudo journalctl -b -t ushaos-ai --no-pager -o cat | grep -c 'ushaos-ai: launched')"; do
+		type_serial "$c" 6
+	done
+	echo "usha-key D-Bus invoke: $(grep -ao 'DBUSTEST-[0-9]*' "$serial" | tail -1 | cut -d- -f2) launch(es) logged"
+	sed -n '/^USHA-DIAG-BEGIN/,$p' "$serial" | tr -d '\000' | grep -av '^\]3008' | tail -40
+fi
 kill "$(cat "$dir/qemu.pid")" 2>/dev/null || true
 grep -a "USHAOS-HEALTH" "$serial" || true
 [ -n "$verdict" ] || sed -n '/### /,$p' "$serial" | tr -d '\000' | tail -150
