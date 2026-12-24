@@ -1,0 +1,18 @@
+name: bench
+# ADR 0008 step 2: measure one glibc-hwcaps rebuild before anything ships.
+on:
+  workflow_dispatch:
+  push:
+    paths: [tools/hwcaps-bench.sh, .github/workflows/bench.yml]
+jobs:
+  hwcaps-xz:
+    runs-on: ubuntu-latest
+    container: registry.fedoraproject.org/fedora:45
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - run: dnf -y -q install python3 tar
+      - name: Rebuild liblzma (control and x86-64-v3) and time xz
+        run: bash tools/hwcaps-bench.sh | tee bench.txt
+      - run: cat bench.txt >> "$GITHUB_STEP_SUMMARY"
+        if: always()
