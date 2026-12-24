@@ -1,5 +1,5 @@
 #!/bin/bash
-# Unattended install-to-disk test in a throwaway QEMU VM (UEFI):
+# Unattended install-to-disk test in a throwaway QEMU VM (UEFI Secure Boot):
 #   1. boot the live ISO with an empty virtual disk and wait for its health check;
 #   2. log in as the live user over the serial console and run Anaconda with a
 #      kickstart whose liveimg payload is the medium's root image (cmdline mode,
@@ -13,8 +13,10 @@
 #   tools/install-test.sh <iso> <workdir>
 set -euo pipefail
 iso=$1; dir=$(mkdir -p "$2" && cd "$2" && pwd)
-code=/usr/share/OVMF/OVMF_CODE_4M.fd
-cp /usr/share/OVMF/OVMF_VARS_4M.fd "$dir/install-vars.fd"
+# Secure Boot with Microsoft keys: the installed system must boot through the
+# shim and signed boot loader Anaconda writes, not only the medium's.
+code=/usr/share/OVMF/OVMF_CODE_4M.ms.fd
+cp /usr/share/OVMF/OVMF_VARS_4M.ms.fd "$dir/install-vars.fd"
 qemu-img create -q -f qcow2 "$dir/disk.qcow2" 24G
 accel=tcg; [ -w /dev/kvm ] && accel=kvm
 
@@ -96,8 +98,9 @@ type_serial "" 5
 wait_log "reboot: Restarting system" 300 || true
 stop_vm
 
-installed_pass() { # the current serial log shows an installed-system PASS
+installed_pass() { # the current serial log shows an installed-system PASS under Secure Boot
 	grep -aq "USHAOS-HEALTH: begin.*live=no" "$serial" &&
+		grep -aq "USHAOS-HEALTH: secure-boot ok SecureBoot enabled" "$serial" &&
 		[[ "$(grep -a "USHAOS-HEALTH: result" "$serial" | tail -1)" == *"result PASS"* ]]
 }
 

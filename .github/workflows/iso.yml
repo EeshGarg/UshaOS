@@ -44,7 +44,7 @@ jobs:
       - name: Boot test, UEFI Secure Boot (Microsoft keys enrolled)
         # only after UEFI passes: a shared failure would just double the wait
         run: tools/boot-test.sh out/iso/UshaOS-desktop-live-x86_64.iso out/boot secureboot
-      - name: Install-to-disk and update test (kickstart, boot the disk, dnf upgrade, reboot)
+      - name: Install-to-disk and update test under Secure Boot (kickstart, boot the disk, dnf upgrade, reboot)
         run: USHAOS_UPDATE_TEST=1 tools/install-test.sh out/iso/UshaOS-desktop-live-x86_64.iso out/install
       - name: Screenshots
         if: always()
