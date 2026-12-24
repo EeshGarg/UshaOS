@@ -128,6 +128,18 @@ class HardwareTests(unittest.TestCase):
         })
         self.assertEqual(caps, ["cpu.vendor.amd", "cpu.virtualization", "gpu.amd", "gpu.nvidia"])
 
+    def test_x86_64_levels_are_cumulative(self):
+        from ushaos.hardware import X86_LEVELS
+        v2, v3, v4 = (need for _, need in X86_LEVELS)
+        def levels(flags):
+            caps = capabilities({"cpuinfo": "flags : " + " ".join(sorted(flags)) + "\n"})
+            return [c for c in caps if c.startswith("cpu.level.")]
+        self.assertEqual(levels({"lm"}), [])
+        self.assertEqual(levels({"lm"} | v2 | v3), ["cpu.level.x86-64-v2", "cpu.level.x86-64-v3"])
+        self.assertEqual(levels({"lm"} | v2 | v3 | v4)[-1], "cpu.level.x86-64-v4")
+        self.assertEqual(levels({"lm"} | v2 | (v3 - {"abm"}) | v4), ["cpu.level.x86-64-v2"])
+        self.assertEqual(levels(v2 | v3), [], "32-bit CPUs have no x86-64 level")
+
     def test_empty_input(self):
         self.assertEqual(capabilities({}), [])
 

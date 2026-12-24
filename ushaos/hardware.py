@@ -15,6 +15,14 @@ PORTABLE_CHASSIS = {"8", "9", "10", "11", "14", "30", "31", "32"}
 # PCI vendor IDs for display controllers (class 03xx).
 GPU_VENDORS = {"8086": "intel", "1002": "amd", "10de": "nvidia"}
 
+# x86-64 micro-architecture levels (x86-64 psABI), as /proc/cpuinfo names the
+# features (LZCNT is "abm"). Each level requires the ones below it.
+X86_LEVELS = (
+    ("x86-64-v2", {"cx16", "lahf_lm", "popcnt", "sse4_1", "sse4_2", "ssse3"}),
+    ("x86-64-v3", {"avx", "avx2", "bmi1", "bmi2", "f16c", "fma", "abm", "movbe", "xsave"}),
+    ("x86-64-v4", {"avx512f", "avx512bw", "avx512cd", "avx512dq", "avx512vl"}),
+)
+
 _LSPCI_DISPLAY = re.compile(r"\[03[0-9a-f]{2}\]:.*\[([0-9a-f]{4}):[0-9a-f]{4}\]", re.I)
 
 
@@ -31,6 +39,11 @@ def capabilities(raw: dict) -> list[str]:
         f = set(flags.group(1).split())
         if f & {"vmx", "svm"}:
             caps.add("cpu.virtualization")
+        if "lm" in f:
+            for level, need in X86_LEVELS:
+                if not need <= f:
+                    break
+                caps.add(f"cpu.level.{level}")
 
     for line in raw.get("lspci", "").splitlines():
         m = _LSPCI_DISPLAY.search(line)
