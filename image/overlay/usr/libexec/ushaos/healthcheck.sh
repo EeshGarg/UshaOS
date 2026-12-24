@@ -47,6 +47,8 @@ if [ "$live" = yes ]; then
 else  # an installed root is a real block-device filesystem, never the live overlay
 	check storage sh -c 'findmnt -no SOURCE,FSTYPE / && ! findmnt -no FSTYPE / | grep -qx overlay && f=/var/tmp/ushaos-hc.$$ && echo ok >"$f" && rm "$f"'
 fi
+# Memory compression: Fedora's zram-generator gives compressed swap in RAM.
+check memory-compression sh -c 'swapon --show=NAME --noheadings | grep -q zram && zramctl --noheadings -o NAME,ALGORITHM,DISKSIZE,DATA,COMPR'
 check chameleon-converged sh -c 'ushaos plan | tee /dev/stderr | grep -q "no changes"'
 check chameleon-hardware ushaos hardware
 check lexe-runtime sh -c 'test -x /usr/bin/lexe && test -x /usr/bin/lexe-ui && echo /usr/bin/lexe'
