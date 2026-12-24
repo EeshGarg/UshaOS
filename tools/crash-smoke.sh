@@ -15,7 +15,7 @@ fi
 
 profile="${1:-desktop}"
 read -r -a extra <<< "${USHAOS_PLAN_ARGS:-}"
-snap() { rpm -qa --queryformat '%{NAME}\n' | sort; sha256sum /etc/xdg/kdeglobals 2>/dev/null || echo "kdeglobals absent"; }
+snap() { rpm -qa --queryformat '%{NAME}.%{ARCH}\n' | sort; sha256sum /etc/xdg/kdeglobals 2>/dev/null || echo "kdeglobals absent"; }
 before="$(snap)"
 log=/tmp/ushaos-crash-apply.log
 base=$(rpm -qa | wc -l)

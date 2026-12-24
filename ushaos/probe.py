@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import os
+import platform
 import shutil
 import subprocess
 from pathlib import Path
@@ -82,8 +83,20 @@ class LiveProbe(Probe):
         return parse_os_release(data.decode("utf-8", "replace"))
 
     def installed_packages(self):
-        out = _run(["rpm", "-qa", "--queryformat", "%{NAME}\n"])
-        return {line for line in out.splitlines() if line}
+        # Every package by NAME, and also as NAME.ARCH when its architecture is
+        # foreign (glibc.i686 beside glibc). A multilib copy pulled in as a
+        # dependency then shows in the before/after delta, and rollback removes
+        # it: dnf accepts NAME.ARCH as a package spec.
+        out = _run(["rpm", "-qa", "--queryformat", "%{NAME} %{ARCH}\n"])
+        native = {platform.machine(), "noarch", "(none)"}
+        pkgs = set()
+        for line in out.splitlines():
+            name, _, arch = line.partition(" ")
+            if name:
+                pkgs.add(name)
+                if arch and arch not in native:
+                    pkgs.add(f"{name}.{arch}")
+        return pkgs
 
     def is_ostree(self):
         return self.path("/run/ostree-booted").exists()

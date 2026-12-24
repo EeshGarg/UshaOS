@@ -144,6 +144,18 @@ class HardwareTests(unittest.TestCase):
         self.assertEqual(capabilities({}), [])
 
 
+class LiveProbePackageTests(unittest.TestCase):
+    def test_foreign_arch_copy_is_its_own_package(self):
+        # A multilib copy added beside a native package must appear in the
+        # before/after delta, or rollback would leave it installed.
+        from ushaos import probe
+        rpm = "glibc x86_64\nglibc i686\nbash x86_64\ntzdata noarch\ngpg-pubkey (none)\n"
+        with mock.patch.object(probe, "_run", return_value=rpm), \
+             mock.patch.object(probe.platform, "machine", return_value="x86_64"):
+            self.assertEqual(probe.LiveProbe().installed_packages(),
+                             {"glibc", "glibc.i686", "bash", "tzdata", "gpg-pubkey"})
+
+
 class KConfigTests(unittest.TestCase):
     def test_set_preserves_and_is_idempotent(self):
         src = "# c\n[General]\nfont=x\n\n[KDE]\nAnim=1\n"
