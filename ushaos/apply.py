@@ -187,6 +187,21 @@ def list_transactions(probe: Probe) -> list[Path]:
     return sorted(p for p in d.iterdir() if (p / "journal.json").is_file()) if d.is_dir() else []
 
 
+def revert(probe: Probe, backend, log=lambda line: None) -> list[str]:
+    """Return the system to plain Fedora: undo every transaction that is not
+    already rolled back, newest first. Each undo keeps rollback's guards (it
+    refuses if packages changed since), and an interrupted revert is simply
+    run again: finished transactions are skipped, a half-undone one resumes."""
+    done = []
+    for t in reversed(list_transactions(probe)):
+        status = json.loads((t / "journal.json").read_text(encoding="utf-8"))["status"]
+        if status == "rolled-back":
+            continue
+        log(f"reverting {t.name}")
+        done += rollback(t, probe, backend, log)
+    return done
+
+
 def _recover_delta(step: dict, installed: set[str]) -> None:
     """The step crashed before recording what dnf changed: derive the delta
     from the installed set journaled before it ran. This holds whether dnf

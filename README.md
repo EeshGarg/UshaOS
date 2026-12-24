@@ -10,6 +10,7 @@ ushaos plan [--profile desktop]       # dry run, read-only (--json for machines)
 ushaos apply --yes                    # change the system (root, Fedora KDE only)
 ushaos history                        # transactions
 ushaos rollback [TRANSACTION] --yes   # undo, latest by default
+ushaos revert --yes                   # undo everything: back to plain Fedora
 ```
 
 Run with `python3 -m ushaos` from a checkout; needs only Python 3.11+

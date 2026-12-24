@@ -37,7 +37,9 @@ mid="$(snap)"
 [[ "$mid" != "$before" ]] || { echo "FAIL: the crash left no partial state" >&2; exit 1; }
 echo "partial state after the crash: $(comm -13 <(echo "$before") <(echo "$mid") | wc -l) packages added"
 
-python3 -m ushaos rollback --yes | tee /tmp/ushaos-crash-rollback.txt
+# Recovery goes through `revert` (back to plain Fedora), which resumes the crashed
+# transaction like rollback does.
+python3 -m ushaos revert --yes | tee /tmp/ushaos-crash-rollback.txt
 after="$(snap)"
-if [[ "$before" == "$after" ]]; then echo "PASS: SIGKILL inside the dnf transaction, rollback restored packages and KDE defaults"
+if [[ "$before" == "$after" ]]; then echo "PASS: SIGKILL inside the dnf transaction, revert restored packages and KDE defaults"
 else diff <(echo "$before") <(echo "$after") || true; echo "FAIL: rollback drift after a crash" >&2; exit 1; fi

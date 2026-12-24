@@ -1,5 +1,6 @@
 import contextlib
 import io
+import json
 import os
 import shutil
 import sys
@@ -38,6 +39,18 @@ class CliTests(unittest.TestCase):
         self.assertIn("complete", run(*self.fx, "history")[1])
         self.assertEqual(run(*self.fx, "rollback")[0], 0)
         self.assertIn("rolled-back", run(*self.fx, "history")[1])
+
+    def test_revert_returns_to_plain_fedora(self):
+        before = (self.tmp / "fx" / "state.json").read_bytes()
+        self.assertEqual(run(*self.fx, "apply")[0], 0)
+        self.assertEqual(run(*self.fx, "apply", "--enable", "lexe")[0], 0)
+        code, out = run(*self.fx, "revert")
+        self.assertEqual(code, 0)
+        self.assertIn("reverted to plain Fedora", out)
+        self.assertNotIn("complete ", run(*self.fx, "history")[1])
+        self.assertEqual(sorted(json.loads((self.tmp / "fx" / "state.json").read_bytes())["packages"]),
+                         sorted(json.loads(before)["packages"]))
+        self.assertIn("nothing to revert", run(*self.fx, "revert")[1])
 
     def test_live_changes_refused_unless_root_target_and_yes(self):
         import argparse

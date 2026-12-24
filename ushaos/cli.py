@@ -74,6 +74,8 @@ def _main(argv) -> int:
     rb = sub.add_parser("rollback", help="undo a transaction (default: latest)")
     rb.add_argument("transaction", nargs="?")
     rb.add_argument("--yes", action="store_true")
+    rv = sub.add_parser("revert", help="undo every UshaOS transaction: back to plain Fedora")
+    rv.add_argument("--yes", action="store_true")
     args = ap.parse_args(argv)
 
     if args.cmd == "profiles":
@@ -121,5 +123,12 @@ def _main(argv) -> int:
         _guard_live(args, live)
         with tx.exclusive(probe):
             tx.rollback(target, probe, backend, log=lambda line: print(line, flush=True))
+        return 0
+
+    if args.cmd == "revert":
+        _guard_live(args, live)
+        with tx.exclusive(probe):
+            done = tx.revert(probe, backend, log=lambda line: print(line, flush=True))
+        print("reverted to plain Fedora" if done else "nothing to revert")
         return 0
     return 1

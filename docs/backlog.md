@@ -6,7 +6,7 @@ ADR 0007 (owner directive 2026-12-24).
 
 | # | Item | State | Verified by |
 |---|------|-------|-------------|
-| 19 | `ushaos revert`: undo every UshaOS transaction newest-first back to plain Fedora; refuse if packages changed since, like rollback | ready | fixture + crash property test, `live-fedora-kde` |
+| 19 | `ushaos revert` back to plain Fedora: implemented; crash property test and CLI test pass locally; live revert after a real SIGKILL in `live-fedora-kde` | in progress (CI) | `live-fedora-kde` |
 | 20 | Included apps (ADR 0007): Fedora packages into the desktop manifest; vendor repos/Flathub per the Sources table | ready after research | `iso` package list + health check |
 | 21 | Graphics fallback: verify the ISO boot menu offers basic graphics (nomodeset) and document it for NVIDIA machines | ready | ISO grub.cfg in CI evidence |
 | 22 | Usha+A, I launcher (`ushaos-ai`, default Brave AI, configurable) with a KDE global shortcut | ready after 20 | `iso` boot test sends the keys and checks the process |

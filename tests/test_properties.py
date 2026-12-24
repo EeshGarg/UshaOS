@@ -428,6 +428,44 @@ class CrashEverywhere(unittest.TestCase):
             finally:
                 env.close()
 
+    def test_revert_returns_to_original_despite_a_crash_at_every_write(self):
+        """`ushaos revert` (back to plain Fedora) undoes two stacked
+        transactions; a crash anywhere in it is repaired by running it again,
+        and a finished revert has nothing left to do."""
+        after = 0
+        while True:
+            env = Env()
+            try:
+                original = env.snapshot()
+                probe = env.probe()
+                plain = planner.build(load_profile(MANIFESTS, "desktop"), probe)
+                tx.apply(plain, probe, env.backend(probe))
+                probe = env.probe()
+                tx.apply(self._plan(env), probe, env.backend(probe))  # adds the lexe feature
+                self.assertEqual(len(tx.list_transactions(env.probe())), 2)
+                crashed = False
+
+                def revert():  # one probe per run: the fixture probe reads its state once
+                    probe = env.probe()
+                    return tx.revert(probe, env.backend(probe))
+
+                with crashing_writes(after, torn=after % 2 == 1):
+                    try:
+                        revert()
+                    except Crash:
+                        crashed = True
+                if crashed:
+                    revert()
+                self.assertEqual(env.snapshot(), original, f"revert crash at write {after + 1}")
+                self.assertEqual(revert(), [])
+            finally:
+                env.close()
+            if not crashed:
+                break
+            after += 1
+            self.assertLess(after, 500)
+        self.assertGreater(after, 3)
+
     def test_interrupted_rollback_resumes_to_exact_original(self):
         after = 0
         while True:
