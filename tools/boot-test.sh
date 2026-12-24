@@ -74,6 +74,13 @@ type_serial "" 2; type_serial liveuser 8
 type_serial "echo KEYTEST-\$(sudo journalctl -b -t ushaos-ai --no-pager -o cat | grep -c 'ushaos-ai: launched')" 6
 keytest=$( { grep -ao 'KEYTEST-[0-9]*' "$serial" || true; } | tail -1 | cut -d- -f2)
 echo "usha-key test: ${keytest:-unknown} launch(es) logged (expected >= 1)"
+# Devices and Drivers (backlog 30): open it on the session display, capture it, and
+# check its dialog is running. Reported, not a gate.
+type_serial "XDG_RUNTIME_DIR=/run/user/\$(id -u) WAYLAND_DISPLAY=wayland-0 setsid ushaos-devices >/dev/null 2>&1 &" 2
+sleep 8
+echo "screendump $dir/screen-$mode-devices.ppm" | socat - UNIX-CONNECT:"$dir/mon.sock" >/dev/null 2>&1 || true
+type_serial "echo DEVTEST-\$(pgrep -fc 'kdialog --title Devices and Drivers')" 4
+echo "devices app: $( { grep -ao 'DEVTEST-[0-9]*' "$serial" || true; } | tail -1 | cut -d- -f2) dialog(s) running (screen-$mode-devices.png)"
 if [ "${keytest:-0}" = 0 ]; then  # separate: shortcut not registered / not invoked / keys not delivered
 	type_serial "echo USHA-DIAG-BEGIN" 2
 	for c in "grep -A1 ushaos-ai /etc/xdg/kglobalshortcutsrc" "grep -A1 ushaos-ai ~/.config/kglobalshortcutsrc" \
