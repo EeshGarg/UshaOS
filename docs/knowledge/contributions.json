@@ -185,5 +185,27 @@
     "id": "ushaos.lesson.rpm-midtransaction-crash",
     "title": "A killed rpm transaction leaves a prefix installed: recover from the pre-step snapshot",
     "finding": "rpm commits a dnf transaction package by package, dependencies first. SIGKILL inside the transaction (verified in a Fedora 45 container) left 4 dependency libraries installed without the requested packages. Recovery that only trusts the delta when dnf 'evidently finished' strands them. Journal the installed set before each package step and, on recovery, always derive added/removed from it; test by killing a fixture package manager after every proper prefix and once for real by polling rpm -qa and SIGKILLing the process group."
+  },
+  {
+    "schema": "mrsk.contribution/1",
+    "compartment": "pending-owner-alias",
+    "classification": "L1",
+    "applicability": "current",
+    "transferability": "organization",
+    "kind": "lesson",
+    "id": "ushaos.lesson.anaconda-unattended-live-install",
+    "title": "Unattended install from a Fedora live ISO: kickstart + liveimg, not --liveinst",
+    "finding": "Anaconda ignores --kickstart whenever --liveinst is set (find_kickstart() skips it), and liveinst warns that kickstart is unsupported on live media. What works (Fedora 45, verified in QEMU): from the live session run `dbus-run-session -- anaconda --cmdline --kickstart=ks.cfg` with `liveimg --url=file:///run/initramfs/live/LiveOS/squashfs.img`. A serial login has no session bus (Anaconda inhibits the screensaver at start and dies without one); cmdline installs default to multi-user.target unless `xconfig --startxonboot`; without a reboot directive it ends at 'Press ENTER to quit', and ENTER reboots into the new UEFI boot entry."
+  },
+  {
+    "schema": "mrsk.contribution/1",
+    "compartment": "pending-owner-alias",
+    "classification": "L1",
+    "applicability": "current",
+    "transferability": "organization",
+    "kind": "lesson",
+    "id": "ushaos.lesson.kiwi-sde-empty-label",
+    "title": "KIWI 11.1.31 SOURCE_DATE_EPOCH mode crashes on an empty erofs label",
+    "finding": "With SOURCE_DATE_EPOCH set, KIWI seeds the erofs UUID from the filesystem label; Fedora's live description has an empty label and _generate_seed_uuid's reduce() raises TypeError. Scope SOURCE_DATE_EPOCH to your own build steps until fixed upstream."
   }
 ]
