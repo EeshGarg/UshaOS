@@ -58,6 +58,8 @@ zerombr
 clearpart --all --initlabel --disklabel=gpt
 autopart
 bootloader --append="console=ttyS0,115200 console=tty0"
+# cmdline installs default to multi-user.target; a desktop boots graphical.
+xconfig --startxonboot
 EOF
 )
 
