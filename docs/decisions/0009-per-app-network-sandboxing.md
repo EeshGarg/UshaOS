@@ -75,11 +75,12 @@ also passed: inside the sandbox only loopback exists.
   against a hostile one, and it is not offered in the desktop until this is
   closed.
 
+## Escape fix verified (ISO run 51635339664, commit 099703d)
+Same probe, now through `net-confine`: empty policy blocked, allowed address
+open, and `systemd-run --user` from inside fails ("Failed to connect to user
+scope bus"), so the escape through the user's service manager is closed.
+
 ## Open questions
-- Closing the escape: filter the session bus the way Flatpak does
-  (`xdg-dbus-proxy`, already in Fedora) and hide
-  `$XDG_RUNTIME_DIR/systemd` from the app with bwrap. Gate: the same
-  escape probe must report blocked.
 - Other routes, reviewed (not yet measured):
   - System bus: starting a unit through the system manager needs
     administrator authentication (polkit), so an app cannot do it silently.
