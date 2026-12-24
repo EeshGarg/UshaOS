@@ -41,16 +41,18 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
       - name: Boot menu evidence (graphics fallback entries)
+        continue-on-error: true  # evidence only: never block the boot tests
         run: |
           # KIWI's layout differs from Fedora's own ISOs: take every config file.
-          iso=out/iso/UshaOS-desktop-live-x86_64.iso; mkdir -p out/iso/cfg
-          xorriso -indev "$iso" -find / -name '*.cfg' 2>/dev/null | tr -d "'" | tee out/iso/cfg/list.txt
+          # out/iso belongs to root (the build container); out/ belongs to the runner.
+          iso=out/iso/UshaOS-desktop-live-x86_64.iso; mkdir -p out/bootcfg
+          xorriso -indev "$iso" -find / -name '*.cfg' 2>/dev/null | tr -d "'" | tee out/bootcfg/list.txt
           while read -r f; do
-            xorriso -osirrox on -indev "$iso" -extract "$f" "out/iso/cfg/$(echo "$f" | tr / _ | sed 's/^_//')" 2>/dev/null || echo "extract failed: $f"
-          done < out/iso/cfg/list.txt
+            xorriso -osirrox on -indev "$iso" -extract "$f" "out/bootcfg/$(echo "$f" | tr / _ | sed 's/^_//')" 2>/dev/null || echo "extract failed: $f"
+          done < out/bootcfg/list.txt
           # If the menu lives inside the EFI image instead, the boot file list shows where.
-          xorriso -indev "$iso" -find / -type f 2>/dev/null | tr -d "'" | grep -iE "boot|efi|grub|loader" | tee out/iso/cfg/boot-files.txt
-          grep -H "menuentry\|linux\|nomodeset\|basic graphics" out/iso/cfg/*.cfg || echo "no boot entries found"
+          xorriso -indev "$iso" -find / -type f 2>/dev/null | tr -d "'" | grep -iE "boot|efi|grub|loader" | tee out/bootcfg/boot-files.txt
+          grep -H "menuentry\|linux\|nomodeset\|basic graphics" out/bootcfg/*.cfg || echo "no boot entries found"
       - name: Boot test, UEFI
         run: tools/boot-test.sh out/iso/UshaOS-desktop-live-x86_64.iso out/boot uefi
       - name: Boot test, UEFI Secure Boot (Microsoft keys enrolled)
@@ -73,7 +75,7 @@ jobs:
             out/iso/upstream.lock.json
             out/iso/ushaos-commit.txt
             out/iso/rootfs-manifest.tsv.gz
-            out/iso/cfg/
+            out/bootcfg/
             out/boot/*.log
             out/boot/*.png
             out/install/*.log
