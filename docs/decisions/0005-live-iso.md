@@ -60,6 +60,16 @@ identity: the Welcome Center names Fedora Linux (from os-release) and the
 installer icon is the Fedora mark (from Anaconda). These belong to the
 owner's release-identity decision above.
 
+## Install to disk (VM, 2026-12-24, commit fae4bf3)
+An unattended Anaconda install (kickstart, `liveimg` payload = the medium's
+root image, whole virtual disk, btrfs) completed. The disk then booted alone
+under UEFI and its health check passed: display manager, network, btrfs root,
+Chameleon convergence, .LEXE runtime and sandbox (session checks skipped
+before login). Anaconda lessons: `--liveinst` silently ignores a kickstart;
+cmdline mode needs a session bus and `xconfig --startxonboot`, and its final
+ENTER reboots. The test's own verdict had a script bug in that run; the
+update phase has not run yet.
+
 ## Reproducibility (measured 2026-12-23)
 Two CI builds from identical image inputs (b6e99a4, 7eebe8d), about an hour
 apart: identical `packages.txt` (2207 RPMs), different ISO SHA-256. Limits:
@@ -76,5 +86,5 @@ apart: identical `packages.txt` (2207 RPMs), different ISO SHA-256. Limits:
   logs, font and SGML caches, `etc/brlapi.key`, and file mtimes.
 
 ## Not yet verified
-installation to disk (Anaconda/live installer), updates on an installed
-system, and physical hardware.
+updates on an installed system, an interactive install through the
+graphical installer, and physical hardware.

@@ -39,7 +39,8 @@ rebuild changed.
 ## Installing
 The live image includes Fedora's live installer. CI installs it unattended
 to a virtual disk (`tools/install-test.sh`) and checks the installed system;
-until that test has passed, install only on a machine or VM you can wipe.
+that passed in a VM. It has not been tried on physical hardware, so install
+only on a machine you can wipe.
 
 ## Recovery and troubleshooting
 - Boot fails: in the boot menu choose the media test entry, to detect a bad
