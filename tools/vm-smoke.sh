@@ -24,7 +24,12 @@ before="$(snap)"
 u plan --profile "$profile" "${extra[@]}"
 u apply --profile "$profile" "${extra[@]}" --yes
 u plan --profile "$profile" | tee /tmp/ushaos-replan.txt
-grep -q "no changes" /tmp/ushaos-replan.txt || { echo "FAIL: not idempotent" >&2; exit 1; }
+not_idempotent() {  # name the owner of every file the re-plan wants to change again
+  sed -n 's/^file *\(\/[^ ]*\).*/\1/p' /tmp/ushaos-replan.txt | while read -r f; do
+    echo "re-plan touches $f: owned by $(rpm -qf "$f" 2>/dev/null || echo 'no package'); $(ls -l "$f" 2>&1)"
+  done
+  echo "FAIL: not idempotent" >&2; exit 1; }
+grep -q "no changes" /tmp/ushaos-replan.txt || not_idempotent
 if [[ -n "${USHAOS_SMOKE_SWITCH:-}" ]]; then  # profile switch away and back, then revert
   for target in "$USHAOS_SMOKE_SWITCH" "$profile"; do
     u switch "$target" --yes

@@ -237,7 +237,7 @@ class PlanApplyTests(Sandbox):
         p = planner.build(load_profile(MANIFESTS, "desktop"), probe, {"brave"})
         ops = [(a["op"], a.get("path")) for a in p.actions]
         first_pkg = next(i for i, (op, _) in enumerate(ops) if op in ("install", "remove"))
-        self.assertEqual(ops[:first_pkg], [("file", "/etc/pki/rpm-gpg/RPM-GPG-KEY-brave"),
+        self.assertEqual(ops[:first_pkg], [("file", "/etc/pki/rpm-gpg/ushaos-brave-origin.asc"),
                                            ("file", "/etc/yum.repos.d/brave-browser.repo")])
         self.assertIn("brave-origin", p.actions[first_pkg]["packages"])
         self.assertNotIn("brave-origin", str(self.plan().actions), "opt-in only")
@@ -246,7 +246,7 @@ class PlanApplyTests(Sandbox):
         tx.rollback(t, self.probe(), tx.FixtureBackend(self.probe(), self.state))
         self.assertEqual(self.probe().installed_packages(), before_pkgs)
         self.assertFalse((self.root / "etc/yum.repos.d/brave-browser.repo").exists())
-        self.assertFalse((self.root / "etc/pki/rpm-gpg/RPM-GPG-KEY-brave").exists())
+        self.assertFalse((self.root / "etc/pki/rpm-gpg/ushaos-brave-origin.asc").exists())
 
     def test_flathub_app_remote_first_then_app_and_rolls_back(self):
         before_pkgs = self.probe().installed_packages()
