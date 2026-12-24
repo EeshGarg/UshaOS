@@ -1,0 +1,55 @@
+#!/bin/sh
+# UshaOS Setup: choose the opt-in apps and features, or return to plain Fedora.
+# Adding only applies; removing anything runs `ushaos switch`, which reverts
+# and re-applies, so unticked apps really leave (apply alone never removes).
+# --first-run: once per user, never in the live session (changes would vanish).
+set -u
+marker=${XDG_CONFIG_HOME:-$HOME/.config}/ushaos/setup-done
+if [ "${1:-}" = --first-run ]; then
+	[ -d /run/initramfs/live ] && exit 0
+	[ -e "$marker" ] && exit 0
+	mkdir -p "${marker%/*}" && : >"$marker"
+fi
+title="UshaOS Setup"
+label() { case $1 in
+	brave) echo "Brave Origin browser (from Brave)" ;;
+	onlyoffice) echo "ONLYOFFICE office suite (Flathub)" ;;
+	handbrake) echo "HandBrake video converter (Flathub)" ;;
+	vscodium) echo "VSCodium code editor (Flathub)" ;;
+	vm) echo "USHA VM: virtual machines (KVM)" ;;
+	lexe) echo ".LEXE app runtime prerequisites" ;;
+	*) echo "$1" ;; esac; }
+run() {  # run <args...>: privileged ushaos, then show what happened
+	log=$(mktemp)
+	if pkexec /usr/bin/ushaos "$@" --yes >"$log" 2>&1; then
+		kdialog --title "$title" --textbox "$log" 700 450
+	else
+		kdialog --title "$title" --error "Nothing was left half-done: every change is journaled.
+$(tail -20 "$log")"
+	fi
+	rm -f "$log"
+}
+action=$(kdialog --title "$title" --menu "What would you like to do?" \
+	apps "Choose extra apps and features" \
+	revert "Return to plain Fedora (undo every UshaOS change)") || exit 0
+if [ "$action" = revert ]; then
+	kdialog --title "$title" --warningcontinuecancel \
+		"This undoes every change UshaOS made and leaves plain Fedora KDE. Continue?" && run revert
+	exit 0
+fi
+features=$(ushaos features) || exit 1
+set --
+for f in $(printf '%s\n' "$features" | cut -d' ' -f1); do
+	set -- "$@" "$f" "$(label "$f")" "$(printf '%s\n' "$features" | sed -n "s/^$f //p")"
+done
+chosen=$(kdialog --title "$title" --separate-output --checklist \
+	"Ticked items are installed; unticking removes them again." "$@") || exit 0
+enable= disable=
+for f in $(printf '%s\n' "$features" | cut -d' ' -f1); do
+	was=$(printf '%s\n' "$features" | sed -n "s/^$f //p")
+	if printf '%s\n' "$chosen" | grep -qx "$f"; then [ "$was" = off ] && enable="$enable --enable $f"
+	else [ "$was" = on ] && disable="$disable --disable $f"; fi
+done
+[ -n "$enable$disable" ] || exit 0
+# shellcheck disable=SC2086  # word-split on purpose: names are [a-z0-9-]
+if [ -n "$disable" ]; then run switch desktop $enable $disable; else run apply $enable; fi

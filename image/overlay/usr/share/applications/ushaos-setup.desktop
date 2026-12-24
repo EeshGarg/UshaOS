@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=UshaOS Setup
+Comment=Choose extra apps, or return to plain Fedora
+Exec=ushaos-setup
+Icon=preferences-system
+Categories=Settings;System;

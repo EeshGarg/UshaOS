@@ -68,6 +68,14 @@ class CliTests(unittest.TestCase):
         self.assertEqual(sorted(json.loads((self.tmp / "fx" / "state.json").read_bytes())["packages"]),
                          sorted(json.loads(before)["packages"]))
 
+    def test_features_lists_opt_ins_and_follows_apply(self):
+        code, out = run(*self.fx, "features")
+        self.assertEqual(code, 0)
+        self.assertIn("brave off", out.splitlines())
+        self.assertIn("vm off", out.splitlines())
+        self.assertEqual(run(*self.fx, "apply", "--enable", "vm")[0], 0)
+        self.assertIn("vm on", run(*self.fx, "features")[1].splitlines())
+
     def test_live_changes_refused_unless_root_target_and_yes(self):
         import argparse
         from unittest import mock

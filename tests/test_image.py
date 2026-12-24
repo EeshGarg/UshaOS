@@ -104,7 +104,8 @@ class OverlayLauncherTests(unittest.TestCase):
     OVERLAY = REPO / "image" / "overlay"
 
     def test_overlay_launchers_point_at_shipped_programs(self):
-        apps = sorted((self.OVERLAY / "usr" / "share" / "applications").glob("*.desktop"))
+        apps = sorted([*(self.OVERLAY / "usr" / "share" / "applications").glob("*.desktop"),
+                       *(self.OVERLAY / "etc" / "xdg" / "autostart").glob("*.desktop")])
         self.assertTrue(apps)
         for app in apps:
             exec_ = next(l for l in app.read_text(encoding="utf-8").splitlines()

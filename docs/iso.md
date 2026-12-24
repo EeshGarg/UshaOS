@@ -40,6 +40,10 @@ rebuild changed.
   installed, otherwise in your default browser. To use another provider, put
   `url=<address>` or `command=<program>` in `~/.config/ushaos/ai.conf`. Change
   the keys in System Settings > Shortcuts > UshaOS AI.
+- **UshaOS Setup** (in the app menu; opens once at a new user's first login
+  on an installed system): tick extra apps (Brave Origin, ONLYOFFICE,
+  HandBrake, VSCodium, USHA VM) or choose **Return to plain Fedora**. Unticked
+  apps are removed again. Every change is journaled and can be undone.
 - **Offline apps**: `ushaos-offline <program>` runs a program with no network
   access at all. The program can still use files, the display and D-Bus, so it
   can ask another program to go online for it. Per-app allow and deny lists

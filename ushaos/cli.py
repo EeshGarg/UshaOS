@@ -61,6 +61,8 @@ def _main(argv) -> int:
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("profiles", help="list available profiles")
     sub.add_parser("hardware", help="show discovered capabilities")
+    fe = sub.add_parser("features", help="opt-in features of a profile: NAME on|off")
+    fe.add_argument("--profile", default="desktop")
     for name in ("plan", "apply"):
         p = sub.add_parser(name, help=f"{name} a profile" + (" (dry run)" if name == "plan" else ""))
         p.add_argument("--profile", default="desktop")
@@ -98,6 +100,19 @@ def _main(argv) -> int:
 
     if args.cmd == "hardware":
         print("\n".join(capabilities(probe.hardware_raw())) or "(none)")
+        return 0
+
+    if args.cmd == "features":
+        try:
+            profile = load_profile(args.manifests, args.profile)
+        except ManifestError as e:
+            print(f"manifest error: {e}", file=sys.stderr)
+            return 2
+        enabled = set(planner.build(profile, probe, hardware=not args.no_hardware).features)
+        offered = set(planner.FEATURE_REQUIRES) | {c.capability[len("feature."):] for c in profile.conditionals
+                                                  if c.capability.startswith("feature.")}
+        for name in sorted(offered):
+            print(f"{name} {'on' if name in enabled else 'off'}")
         return 0
 
     if args.cmd in ("plan", "apply"):
