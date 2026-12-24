@@ -50,6 +50,7 @@ class KdeSetting:
 class Conditional:
     capability: str
     install: tuple[str, ...] = ()
+    files: tuple[FileSpec, ...] = ()
 
 
 @dataclass
@@ -65,6 +66,18 @@ class Profile:
     kde: dict[tuple[str, str, str], KdeSetting] = field(default_factory=dict)
     conditionals: list[Conditional] = field(default_factory=list)
     features: set[str] = field(default_factory=set)  # opt-in, exposed as "feature.<name>"
+
+
+def _file_spec(f: dict, where: str) -> FileSpec:
+    path = f.get("path")
+    if (not isinstance(path, str) or not path.startswith("/") or path.startswith("//")
+            or posixpath.normpath(path) != path or path == "/" or "\0" in path or "\\" in path):
+        raise ManifestError(f"{where}: path must be an absolute, normalized file path")
+    if path == RESERVED_DIR or path.startswith(RESERVED_DIR + "/"):
+        raise ManifestError(f"{where}: {RESERVED_DIR} is reserved for UshaOS state")
+    if not isinstance(f.get("content"), str):
+        raise ManifestError(f"{where}: content must be a string")
+    return FileSpec(path, f["content"], _parse_mode(f.get("mode", "0644"), where))
 
 
 def _str_list(raw, where: str) -> list[str]:
@@ -145,16 +158,8 @@ def _apply_layer(profile: Profile, data: dict, name: str) -> None:
     profile.remove = (profile.remove - install) | remove
 
     for i, f in enumerate(_tables(data.get("files", []), f"{name}.files")):
-        where = f"{name}.files[{i}]"
-        path = f.get("path")
-        if (not isinstance(path, str) or not path.startswith("/") or path.startswith("//")
-                or posixpath.normpath(path) != path or path == "/" or "\0" in path or "\\" in path):
-            raise ManifestError(f"{where}: path must be an absolute, normalized file path")
-        if path == RESERVED_DIR or path.startswith(RESERVED_DIR + "/"):
-            raise ManifestError(f"{where}: {RESERVED_DIR} is reserved for UshaOS state")
-        if not isinstance(f.get("content"), str):
-            raise ManifestError(f"{where}: content must be a string")
-        profile.files[path] = FileSpec(path, f["content"], _parse_mode(f.get("mode", "0644"), where))
+        spec = _file_spec(f, f"{name}.files[{i}]")
+        profile.files[spec.path] = spec
 
     for i, k in enumerate(_tables(data.get("kde", []), f"{name}.kde")):
         where = f"{name}.kde[{i}]"
@@ -175,7 +180,9 @@ def _apply_layer(profile: Profile, data: dict, name: str) -> None:
         cap = c.get("if")
         if not isinstance(cap, str) or not cap:
             raise ManifestError(f"{where}: 'if' must name a capability")
-        profile.conditionals.append(Conditional(cap, tuple(_pkg_list(c.get("install", []), where))))
+        files = tuple(_file_spec(f, f"{where}.files[{j}]")
+                      for j, f in enumerate(_tables(c.get("files", []), f"{where}.files")))
+        profile.conditionals.append(Conditional(cap, tuple(_pkg_list(c.get("install", []), where)), files))
 
     feats = _table(data.get("features", {}), f"{name}.features")
     if unknown := set(feats) - {"enable", "disable"}:

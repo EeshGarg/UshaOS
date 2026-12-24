@@ -145,15 +145,17 @@ class HardwareTests(unittest.TestCase):
 
 
 class LiveProbePackageTests(unittest.TestCase):
-    def test_foreign_arch_copy_is_its_own_package(self):
+    def test_foreign_arch_copies_and_signing_keys_are_their_own_packages(self):
         # A multilib copy added beside a native package must appear in the
         # before/after delta, or rollback would leave it installed.
         from ushaos import probe
-        rpm = "glibc x86_64\nglibc i686\nbash x86_64\ntzdata noarch\ngpg-pubkey (none)\n"
+        rpm = ("glibc x86_64 2.44-3\nglibc i686 2.44-3\nbash x86_64 5.3-1\ntzdata noarch 2026a-1\n"
+               "gpg-pubkey (none) 31645531-66b6dccf\ngpg-pubkey (none) 20038257-63ab09c9\n")
         with mock.patch.object(probe, "_run", return_value=rpm), \
              mock.patch.object(probe.platform, "machine", return_value="x86_64"):
             self.assertEqual(probe.LiveProbe().installed_packages(),
-                             {"glibc", "glibc.i686", "bash", "tzdata", "gpg-pubkey"})
+                             {"glibc", "glibc.i686", "bash", "tzdata", "gpg-pubkey",
+                              "gpg-pubkey-31645531-66b6dccf", "gpg-pubkey-20038257-63ab09c9"})
 
 
 class KConfigTests(unittest.TestCase):
@@ -196,6 +198,25 @@ class PlanApplyTests(Sandbox):
         self.assertFalse((self.root / planner.STATE_PATH.lstrip("/")).exists())
         with self.assertRaises(tx.ApplyError):
             tx.rollback(t, self.probe(), tx.FixtureBackend(self.probe(), self.state))
+
+    def test_repository_files_come_before_packages_and_roll_back(self):
+        # A conditional repository (Brave Origin) is written, with its pinned
+        # key, before dnf runs; rollback removes the package and both files.
+        before_pkgs = self.probe().installed_packages()
+        probe = self.probe()
+        p = planner.build(load_profile(MANIFESTS, "desktop"), probe, {"brave"})
+        ops = [(a["op"], a.get("path")) for a in p.actions]
+        first_pkg = next(i for i, (op, _) in enumerate(ops) if op in ("install", "remove"))
+        self.assertEqual(ops[:first_pkg], [("file", "/etc/pki/rpm-gpg/RPM-GPG-KEY-brave"),
+                                           ("file", "/etc/yum.repos.d/brave-browser.repo")])
+        self.assertIn("brave-origin", p.actions[first_pkg]["packages"])
+        self.assertNotIn("brave-origin", str(self.plan().actions), "opt-in only")
+        t = tx.apply(p, probe, tx.FixtureBackend(probe, self.state))
+        self.assertEqual(self.plan().actions, [], "brave stays enabled: re-plan empty")
+        tx.rollback(t, self.probe(), tx.FixtureBackend(self.probe(), self.state))
+        self.assertEqual(self.probe().installed_packages(), before_pkgs)
+        self.assertFalse((self.root / "etc/yum.repos.d/brave-browser.repo").exists())
+        self.assertFalse((self.root / "etc/pki/rpm-gpg/RPM-GPG-KEY-brave").exists())
 
     def test_failed_apply_is_journaled_and_rollbackable(self):
         probe = self.probe()

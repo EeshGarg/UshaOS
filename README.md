@@ -8,6 +8,7 @@ ushaos profiles                       # list Chameleon profiles
 ushaos hardware                       # discovered capabilities
 ushaos plan [--profile desktop]       # dry run, read-only (--json for machines)
 ushaos apply --yes                    # change the system (root, Fedora KDE only)
+ushaos apply --enable brave --yes     # opt in: Brave Origin from Brave's repository
 ushaos history                        # transactions
 ushaos rollback [TRANSACTION] --yes   # undo, latest by default
 ushaos revert --yes                   # undo everything: back to plain Fedora

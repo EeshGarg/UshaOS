@@ -73,6 +73,7 @@ def compatibility(profile: Profile, probe: Probe) -> list[str]:
 
 
 # Opt-in features and the system capabilities they cannot work without.
+REPO_DIRS = ("/etc/yum.repos.d/", "/etc/pki/rpm-gpg/")
 FEATURE_REQUIRES = {"lexe": ["kernel.userns"]}  # .LEXE never launches unconfined
 
 
@@ -118,15 +119,20 @@ def build(profile: Profile, probe: Probe, enable: set[str] = frozenset(),
             plan.errors.append(f"feature {f!r} needs {', '.join(missing)}, which this system lacks")
 
     desired = set(profile.install)
+    files = dict(profile.files)
     for c in profile.conditionals:
         if c.capability in caps:
             desired.update(c.install)
+            for spec in c.files:
+                if files.get(spec.path, spec) != spec:
+                    plan.errors.append(f"{spec.path}: declared twice with different content")
+                files[spec.path] = spec
     desired -= profile.remove
     plan.managed = sorted(desired)
 
     # Only regular files are managed: replacing a symlink or a directory would
     # not be restored exactly by rollback, so such targets are refused up front.
-    for path in sorted(set(profile.files) | {f"{XDG_DIR}/{f}" for (f, _, _) in profile.kde}):
+    for path in sorted(set(files) | {f"{XDG_DIR}/{f}" for (f, _, _) in profile.kde}):
         if problem := _unmanageable(probe, path):
             plan.errors.append(f"{path}: {problem}")
 
@@ -138,8 +144,8 @@ def build(profile: Profile, probe: Probe, enable: set[str] = frozenset(),
     if to_install:
         plan.actions.append({"op": "install", "packages": to_install})
 
-    for path in sorted(profile.files):
-        spec = profile.files[path]
+    for path in sorted(files):
+        spec = files[path]
         new = spec.content.encode()
         current = probe.read_file(path)
         mode_differs = (
@@ -150,6 +156,12 @@ def build(profile: Profile, probe: Probe, enable: set[str] = frozenset(),
                 "op": "file", "path": path, "mode": f"{spec.mode:04o}", "sha256": _sha(new),
                 "exists": current is not None, "content": spec.content,
             })
+
+    # Repository definitions and their signing keys must exist before dnf runs;
+    # every other file is written after the packages (it may configure them).
+    early = [a for a in plan.actions if a["op"] == "file" and a["path"].startswith(REPO_DIRS)]
+    if early:
+        plan.actions = early + [a for a in plan.actions if a not in early]
 
     for key in sorted(profile.kde):
         s = profile.kde[key]

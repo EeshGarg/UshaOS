@@ -87,15 +87,20 @@ class LiveProbe(Probe):
         # foreign (glibc.i686 beside glibc). A multilib copy pulled in as a
         # dependency then shows in the before/after delta, and rollback removes
         # it: dnf accepts NAME.ARCH as a package spec.
-        out = _run(["rpm", "-qa", "--queryformat", "%{NAME} %{ARCH}\n"])
+        # Imported signing keys are all named gpg-pubkey: each is also reported
+        # as gpg-pubkey-VERSION-RELEASE, so a key a repository brought in shows
+        # in the delta too.
+        out = _run(["rpm", "-qa", "--queryformat", "%{NAME} %{ARCH} %{VERSION}-%{RELEASE}\n"])
         native = {platform.machine(), "noarch", "(none)"}
         pkgs = set()
         for line in out.splitlines():
-            name, _, arch = line.partition(" ")
+            name, arch, vr = (line.split(" ") + ["", ""])[:3]
             if name:
                 pkgs.add(name)
                 if arch and arch not in native:
                     pkgs.add(f"{name}.{arch}")
+                if name == "gpg-pubkey" and vr:
+                    pkgs.add(f"gpg-pubkey-{vr}")
         return pkgs
 
     def is_ostree(self):

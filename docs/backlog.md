@@ -6,7 +6,7 @@ ADR 0007 (owner directive 2026-12-24).
 
 | # | Item | State | Verified by |
 |---|------|-------|-------------|
-| 20 | Install-on-machine apps (ADR 0007 Sources): Brave Origin (vendor repo, pinned key), VSCodium, ONLYOFFICE and HandBrake (Flathub), as opt-in journaled actions. Fedora-packaged apps are done (in the image, health check PASS) | ready | fixture tests; live container apply/rollback |
+| 20 | Install-on-machine apps (ADR 0007): Brave Origin opt-in (`--enable brave`, pinned keys, repo files before dnf) in progress (CI); next VSCodium, ONLYOFFICE and HandBrake via Flathub (needs a journaled flatpak action) | in progress (CI) | live `Brave Origin` step in `live-fedora-kde` |
 | 21 | Graphics fallback: verify the ISO boot menu offers basic graphics (nomodeset) and document it for NVIDIA machines | ready | ISO grub.cfg in CI evidence |
 | 22 | Usha+A, I launcher: `ushaos-ai` (config, then Brave, then default browser), KDE default shortcut `Meta+A, I` in /etc/xdg; boot test presses the keys and counts logged launches (report only, not yet a gate) | in progress (CI) | `iso` boot test "usha-key test" line |
 | 23 | ISO build speedup: profile done (42.5 min; erofs packing 23m21s dominates, `docs/PARALLELISM.md`). Next: KIWI mkfs.erofs `--workers` check and measurement | ready | `iso` step timings before/after |

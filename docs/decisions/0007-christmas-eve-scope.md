@@ -56,7 +56,7 @@ owner machine); and keep a plain-Fedora return path at all times.
 | Python, C, C++ | Fedora | `python3`, `gcc`, `gcc-c++`, `make` | in the image |
 | Vim | Fedora | `vim-enhanced` | in the image |
 | Docker | Fedora (Moby) | `moby-engine`, `docker-cli` | in the image; no third-party trust needed |
-| Brave Origin | Brave's RPM repository (shared with `brave-browser`) | `brave-origin` | free on Linux; Brave's terms grant a personal install licence and no clear right to rebundle, so the image ships the repository definition and installs from Brave on the user's machine (Fedora's own precedent for Chrome). Key pinned from the repository file. |
+| Brave Origin | Brave's RPM repository (shared with `brave-browser`) | `brave-origin` | free on Linux; Brave's terms grant a personal install licence and no clear right to rebundle, so the image ships the repository definition and installs from Brave on the user's machine (Fedora's own precedent for Chrome). Opt-in: `ushaos apply --enable brave`. The three signing keys in the repository's key file are pinned in the manifest; each is also published on brave.com/signing-keys/ (checked 2026-12-24). The repository file points at the pinned copy, so no key is fetched at apply time. |
 | VSCodium | Community RPM repository (paulcarroty) or Flathub | `codium` / `com.vscodium.codium` | same install-on-machine model |
 | ONLYOFFICE | Flathub (vendor has no dnf repository) | `org.onlyoffice.desktopeditors` | AGPLv3; install-on-machine via Flathub |
 | HandBrake | Not in Fedora (patent-encumbered codecs); RPM Fusion or Flathub | `HandBrake-gui` / Flathub | install-on-machine via Flathub; RPM Fusion stays out unless the owner chooses it |
