@@ -129,7 +129,7 @@
     "id": "ushaos.lesson.isdigit-unicode",
     "kind": "lesson",
     "title": "Python str.isdigit() accepts digits int() rejects",
-    "finding": "'²'.isdigit() is True but int('²') raises ValueError. When parsing kernel or sysfs text, validate with re.fullmatch(r'[0-9]+', s), not isdigit()/isnumeric()."
+    "finding": "'\u00b2'.isdigit() is True but int('\u00b2') raises ValueError. When parsing kernel or sysfs text, validate with re.fullmatch(r'[0-9]+', s), not isdigit()/isnumeric()."
   },
   {
     "schema": "mrsk.contribution/1",
@@ -207,5 +207,16 @@
     "id": "ushaos.lesson.kiwi-sde-empty-label",
     "title": "KIWI 11.1.31 SOURCE_DATE_EPOCH mode crashes on an empty erofs label",
     "finding": "With SOURCE_DATE_EPOCH set, KIWI seeds the erofs UUID from the filesystem label; Fedora's live description has an empty label and _generate_seed_uuid's reduce() raises TypeError. Scope SOURCE_DATE_EPOCH to your own build steps until fixed upstream."
+  },
+  {
+    "schema": "mrsk.contribution/1",
+    "compartment": "pending-owner-alias",
+    "classification": "L1",
+    "applicability": "current",
+    "transferability": "organization",
+    "kind": "lesson",
+    "id": "ushaos.lesson.rpm-multilib-identity",
+    "title": "Track RPM packages as NAME.ARCH, or rollback misses multilib copies",
+    "finding": "A dnf transaction can pull in a foreign-architecture copy (glibc.i686) beside an installed native package of the same name. A package set keyed on NAME alone never sees it as added, so rollback leaves it behind. Record NAME.ARCH for foreign architectures; dnf accepts NAME.ARCH as a remove and install spec. Found by a live switch-and-revert test, not by the plain apply/rollback test."
   }
 ]
