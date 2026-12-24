@@ -4,6 +4,9 @@ on:
   workflow_dispatch:
   push:
     paths: [tools/hwcaps-bench.sh, .github/workflows/bench.yml]
+defaults:
+  run:
+    shell: bash  # pipefail, so a failing script cannot pass through tee
 jobs:
   hwcaps-xz:
     runs-on: ubuntu-latest

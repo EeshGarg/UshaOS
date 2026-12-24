@@ -44,9 +44,10 @@ jobs:
     # carrying Fedora's official KDE release identity. Never on a workstation.
     needs: fedora
     runs-on: ubuntu-latest
-    container: registry.fedoraproject.org/fedora:45
-    # /dev/kvm lets the USHA VM step boot its guest with hardware acceleration.
-    options: --device /dev/kvm
+    container:
+      image: registry.fedoraproject.org/fedora:45
+      # /dev/kvm lets the USHA VM step boot its guest with hardware acceleration.
+      options: --device /dev/kvm
     steps:
       - uses: actions/checkout@v4
       - run: dnf -y install python3

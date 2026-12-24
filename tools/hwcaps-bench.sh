@@ -21,9 +21,10 @@ echo "xz: $srpm; control flags: $base"
 # The loader must choose the tuned copy from glibc-hwcaps on a v3 CPU (the shipping mechanism).
 mkdir -p /usr/lib64/glibc-hwcaps/x86-64-v3
 cp -a lib-v3/usr/lib64/liblzma.so.5* /usr/lib64/glibc-hwcaps/x86-64-v3/
+ldconfig  # the loader finds hwcaps copies through ld.so.cache; shipping must run it too
 ldd "$(command -v xz)" | grep liblzma | tee ldd.txt
 grep -q glibc-hwcaps/x86-64-v3 ldd.txt || { echo "FAIL: loader did not pick the hwcaps copy" >&2; exit 1; }
-rm -rf /usr/lib64/glibc-hwcaps/x86-64-v3
+rm -rf /usr/lib64/glibc-hwcaps/x86-64-v3; ldconfig
 # Corpus: the first 96 MiB of a tar of /usr (binaries and text), identical for both runs.
 tar -cf - /usr/lib64 /usr/share/doc 2>/dev/null | head -c 100663296 > corpus || true
 python3 - "$work" <<'PY'
