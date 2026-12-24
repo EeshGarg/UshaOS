@@ -80,6 +80,14 @@ also passed: inside the sandbox only loopback exists.
   (`xdg-dbus-proxy`, already in Fedora) and hide
   `$XDG_RUNTIME_DIR/systemd` from the app with bwrap. Gate: the same
   escape probe must report blocked.
+- Other routes, reviewed (not yet measured):
+  - System bus: starting a unit through the system manager needs
+    administrator authentication (polkit), so an app cannot do it silently.
+  - Portals stay open: the OpenURI portal makes the browser, outside the
+    scope, fetch a URL the app chooses. `ushaos-offline` has the same limit.
+    Closing it means dropping `org.freedesktop.portal.*` from the proxy,
+    which breaks file dialogs. That trade-off goes to the owner with the
+    escape result.
 - The polkit rule's default: an administrator prompt per launch, or a
   one-time grant per app. This is a usability and security call, so it goes
   to the owner before step 2 ships.
