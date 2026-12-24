@@ -43,10 +43,11 @@ key=$(mktemp -d)/sample-key.json
 rm -rf "$(dirname "$key")"
 
 # Reproducible-builds convention: timestamps UshaOS writes come from its commit.
-SOURCE_DATE_EPOCH=$(git -c safe.directory="$repo" -C "$repo" log -1 --format=%ct)
-export SOURCE_DATE_EPOCH
+# Only UshaOS's own step gets it: KIWI 11.1.31 in SOURCE_DATE_EPOCH mode crashes
+# seeding the erofs UUID from Fedora's empty live-root label (backlog 18).
+epoch=$(git -c safe.directory="$repo" -C "$repo" log -1 --format=%ct)
 echo "== assemble UshaOS description"
-python3 "$repo/tools/image.py" assemble "$work/desc" "$stage"
+SOURCE_DATE_EPOCH=$epoch python3 "$repo/tools/image.py" assemble "$work/desc" "$stage"
 
 echo "== kiwi $(kiwi-ng --version 2>&1 | head -1)"
 cd "$work/desc"
