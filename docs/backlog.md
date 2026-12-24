@@ -6,10 +6,9 @@ ADR 0007 (owner directive 2026-12-24).
 
 | # | Item | State | Verified by |
 |---|------|-------|-------------|
-| 20 | Install-on-machine apps (ADR 0007): Brave Origin (`--enable brave`) and Flathub apps (`onlyoffice`, `handbrake`, `vscodium`) implemented with pinned keys; live CI steps for Brave and VSCodium | in progress (CI) | `live-fedora-kde` Brave and VSCodium steps |
 | 21 | Graphics fallback: the boot menu offers "Troubleshooting --> Start UshaOS in basic graphics mode" (nomodeset; boot-menu evidence, run 51593462155). CI now boots that entry's exact command line and requires health check PASS; documented for NVIDIA in docs/iso.md | in progress (CI) | `iso` "Boot test, basic graphics mode" |
 | 26 | Profile selector: `ushaos switch` done (live CI); UshaOS Setup dialog (`ushaos-setup`, kdialog: opt-in apps via apply, removals via switch, Return to plain Fedora via revert; first login on installed systems) added, logic smoke-tested with stubs | in progress (CI) | `iso` installed boot: autostart present; fixture/CLI tests for `ushaos features` |
-| 27 | USHA VM (ADR 0010): feature `vm` (qemu-kvm, libvirt, virt-manager) added; next, boot a guest in CI (nested KVM) and track Karton toward stable | in progress (CI) | live apply/rollback of `vm`; guest boot |
+| 27 | USHA VM (ADR 0010): `vm` feature verified (live apply, empty re-plan, exact rollback; CI dc50da2); next, boot a guest in CI (nested KVM) and track Karton toward stable | ready | guest boot in CI |
 | 28 | Per-app network sandboxing (ADR 0009): step 1 `ushaos-offline` (bwrap --unshare-net) added with health check `offline-sandbox`; next, measure `IPAddressDeny=` on user scopes on Fedora 45 vs nftables cgroupv2 | in progress (CI) | `iso` health check `offline-sandbox` |
 | 29 | Machine-tuned builds (ADR 0008): level detection done (`cpu.level.x86-64-v2..v4`); next, benchmark one Fedora library rebuilt into `glibc-hwcaps` in CI | ready (benchmark) | CI benchmark, >= 5% or drop |
 | 30 | Task/device manager: Plasma System Monitor and Info Center layout | ready (research) | screenshot |
