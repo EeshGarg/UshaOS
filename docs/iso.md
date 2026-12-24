@@ -55,4 +55,5 @@ only on a machine you can wipe.
 - VM-verified only (QEMU, UEFI and Secure Boot); no physical-hardware claims.
 - Fedora's logos are replaced by `generic-logos`; the release identity
   (`/etc/os-release` still names Fedora) awaits an owner decision (release blocker).
-- Disk installation and system updates have not been verified yet.
+- Disk installation and an update cycle pass in a VM; a large update set and
+  physical hardware have not been verified.

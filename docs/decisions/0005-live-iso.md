@@ -67,8 +67,10 @@ under UEFI and its health check passed: display manager, network, btrfs root,
 Chameleon convergence, .LEXE runtime and sandbox (session checks skipped
 before login). Anaconda lessons: `--liveinst` silently ignores a kickstart;
 cmdline mode needs a session bus and `xconfig --startxonboot`, and its final
-ENTER reboots. The test's own verdict had a script bug in that run; the
-update phase has not run yet.
+ENTER reboots. CI (commit 608b5e4) then upgraded the installed system from
+Fedora's mirrors, rebooted, and passed again. That update set was small (2
+packages installed, 1 replaced) because the image was hours old; the test
+always upgrades to current, so its coverage grows as the image ages.
 
 ## Reproducibility (measured 2026-12-23)
 Two CI builds from identical image inputs (b6e99a4, 7eebe8d), about an hour
@@ -86,5 +88,5 @@ apart: identical `packages.txt` (2207 RPMs), different ISO SHA-256. Limits:
   logs, font and SGML caches, `etc/brlapi.key`, and file mtimes.
 
 ## Not yet verified
-updates on an installed system, an interactive install through the
+a large update set on an installed system, an interactive install through the
 graphical installer, and physical hardware.
