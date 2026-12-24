@@ -103,5 +103,50 @@ class LegislatureTests(unittest.TestCase):
             leg.execute([{"do": "record", "event": "missed", "cause": "felt-like-it"}], self.ledger, call=None)
 
 
+def agenda(obligations, session="2026-12-24T19:15Z/mini"):
+    return {"open": [{"session": session, "phase": "deliberation", "your_obligations": obligations}]}
+
+
+class SessionTests(unittest.TestCase):
+    """The 15-minute legislature ops that count attendance (MrManager LEGISLATURE.md)."""
+
+    def test_no_business_is_acknowledged_with_known_capacity_only(self):
+        [a] = leg.decide_sessions(agenda({"on_roster": True, "ack_needed": True}),
+                                  {"ready": 1, "owner_blocked": 3}, "mcp-claude-1")
+        self.assertEqual(a["do"], "ack")
+        self.assertEqual(a["rep_session"], "mcp-claude-1")
+        self.assertEqual(a["capacity"], {"compute": "unknown", "surplus_deficit": "unknown",
+                                         "bottleneck": "owner_decision", "ready_work": 1})
+        cap = leg.capacity({"ready": "unknown"})
+        self.assertNotIn("ready_work", cap)  # unmeasured is omitted, never zero
+        self.assertFalse(any(k.startswith("allowance") or k == "projection_pct" for k in cap))
+
+    def test_items_are_never_balloted_automatically(self):
+        [a] = leg.decide_sessions(agenda({"on_roster": True, "ballots_needed": ["s#1", "s#2"]}), FACTS, "mcp-1")
+        self.assertEqual((a["do"], a["items"]), ("deliberate", ["s#1", "s#2"]))
+
+    def test_without_a_live_session_nothing_is_filed(self):
+        [a] = leg.decide_sessions(agenda({"on_roster": True, "ack_needed": True}), FACTS, None)
+        self.assertEqual((a["do"], a["event"], a["cause"]), ("record", "missed", "representative-unavailable"))
+
+    def test_attended_or_off_roster_sessions_need_nothing(self):
+        for ob in ({"on_roster": True, "ack_needed": False}, {"on_roster": True, "ballots_needed": []},
+                   {"on_roster": False}):
+            self.assertEqual(leg.decide_sessions(agenda(ob), FACTS, "mcp-1"), [], ob)
+
+    def test_ack_and_ballot_call_the_documented_ops(self):
+        tmp = Path(tempfile.mkdtemp())
+        try:
+            calls = []
+            leg.execute([{"do": "ack", "session": "S", "rep_session": "R", "capacity": {"compute": "unknown"}},
+                         {"do": "ballot", "session": "S", "item": "S#1", "rep_session": "R", "choice": "no",
+                          "reason": "r"}], leg.Ledger(tmp), call=lambda *a: calls.append(a))
+            self.assertEqual([c[0] for c in calls], ["legislature_ack", "legislature_ballot"])
+            import json
+            self.assertEqual(json.loads(calls[1][1]), {"rep_session": "R", "session": "S", "item": "S#1", "choice": "no"})
+        finally:
+            shutil.rmtree(tmp)
+
+
 if __name__ == "__main__":
     unittest.main()

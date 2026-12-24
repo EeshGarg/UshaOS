@@ -2,7 +2,20 @@
 
 Deterministic and stdlib-only. Run `tick` every fifteen minutes, aligned to
 UTC (:00 major, :15/:30/:45 mini). It never casts a substantive ballot by
-itself:
+itself.
+
+Legislature sessions (MrManager docs/LEGISLATURE.md, the ops that count
+attendance):
+
+- open session with no items: files `legislature_ack` with a capacity
+  assessment from repository facts. Unmeasured values are omitted, so they
+  record as unknown, never zero. Needs the live AI session id
+  (`--rep-session` or MRM_REP_SESSION); a scheduled task has none, so without
+  it nothing is filed and the obligation is reported unmet.
+- open session with items: prints DELIBERATION NEEDED. A reasoning session
+  reads them and casts `legislature.py ballot <session> <item> <choice> --reason`.
+
+Hourly council (legacy statement/vote ops):
 
 - debate phase, no UshaOS statement: submits a factual capacity statement
   built from repository facts. Unmeasured values say "unknown".
@@ -15,8 +28,9 @@ itself:
 The ledger is append-only, records real timestamps only, and lives in the
 git directory. It names other members, so it is never committed.
 
-  python tools/legislature.py tick [--dry-run]
-  python tools/legislature.py vote <member|abstain> --reason TEXT
+  python tools/legislature.py tick [--rep-session ID] [--dry-run]
+  python tools/legislature.py ballot <session> <item> <yes|no|abstain> --reason TEXT [--rep-session ID]
+  python tools/legislature.py vote <member|abstain> --reason TEXT   (hourly council)
   python tools/legislature.py status
 """
 
@@ -74,6 +88,37 @@ def decide(council: dict, facts: dict, pending: dict | None) -> list[dict]:
     return acts or [{"do": "record", "event": "present", "note": f"{phase}: nothing due"}]
 
 
+def decide_sessions(agenda: dict, facts: dict, rep_session: str | None) -> list[dict]:
+    """Pure decision for the 15-minute legislature sessions."""
+    acts = []
+    for s in agenda.get("open", []):
+        ob = s.get("your_obligations") or {}
+        if not ob.get("on_roster"):
+            continue
+        if ob.get("ballots_needed"):  # items: a ballot on each, never automatic
+            acts.append({"do": "deliberate", "session": s["session"], "items": list(ob["ballots_needed"]),
+                         "phase": s.get("phase")})
+        elif ob.get("ack_needed"):
+            if rep_session:
+                acts.append({"do": "ack", "session": s["session"], "rep_session": rep_session,
+                             "capacity": capacity(facts)})
+            else:
+                acts.append({"do": "record", "event": "missed", "cause": "representative-unavailable",
+                             "session": s["session"], "note": "ack needs a live AI session id (--rep-session)"})
+    return acts
+
+
+def capacity(facts: dict) -> dict:
+    """Only what the repository shows. Allowance numbers are not measured here,
+    so they are omitted and MrManager records them as unknown."""
+    cap = {"compute": facts.get("compute", "unknown"), "surplus_deficit": "unknown",
+           "bottleneck": "owner_decision" if facts.get("owner_blocked") else
+           ("none" if isinstance(facts.get("ready"), int) and facts["ready"] > 0 else "unknown")}
+    if isinstance(facts.get("ready"), int):
+        cap["ready_work"] = facts["ready"]
+    return cap
+
+
 def statement(facts: dict) -> dict:
     ready, blocked = facts.get("ready", "unknown"), facts.get("blocked", "unknown")
     return {
@@ -90,14 +135,16 @@ def facts() -> dict:
     def git(*a):
         r = subprocess.run(["git", *a], cwd=REPO, capture_output=True, text=True)
         return r.stdout.strip() if r.returncode == 0 else "unknown"
-    ready = blocked = 0
+    ready = blocked = owner_blocked = 0
     backlog = REPO / "docs" / "backlog.md"
     for line in backlog.read_text(encoding="utf-8").splitlines() if backlog.is_file() else []:
         cells = [c.strip() for c in line.split("|")]
         if len(cells) > 3 and cells[1].isdigit():
             ready += cells[3].startswith("ready")
             blocked += cells[3].startswith("blocked")
-    return {"branch": git("branch", "--show-current"), "head": git("rev-parse", "--short", "HEAD"),
+            owner_blocked += cells[3].startswith("blocked") and "owner" in cells[3]
+    return {"owner_blocked": owner_blocked, "compute": os.environ.get("USHAOS_COMPUTE", "unknown"),
+            "branch": git("branch", "--show-current"), "head": git("rev-parse", "--short", "HEAD"),
             "ready": ready, "blocked": blocked, "focus": os.environ.get("USHAOS_FOCUS", "backlog")}
 
 
@@ -176,6 +223,17 @@ def _execute_one(a: dict, ledger: Ledger, call, base: dict) -> None:
         ledger.set_pending({"epoch": a["epoch"], "proposals": a["proposals"]})
         ledger.append({**base, "event": "awaiting-deliberation", "epoch": a["epoch"],
                        "proposals": a["proposals"]})
+    elif kind == "ack":
+        call("legislature_ack", json.dumps({"rep_session": a["rep_session"], "session": a["session"],
+                                            "capacity": a["capacity"]}))
+        ledger.append({**base, "event": "ack", "session": a["session"], "capacity": a["capacity"]})
+    elif kind == "ballot":
+        call("legislature_ballot", json.dumps({"rep_session": a["rep_session"], "session": a["session"],
+                                               "item": a["item"], "choice": a["choice"]}))
+        ledger.append({**base, "event": "ballot", "session": a["session"], "item": a["item"],
+                       "choice": a["choice"], "reason": a["reason"]})
+    elif kind == "deliberate":
+        ledger.append({**base, "event": "awaiting-deliberation", "session": a["session"], "items": a["items"]})
     elif kind == "clear-pending":
         ledger.set_pending(None)
     else:
@@ -195,6 +253,13 @@ def main(argv=None) -> int:
     sub = ap.add_subparsers(dest="cmd", required=True)
     t = sub.add_parser("tick")
     t.add_argument("--dry-run", action="store_true")
+    t.add_argument("--rep-session", default=os.environ.get("MRM_REP_SESSION"))
+    b = sub.add_parser("ballot")
+    b.add_argument("session")
+    b.add_argument("item")
+    b.add_argument("choice", choices=["yes", "no", "abstain"])
+    b.add_argument("--reason", required=True)
+    b.add_argument("--rep-session", default=os.environ.get("MRM_REP_SESSION"))
     v = sub.add_parser("vote")
     v.add_argument("choice")
     v.add_argument("--reason", required=True)
@@ -204,6 +269,33 @@ def main(argv=None) -> int:
     if args.cmd == "status":
         print(json.dumps({"pending": ledger.pending(), "recent": ledger.entries()[-10:]}, indent=2))
         return 0
+    if args.cmd == "ballot":
+        if not args.reason.strip() or not args.rep_session:
+            raise SystemExit("a ballot needs a genuine reason and the live session id (--rep-session)")
+        execute([{"do": "ballot", "rep_session": args.rep_session, "session": args.session,
+                  "item": args.item, "choice": args.choice, "reason": args.reason}], ledger)
+        return 0
+    status = 0
+    if args.cmd == "tick":  # the 15-minute legislature: these ops count attendance
+        try:
+            agenda = mr("legislature_agenda")
+        except Exception as e:
+            execute([{"do": "record", "event": "missed", "cause": "network", "note": str(e)[:200]}], ledger)
+            print(f"recorded missed obligation: {e}", file=sys.stderr)
+            agenda, status = {}, 1
+        acts = decide_sessions(agenda, facts(), args.rep_session)
+        if args.dry_run:
+            print(json.dumps(acts, indent=2))
+        else:
+            execute(acts, ledger)
+        for a in acts:
+            if a["do"] == "deliberate":
+                print(f"DELIBERATION NEEDED: session {a['session']} ({a['phase']}) items {a['items']}")
+            elif a["do"] == "ack":
+                print(f"acknowledged {a['session']}")
+            elif a.get("event") == "missed":
+                print(f"attendance: obligation-unmet for {a['session']}: {a['note']}")
+                status = 3
     try:
         council = mr("council")
     except Exception as e:  # MrManager unreachable: recorded, never fabricated
@@ -219,12 +311,12 @@ def main(argv=None) -> int:
     acts = decide(council, facts(), ledger.pending())
     if args.dry_run:
         print(json.dumps(acts, indent=2))
-        return 0
+        return status
     execute(acts, ledger)
     for a in acts:
         if a["do"] == "queue":
-            print(f"DELIBERATION NEEDED: epoch {a['epoch']} proposals {a['proposals']}")
-    return 0
+            print(f"DELIBERATION NEEDED: council epoch {a['epoch']} proposals {a['proposals']}")
+    return status
 
 
 if __name__ == "__main__":

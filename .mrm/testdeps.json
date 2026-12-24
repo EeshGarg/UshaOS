@@ -1,0 +1,18 @@
+{
+  "schema": "mrm-testdeps/1",
+  "platforms": {"os": ["linux", "windows"], "arch": ["x64"]},
+  "toolchain": [
+    {"name": "python", "kind": "runtime", "version": ">=3.11", "mandatory": true, "source": "pyproject.toml"},
+    {"name": "git", "kind": "app", "version": "*", "mandatory": true}
+  ],
+  "hardware": {"gpu": false, "min_ram_mb": 512},
+  "env": [],
+  "commands": {
+    "test": [
+      {"id": "test", "argv": ["python", "-m", "unittest", "discover", "-s", "tests", "-t", "."], "cwd": ".", "timeout_s": 600, "classes": ["portable"]}
+    ]
+  },
+  "resources": {"peak_memory_mb": 256, "cpus": 1, "disk_mb": 64, "duration_s": 60},
+  "network": "none",
+  "remote_execution": {"supported": true, "classes": ["portable"]}
+}
