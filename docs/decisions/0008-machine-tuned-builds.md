@@ -1,6 +1,6 @@
 # 0008: Machine-tuned builds stay on Fedora's packages
 
-Status: accepted, 2026-12-24 (step 1 implemented; step 2 waits on a measurement)
+Status: accepted, 2026-12-24 (step 1 implemented; step 2 measured on liblzma: no gain, not shipped)
 
 ## Context
 The 2026-12-24 directive asks for builds tuned to the machine, with a generic
@@ -35,3 +35,26 @@ level. Every machine keeps the generic library as its fallback.
   directory, which is the generic fallback the directive requires.
 - Kernel and whole-distribution rebuilds are out of scope. A tuned kernel
   would put boot at risk, which is the opposite of the doctrine.
+
+## Measurement 1: liblzma (xz 5.8.3-2.fc45), 2026-12-24
+`tools/hwcaps-bench.sh` in CI (`bench` workflow, run 51617273690, GitHub
+ubuntu-latest runner, Fedora 45 container). Two rebuilds of Fedora's own
+source RPM: Fedora's flags (control) and the same flags plus
+`-march=x86-64-v3`. xz timed on one 96 MiB corpus (a tar of `/usr`),
+single-threaded, 7 interleaved runs each, medians:
+
+| Workload | Control | x86-64-v3 | Gain |
+|---|---|---|---|
+| `xz -6 -T1` compress | 32.526 s | 33.088 s | -1.7% |
+| `xz -d -T1` decompress | 0.953 s | 0.944 s | +0.9% |
+
+Both are inside the run-to-run spread, so the tuned build is not shipped.
+The mechanism itself works: after `ldconfig`, `ldd xz` resolves
+`/lib64/glibc-hwcaps/x86-64-v3/liblzma.so.5.8.3`. Without `ldconfig` the
+loader keeps the generic copy, so a shipping action must refresh
+`ld.so.cache` on apply and on rollback.
+
+The next candidate needs a named workload where the compiler can vectorize
+hot loops that the library does not already dispatch at runtime. Libraries
+with their own CPU dispatch (zlib-ng, libjpeg-turbo, x264, OpenSSL) are
+excluded, because they already use the wider instructions.
