@@ -8,7 +8,7 @@ qemu=""
 for c in /usr/libexec/qemu-kvm qemu-system-x86_64; do command -v "$c" >/dev/null && { qemu="$c"; break; }; done
 [[ -n "$qemu" ]] || { echo "FAIL: no QEMU installed (is the vm feature applied?)" >&2; exit 1; }
 accel=tcg; [[ -w /dev/kvm ]] && accel=kvm
-img="$(mktemp)"; trap 'rm -f "$img"' EXIT
+img="$(mktemp)"
 python3 - "$img" <<'PY'
 import sys
 msg = b"USHA-GUEST-OK\r\n\0"
@@ -34,7 +34,12 @@ assert len(sector) == 512
 open(sys.argv[1], "wb").write(sector)
 PY
 echo "guest: $qemu accel=$accel"
-out="$(timeout 20 "$qemu" -machine q35,accel="$accel" -m 64 -display none -no-reboot \
-  -serial stdio -monitor none -drive file="$img",format=raw,if=ide 2>&1 || true)"
-if grep -q "USHA-GUEST-OK" <<<"$out"; then echo "PASS: guest booted under $accel"
-else printf '%s\n' "$out" | tail -20; echo "FAIL: guest did not boot" >&2; exit 1; fi
+serial="$img.serial"; fw="$img.fw"; trap 'rm -f "$img" "$serial" "$fw"' EXIT
+# Serial and the firmware's debug console go to files: no terminal is involved.
+timeout 20 "$qemu" -machine pc,accel="$accel" -m 64 -display none -no-reboot -monitor none \
+  -chardev file,id=s0,path="$serial" -serial chardev:s0 \
+  -chardev file,id=d0,path="$fw" -device isa-debugcon,iobase=0x402,chardev=d0 \
+  -drive file="$img",format=raw,if=ide 2>&1 | tail -5 || true
+if grep -q "USHA-GUEST-OK" "$serial"; then echo "PASS: guest booted under $accel"
+else echo "serial: $(head -c 300 "$serial")"; echo "firmware log (tail):"; tail -15 "$fw" || true
+  echo "FAIL: guest did not boot" >&2; exit 1; fi
