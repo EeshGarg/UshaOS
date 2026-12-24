@@ -76,6 +76,11 @@ def _main(argv) -> int:
     rb.add_argument("--yes", action="store_true")
     rv = sub.add_parser("revert", help="undo every UshaOS transaction: back to plain Fedora")
     rv.add_argument("--yes", action="store_true")
+    sw = sub.add_parser("switch", help="change profile: revert to plain Fedora, then apply PROFILE")
+    sw.add_argument("profile")
+    sw.add_argument("--enable", action="append", default=[], metavar="FEATURE")
+    sw.add_argument("--disable", action="append", default=[], metavar="FEATURE")
+    sw.add_argument("--yes", action="store_true")
     sub.add_parser("mcp", help="read-only MCP server on stdio (plan, hardware, history, profiles)")
     args = ap.parse_args(argv)
 
@@ -130,6 +135,33 @@ def _main(argv) -> int:
         _guard_live(args, live)
         with tx.exclusive(probe):
             tx.rollback(target, probe, backend, log=lambda line: print(line, flush=True))
+        return 0
+
+    if args.cmd == "switch":
+        try:
+            profile = load_profile(args.manifests, args.profile)
+        except ManifestError as e:
+            print(f"manifest error: {e}", file=sys.stderr)
+            return 2
+        # Check the target before changing anything. The features it would keep
+        # (remembered, enabled, minus disabled) survive the revert explicitly.
+        first = planner.build(profile, probe, set(args.enable), set(args.disable),
+                              hardware=not args.no_hardware)
+        if first.errors:
+            print(planner.summary(first))
+            return 3
+        _guard_live(args, live)
+        with tx.exclusive(probe):
+            # Interrupted after this point, the system is plain Fedora: safe, and
+            # running switch again finishes the change.
+            tx.revert(probe, backend, log=lambda line: print(line, flush=True))
+            p = planner.build(profile, probe, set(first.features), hardware=not args.no_hardware)
+            print(planner.summary(p))
+            if p.errors:
+                print("left on plain Fedora: the profile no longer fits after the revert", file=sys.stderr)
+                return 3
+            path = tx.apply(p, probe, backend) if p.actions else None
+        print(f"switched to {profile.id}" + (f"; transaction {path.name}" if path else ""))
         return 0
 
     if args.cmd == "revert":

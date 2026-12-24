@@ -11,6 +11,7 @@ ushaos apply --yes                    # change the system (root, Fedora KDE only
 ushaos history                        # transactions
 ushaos rollback [TRANSACTION] --yes   # undo, latest by default
 ushaos revert --yes                   # undo everything: back to plain Fedora
+ushaos switch base --yes              # change profile (revert, then apply), keeping enabled features
 ushaos mcp                            # read-only MCP server on stdio (plan, hardware, history)
 ```
 

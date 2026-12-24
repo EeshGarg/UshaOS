@@ -52,6 +52,22 @@ class CliTests(unittest.TestCase):
                          sorted(json.loads(before)["packages"]))
         self.assertIn("nothing to revert", run(*self.fx, "revert")[1])
 
+    def test_switch_changes_profile_keeps_features_and_reverts_clean(self):
+        before = (self.tmp / "fx" / "state.json").read_bytes()
+        self.assertEqual(run(*self.fx, "apply", "--enable", "lexe")[0], 0)
+        for target in ("base", "desktop"):
+            code, out = run(*self.fx, "switch", target)
+            self.assertEqual(code, 0, out)
+            self.assertIn(f"switched to {target}", out)
+            code, out = run(*self.fx, "plan", "--profile", target, "--json")
+            plan = json.loads(out)
+            self.assertEqual(plan["actions"], [], f"{target}: re-plan must be empty")
+            self.assertIn("lexe", plan["features"], "an enabled feature survives a switch")
+        self.assertEqual(run(*self.fx, "switch", "no-such-profile")[0], 2)
+        self.assertEqual(run(*self.fx, "revert")[0], 0)
+        self.assertEqual(sorted(json.loads((self.tmp / "fx" / "state.json").read_bytes())["packages"]),
+                         sorted(json.loads(before)["packages"]))
+
     def test_live_changes_refused_unless_root_target_and_yes(self):
         import argparse
         from unittest import mock

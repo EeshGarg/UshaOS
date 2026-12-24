@@ -6,13 +6,12 @@ ADR 0007 (owner directive 2026-12-24).
 
 | # | Item | State | Verified by |
 |---|------|-------|-------------|
-| 19 | `ushaos revert` back to plain Fedora: implemented; crash property test and CLI test pass locally; live revert after a real SIGKILL in `live-fedora-kde` | in progress (CI) | `live-fedora-kde` |
 | 20 | Included apps (ADR 0007): Fedora packages into the desktop manifest; vendor repos/Flathub per the Sources table | ready after research | `iso` package list + health check |
 | 21 | Graphics fallback: verify the ISO boot menu offers basic graphics (nomodeset) and document it for NVIDIA machines | ready | ISO grub.cfg in CI evidence |
 | 22 | Usha+A, I launcher: `ushaos-ai` (config, then Brave, then default browser), KDE default shortcut `Meta+A, I` in /etc/xdg; boot test presses the keys and counts logged launches (report only, not yet a gate) | in progress (CI) | `iso` boot test "usha-key test" line |
 | 23 | ISO build profile (timestamped log) then the measured speedup: RPM cache, parallel downloads, compressor threads (`docs/PARALLELISM.md`) | in progress (CI) | `iso` step timings before/after |
 | 25 | zram check in the health check: added | in progress (CI) | `iso` health check |
-| 26 | Chameleon profile selector (`ushaos profiles`, switch = revert + apply) | ready after 19 | fixture tests |
+| 26 | Chameleon profile selector: `ushaos switch <profile>` (revert, then apply; features kept) done in the CLI; next, a Plasma Setup step after first boot that offers the profiles | ready (UI design) | fixture test; `iso` boot test for the UI |
 | 27 | USHA VM prototype (libvirt/QEMU, VMware-style layout) on an experimental branch | ready (design first) | VM boot of a guest in CI |
 | 28 | Per-app network sandboxing (ADR 0009): step 1 `ushaos-offline` (bwrap --unshare-net) added with health check `offline-sandbox`; next, measure `IPAddressDeny=` on user scopes on Fedora 45 vs nftables cgroupv2 | in progress (CI) | `iso` health check `offline-sandbox` |
 | 29 | Machine-tuned builds (ADR 0008): level detection done (`cpu.level.x86-64-v2..v4`); next, benchmark one Fedora library rebuilt into `glibc-hwcaps` in CI | ready (benchmark) | CI benchmark, >= 5% or drop |
