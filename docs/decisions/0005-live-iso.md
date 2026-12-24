@@ -98,3 +98,10 @@ apart: identical `packages.txt` (2207 RPMs), different ISO SHA-256. Limits:
 ## Not yet verified
 a large update set on an installed system, an interactive install through the
 graphical installer, and physical hardware.
+
+## Graphics fallback (verified 2026-12-24, ISO run 51604538521)
+The boot menu's "Troubleshooting --> Start UshaOS in basic graphics mode"
+(`nomodeset`) boots to a working desktop. The health check passes, and
+Usha+A, I starts the AI launcher. This was verified in a QEMU VM with a virtio
+GPU; NVIDIA hardware itself is not verified. The entry is the fallback for
+machines where nouveau fails (docs/iso.md).
