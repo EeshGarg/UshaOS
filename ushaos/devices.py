@@ -71,6 +71,11 @@ def _read(path: Path) -> str:
         return ""
 
 
+def _driver(dev: Path) -> str | None:
+    link = dev / "driver"
+    return os.path.basename(os.readlink(link)) if link.is_symlink() else None
+
+
 def scan(sysfs: Path = Path("/sys"), ids_text: str | None = None) -> list[Device]:
     if ids_text is None:
         try:
@@ -84,8 +89,10 @@ def scan(sysfs: Path = Path("/sys"), ids_text: str | None = None) -> list[Device
         vid = _read(dev / "vendor").removeprefix("0x").lower()
         did = _read(dev / "device").removeprefix("0x").lower()
         cls = _read(dev / "class").removeprefix("0x").lower().rjust(6, "0")
-        link = dev / "driver"
-        driver = os.path.basename(os.readlink(link)) if link.is_symlink() else None
+        driver = _driver(dev)
+        if driver == "virtio-pci":  # a transport: the function driver sits on its virtioN child
+            funcs = sorted(f for c in dev.glob("virtio[0-9]*") if (f := _driver(c)))
+            driver = "/".join([driver, *funcs]) if funcs else driver
         found.append(Device(
             slot=dev.name,
             kind=CLASSES.get(cls[:2], "other"),
