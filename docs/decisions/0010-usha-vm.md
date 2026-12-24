@@ -34,3 +34,13 @@ Front ends, checked 2026-12-24:
 - Verification: the live container applies and rolls back `vm`. Starting a
   guest needs nested virtualization in CI, which is the open part of backlog
   27.
+
+## Status check, 2026-12-24
+- Karton: no stable release. The upstream README still warns that it is in
+  early development and may break existing VMs. Fedora packages a pre-1.0
+  snapshot (`karton` 0.1^20251110 in Rawhide), so it would need no
+  third-party repository when it is ready. It stays out of the default
+  install until upstream declares it stable.
+- Guest boot verified in live CI: after the `vm` feature is applied, the
+  installed QEMU boots a guest under KVM (`tools/vm-guest-check.sh`, CI
+  df5fe40).
