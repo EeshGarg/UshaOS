@@ -17,8 +17,12 @@ ushaos "${args[@]}" apply --enable lexe --yes
 ushaos "${args[@]}" plan | grep -q "no changes"
 # Bytecode that validates by source hash, not mtime, so rebuilds match.
 python3 -m compileall -q -f --invalidation-mode checked-hash /usr/lib/ushaos
-# Usha+A, I opens the AI launcher. A system default in /etc/xdg: a user's own
-# kglobalshortcutsrc entry overrides it.
+# Usha+A, I opens the AI launcher. kglobalaccel registers application shortcuts
+# only from the user's own kglobalshortcutsrc (measured: an /etc/xdg entry alone
+# is ignored), so every new user starts with it from /etc/skel; /etc/xdg keeps
+# the documented default.
+mkdir -p /etc/skel/.config
+printf '[services][ushaos-ai.desktop]\n_launch=Meta+A, I\n' >/etc/skel/.config/kglobalshortcutsrc
 if command -v kwriteconfig6 >/dev/null; then
 	kwriteconfig6 --file /etc/xdg/kglobalshortcutsrc --group services --group ushaos-ai.desktop \
 		--key _launch "Meta+A, I"

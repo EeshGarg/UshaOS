@@ -59,7 +59,7 @@ sleep 8
 echo "screendump $dir/screen-$mode-ai.ppm" | socat - UNIX-CONNECT:"$dir/mon.sock" >/dev/null 2>&1 || true
 type_serial "" 2; type_serial liveuser 8
 type_serial "echo KEYTEST-\$(sudo journalctl -b -t ushaos-ai --no-pager -o cat | grep -c 'ushaos-ai: launched')" 6
-keytest=$(grep -ao 'KEYTEST-[0-9]*' "$serial" | tail -1 | cut -d- -f2)
+keytest=$( { grep -ao 'KEYTEST-[0-9]*' "$serial" || true; } | tail -1 | cut -d- -f2)
 echo "usha-key test: ${keytest:-unknown} launch(es) logged (expected >= 1; not yet a gate)"
 if [ "${keytest:-0}" = 0 ]; then  # separate: shortcut not registered / not invoked / keys not delivered
 	type_serial "echo USHA-DIAG-BEGIN" 2
@@ -71,7 +71,8 @@ if [ "${keytest:-0}" = 0 ]; then  # separate: shortcut not registered / not invo
 		type_serial "$c" 6
 	done
 	echo "usha-key D-Bus invoke: $(grep -ao 'DBUSTEST-[0-9]*' "$serial" | tail -1 | cut -d- -f2) launch(es) logged"
-	sed -n '/^USHA-DIAG-BEGIN/,$p' "$serial" | tr -d '\000' | grep -av '^\]3008' | tail -40
+	# Diagnostics never decide the verdict (pipefail would end the test here).
+	{ sed -n '/USHA-DIAG-BEGIN/,$p' "$serial" | tr -d '\000' | grep -av '^\]3008' | tail -40; } || true
 fi
 kill "$(cat "$dir/qemu.pid")" 2>/dev/null || true
 grep -a "USHAOS-HEALTH" "$serial" || true

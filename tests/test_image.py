@@ -114,6 +114,8 @@ class OverlayLauncherTests(unittest.TestCase):
     def test_usha_key_shortcut_names_a_shipped_launcher(self):
         config = (self.OVERLAY / "usr" / "libexec" / "ushaos" / "image-config.sh").read_text(encoding="utf-8")
         self.assertIn('"Meta+A, I"', config)
+        # kglobalaccel ignores an /etc/xdg-only entry: new users must carry it.
+        self.assertIn("/etc/skel/.config/kglobalshortcutsrc", config)
         self.assertIn("--group ushaos-ai.desktop", config)
         self.assertTrue((self.OVERLAY / "usr" / "share" / "applications" / "ushaos-ai.desktop").is_file())
 

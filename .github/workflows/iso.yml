@@ -30,7 +30,7 @@ jobs:
         run: |
           mkdir -p out
           docker run --rm --privileged -v /dev:/dev -v "$PWD:/src:ro" -v "$PWD/out:/out" \
-            -e USHAOS_DISPOSABLE_BUILD=1 -e USHAOS_WORK=/out/work -e USHAOS_EROFS_BENCH=1 \
+            -e USHAOS_DISPOSABLE_BUILD=1 -e USHAOS_WORK=/out/work \
             registry.fedoraproject.org/fedora:45 bash /src/tools/build-iso.sh /out/iso 2>&1 \
             | perl -MPOSIX -ne '$|=1; print strftime("%H:%M:%S ", gmtime), $_' | tee build.log
           sudo rm -rf out/work
