@@ -6,11 +6,9 @@ ADR 0007 (owner directive 2026-12-24).
 
 | # | Item | State | Verified by |
 |---|------|-------|-------------|
-| 20 | Included apps (ADR 0007): Fedora packages into the desktop manifest; vendor repos/Flathub per the Sources table | ready after research | `iso` package list + health check |
 | 21 | Graphics fallback: verify the ISO boot menu offers basic graphics (nomodeset) and document it for NVIDIA machines | ready | ISO grub.cfg in CI evidence |
 | 22 | Usha+A, I launcher: `ushaos-ai` (config, then Brave, then default browser), KDE default shortcut `Meta+A, I` in /etc/xdg; boot test presses the keys and counts logged launches (report only, not yet a gate) | in progress (CI) | `iso` boot test "usha-key test" line |
-| 23 | ISO build profile (timestamped log) then the measured speedup: RPM cache, parallel downloads, compressor threads (`docs/PARALLELISM.md`) | in progress (CI) | `iso` step timings before/after |
-| 25 | zram check in the health check: added | in progress (CI) | `iso` health check |
+| 23 | ISO build speedup: profile done (42.5 min; erofs packing 23m21s dominates, `docs/PARALLELISM.md`). Next: KIWI mkfs.erofs `--workers` check and measurement | ready | `iso` step timings before/after |
 | 26 | Chameleon profile selector: `ushaos switch <profile>` (revert, then apply; features kept) done in the CLI; next, a Plasma Setup step after first boot that offers the profiles | ready (UI design) | fixture test; `iso` boot test for the UI |
 | 27 | USHA VM prototype (libvirt/QEMU, VMware-style layout) on an experimental branch | ready (design first) | VM boot of a guest in CI |
 | 28 | Per-app network sandboxing (ADR 0009): step 1 `ushaos-offline` (bwrap --unshare-net) added with health check `offline-sandbox`; next, measure `IPAddressDeny=` on user scopes on Fedora 45 vs nftables cgroupv2 | in progress (CI) | `iso` health check `offline-sandbox` |

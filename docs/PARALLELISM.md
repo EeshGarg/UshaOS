@@ -15,7 +15,7 @@ reliable. Numbers below are measured; anything else says "unknown".
 ## Engineering (CI, `iso` workflow; GitHub-hosted runner, 4 vCPU, 16 GB)
 | Step | Measured (two green runs, 2026-12-24) | Decision |
 |------|-------------|----------|
-| ISO build (KIWI in a container) | 20 and 32 min | The real cost. Profiling first: the build log is now timestamped so the next build shows its phases (package download/install, compression, ISO). Candidates: an RPM cache between runs, parallel downloads, compressor threads. |
+| ISO build (KIWI in a container) | 20 and 32 min before the included apps; 42.5 min with them (run 51556912902, 2033 packages) | Profiled from the timestamped log: packing the root into the dracut live ISO (erofs, erofs-utils 1.9.4) 23m21s; package install 9 min; KIWI rpm verification metadata 2m04s; our rootfs manifest 2m03s (258,543 entries); ISO creation 1m08s. Next: check whether KIWI's `mkfs.erofs` uses its `--workers` threads (erofs-utils >= 1.8). If not, measure workers=1 against 4 on the same root and adopt it only with the measured gain. The manifest hashing is a smaller, separate candidate for a thread pool. |
 | Boot test, UEFI | 0 to 1 min | Rejected parallelizing with the Secure Boot boot: it would save at most about 1 min while running two 4-vCPU guests on a 4-vCPU runner. |
 | Boot test, Secure Boot | 0 to 1 min | as above |
 | Install and update test | 7 to 9 min | Sequential by nature (live boot, install, installed boot, update, reboot). |
