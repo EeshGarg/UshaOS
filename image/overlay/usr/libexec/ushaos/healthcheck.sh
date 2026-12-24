@@ -64,6 +64,15 @@ offline_net() { local inside
 	echo "inside: $inside"; [ "$inside" = lo ] && [ "$(awk 'NR>2' /proc/net/dev | wc -l)" -gt 1 ]; }
 if [ "$live" = yes ]; then check offline-sandbox offline_net as_user
 else check offline-sandbox offline_net runuser -u nobody --; fi
+# ADR 0009 open question, measured not assumed: does IPAddressDeny=any block a
+# user scope (reported not to), and a system scope run as the user? Reports
+# only; the outcome decides the per-app design, not this check's verdict.
+net_measure() { local u probe; u=$(session_user)
+	probe='timeout 5 bash -c "exec 3<>/dev/tcp/1.1.1.1/443" 2>/dev/null && echo open || echo blocked'
+	echo "baseline=$(as_user bash -c "$probe")" \
+		"user-scope=$(as_user systemd-run --user --scope -q -p IPAddressDeny=any bash -c "$probe" 2>&1 | tail -1)" \
+		"system-scope=$(systemd-run --scope -q --uid="$u" -p IPAddressDeny=any bash -c "$probe" 2>&1 | tail -1)"; }
+session net-policy-measure net_measure
 session lexe-sample-install as_user lexe install /usr/share/ushaos/samples/cli-hello.lexe --yes --trust
 sample_run() { as_user lexe run org.lexe.examples.cli-tool -- 16 | grep -F "sqrt(16) = 4.000000"; }
 session lexe-doctor as_user lexe doctor
