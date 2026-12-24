@@ -56,5 +56,7 @@ jobs:
         run: dnf -y install systemd selinux-policy-targeted rpm-plugin-selinux
       - name: Live apply / re-plan / rollback (with the opt-in .LEXE prerequisites)
         run: USHAOS_DISPOSABLE_VM=1 USHAOS_PLAN_ARGS="--enable lexe" bash tools/vm-smoke.sh desktop
+      - name: Profile switch away and back, then revert to plain Fedora
+        run: USHAOS_DISPOSABLE_VM=1 USHAOS_PLAN_ARGS="--enable lexe" USHAOS_SMOKE_SWITCH=base bash tools/vm-smoke.sh desktop
       - name: Power cut inside the dnf transaction, then rollback
         run: USHAOS_DISPOSABLE_VM=1 USHAOS_PLAN_ARGS="--enable lexe" bash tools/crash-smoke.sh desktop

@@ -24,10 +24,19 @@ u plan --profile "$profile" "${extra[@]}"
 u apply --profile "$profile" "${extra[@]}" --yes
 u plan --profile "$profile" | tee /tmp/ushaos-replan.txt
 grep -q "no changes" /tmp/ushaos-replan.txt || { echo "FAIL: not idempotent" >&2; exit 1; }
-u rollback --yes | tee /tmp/ushaos-rollback.txt
+if [[ -n "${USHAOS_SMOKE_SWITCH:-}" ]]; then  # profile switch away and back, then revert
+  for target in "$USHAOS_SMOKE_SWITCH" "$profile"; do
+    u switch "$target" --yes
+    u plan --profile "$target" | tee /tmp/ushaos-replan.txt
+    grep -q "no changes" /tmp/ushaos-replan.txt || { echo "FAIL: switch to $target not converged" >&2; exit 1; }
+  done
+  u revert --yes | tee /tmp/ushaos-rollback.txt
+else
+  u rollback --yes | tee /tmp/ushaos-rollback.txt
+fi
 # Report what dnf kept, but do not excuse it: an exact restore is required.
 kept="$(sed -n 's/^kept by dnf //p' /tmp/ushaos-rollback.txt | tr ' ' '\n' | sed '/^$/d')"
 after="$(snap)"
 [[ -n "$kept" ]] && echo "dnf kept: $(echo $kept)"
-if [[ "$before" == "$after" ]]; then echo "PASS: apply, idempotent re-plan, rollback restored packages and KDE defaults"
+if [[ "$before" == "$after" ]]; then echo "PASS: apply, idempotent re-plan${USHAOS_SMOKE_SWITCH:+, switch to $USHAOS_SMOKE_SWITCH and back}, restore of packages and KDE defaults"
 else diff <(echo "$before") <(echo "$after") || true; echo "FAIL: rollback drift (dependency cleanup?)" >&2; exit 1; fi
