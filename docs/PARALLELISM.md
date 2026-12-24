@@ -1,0 +1,27 @@
+# Parallelism and concurrency audit
+
+Owner directive 2026-12-24 and MrManager's audit criteria: a concurrency
+change needs a measured baseline, a real opportunity, before/after numbers,
+a bounded model and tests. Stay sequential where that is faster or more
+reliable. Numbers below are measured; anything else says "unknown".
+
+## Product (`ushaos`)
+| Operation | Measured | Decision |
+|-----------|----------|----------|
+| Planning, 3000 installed packages | < 0.5 s per plan (`tests/test_core.py` performance guard) | Sequential. Nothing to gain. |
+| Apply/rollback | Dominated by dnf; one transaction at a time is a correctness requirement (exclusive lock) | Sequential by design. dnf already downloads in parallel. |
+| Hardware probe | A handful of subprocess calls; not measured separately (unknown) | Measure before changing. |
+
+## Engineering (CI, `iso` workflow; GitHub-hosted runner, 4 vCPU, 16 GB)
+| Step | Measured (two green runs, 2026-12-24) | Decision |
+|------|-------------|----------|
+| ISO build (KIWI in a container) | 20 and 32 min | The real cost. Profiling first: the build log is now timestamped so the next build shows its phases (package download/install, compression, ISO). Candidates: an RPM cache between runs, parallel downloads, compressor threads. |
+| Boot test, UEFI | 0 to 1 min | Rejected parallelizing with the Secure Boot boot: it would save at most about 1 min while running two 4-vCPU guests on a 4-vCPU runner. |
+| Boot test, Secure Boot | 0 to 1 min | as above |
+| Install and update test | 7 to 9 min | Sequential by nature (live boot, install, installed boot, update, reboot). |
+| Unit/property suite | about 2 s in CI | Sequential; parallel runners already split Ubuntu, Windows and Fedora jobs. |
+
+## Coordinator
+The development workstation coordinates only (RAM at most 70% while workers
+have room); suites and builds run in CI. No UshaOS job is eligible for MrLAN
+workers yet (Windows npm jobs only).

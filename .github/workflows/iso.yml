@@ -31,14 +31,21 @@ jobs:
           mkdir -p out
           docker run --rm --privileged -v /dev:/dev -v "$PWD:/src:ro" -v "$PWD/out:/out" \
             -e USHAOS_DISPOSABLE_BUILD=1 -e USHAOS_WORK=/out/work \
-            registry.fedoraproject.org/fedora:45 bash /src/tools/build-iso.sh /out/iso 2>&1 | tee build.log
+            registry.fedoraproject.org/fedora:45 bash /src/tools/build-iso.sh /out/iso 2>&1 \
+            | perl -MPOSIX -ne '$|=1; print strftime("%H:%M:%S ", gmtime), $_' | tee build.log
           sudo rm -rf out/work
           ls -la out/iso && cat out/iso/SHA256SUMS
       - name: Boot tooling
         run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq qemu-system-x86 ovmf socat imagemagick
+          sudo apt-get update -qq && sudo apt-get install -y -qq qemu-system-x86 ovmf socat imagemagick xorriso
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Boot menu evidence (graphics fallback entries)
+        run: |
+          for f in /boot/grub2/grub.cfg /EFI/BOOT/grub.cfg; do
+            xorriso -osirrox on -indev out/iso/UshaOS-desktop-live-x86_64.iso -extract "$f" "out/iso/$(echo "$f" | tr / _ | sed 's/^_//')" 2>/dev/null || echo "absent: $f"
+          done
+          grep -h "menuentry\|linux" out/iso/*grub.cfg || true
       - name: Boot test, UEFI
         run: tools/boot-test.sh out/iso/UshaOS-desktop-live-x86_64.iso out/boot uefi
       - name: Boot test, UEFI Secure Boot (Microsoft keys enrolled)
@@ -61,6 +68,7 @@ jobs:
             out/iso/upstream.lock.json
             out/iso/ushaos-commit.txt
             out/iso/rootfs-manifest.tsv.gz
+            out/iso/*grub.cfg
             out/boot/*.log
             out/boot/*.png
             out/install/*.log
