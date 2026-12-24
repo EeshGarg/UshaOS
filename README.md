@@ -6,6 +6,7 @@ an UshaOS system, on top of Fedora's own repositories, dnf and RPM.
 ```
 ushaos profiles                       # list Chameleon profiles
 ushaos hardware                       # discovered capabilities
+ushaos devices                        # PCI devices, their drivers, and any without one
 ushaos features                       # opt-in features: NAME on|off (UshaOS Setup uses this)
 ushaos plan [--profile desktop]       # dry run, read-only (--json for machines)
 ushaos apply --yes                    # change the system (root, Fedora KDE only)

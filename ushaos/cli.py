@@ -61,6 +61,8 @@ def _main(argv) -> int:
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("profiles", help="list available profiles")
     sub.add_parser("hardware", help="show discovered capabilities")
+    dv = sub.add_parser("devices", help="PCI devices, their kernel drivers, and the ones without one")
+    dv.add_argument("--sysfs", default="/sys", help=argparse.SUPPRESS)  # fixture trees in tests
     fe = sub.add_parser("features", help="opt-in features of a profile: NAME on|off")
     fe.add_argument("--profile", default="desktop")
     for name in ("plan", "apply"):
@@ -101,6 +103,12 @@ def _main(argv) -> int:
     if args.cmd == "hardware":
         print("\n".join(capabilities(probe.hardware_raw())) or "(none)")
         return 0
+
+    if args.cmd == "devices":
+        from . import devices
+        found = devices.scan(Path(args.sysfs))
+        print(devices.report(found))
+        return 1 if any(d.needs_attention for d in found) else 0
 
     if args.cmd == "features":
         try:

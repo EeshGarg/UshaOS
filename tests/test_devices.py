@@ -1,0 +1,74 @@
+"""`ushaos devices` (backlog 30): drivers per PCI device from a fixture sysfs tree."""
+
+import os
+import tempfile
+import unittest
+from pathlib import Path
+
+from ushaos.devices import parse_pci_ids, report, scan
+
+IDS = """# pci.ids excerpt
+10de  NVIDIA Corporation
+\t2504  GA106 [GeForce RTX 3060 Lite Hash Rate]
+\t\t1462 397d  RTX 3060 subsystem
+8086  Intel Corporation
+\t7a60  Raptor Lake USB 3.2 Gen 2x2 XHCI Host Controller
+\t7a3d  Raptor Lake PCI Express Root Port
+C 03  Display controller
+\t00  VGA compatible controller
+"""
+
+
+class PciIdsTests(unittest.TestCase):
+    def test_vendors_devices_and_skipped_sections(self):
+        vendors, devices = parse_pci_ids(IDS)
+        self.assertEqual(vendors, {"10de": "NVIDIA Corporation", "8086": "Intel Corporation"})
+        self.assertEqual(devices[("10de", "2504")], "GA106 [GeForce RTX 3060 Lite Hash Rate]")
+        self.assertNotIn(("10de", "1462"), devices)  # subsystem line
+        self.assertNotIn("c", vendors)  # class section
+
+
+@unittest.skipIf(os.name == "nt", "PCI slot names contain colons, which Windows paths refuse")
+class ScanTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.sys = Path(self.tmp.name)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def add(self, slot, vendor, device, cls, driver=None):
+        d = self.sys / "bus" / "pci" / "devices" / slot
+        d.mkdir(parents=True)
+        for name, value in (("vendor", vendor), ("device", device), ("class", cls)):
+            (d / name).write_text(value + "\n", encoding="ascii")
+        if driver:
+            target = self.sys / "bus" / "pci" / "drivers" / driver
+            target.mkdir(parents=True, exist_ok=True)
+            try:
+                os.symlink(target, d / "driver", target_is_directory=True)
+            except OSError:
+                self.skipTest("symlinks unavailable on this platform")
+
+    def test_missing_gpu_driver_is_flagged_with_the_fallback_hint(self):
+        self.add("0000:00:14.0", "0x8086", "0x7a60", "0x0c0330", driver="xhci_hcd")
+        self.add("0000:00:1c.0", "0x8086", "0x7a3d", "0x060400")  # bridge: no driver is normal
+        self.add("0000:01:00.0", "0x10de", "0x2504", "0x030000")  # GPU without a driver
+        found = scan(self.sys, IDS)
+        self.assertEqual([d.driver for d in found], ["xhci_hcd", None, None])
+        self.assertEqual([d.needs_attention for d in found], [False, False, True])
+        text = report(found)
+        self.assertIn("0000:00:14.0  serial-bus", text)
+        self.assertIn("no driver: 0000:01:00.0 display NVIDIA Corporation GA106", text)
+        self.assertIn("firmware framebuffer", text)
+        self.assertNotIn("no driver: 0000:00:1c.0", text)
+
+    def test_unknown_ids_and_empty_systems_are_explicit(self):
+        self.add("0000:02:00.0", "0x1234", "0xabcd", "0x028000", driver="mystery")
+        self.assertIn("vendor 1234 device abcd  driver=mystery", report(scan(self.sys, "")))
+        self.assertIn("every device that needs a driver has one", report(scan(self.sys, "")))
+        self.assertIn("no PCI devices found", report(scan(self.sys / "absent", "")))
+
+
+if __name__ == "__main__":
+    unittest.main()

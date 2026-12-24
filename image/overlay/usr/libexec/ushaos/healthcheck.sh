@@ -51,6 +51,12 @@ fi
 check memory-compression sh -c 'swapon --show=NAME --noheadings | grep -q zram && zramctl --noheadings -o NAME,ALGORITHM,DISKSIZE,DATA,COMPR'
 check chameleon-converged sh -c 'ushaos plan | tee /dev/stderr | grep -q "no changes"'
 check chameleon-hardware ushaos hardware
+# Backlog 30: devices without a driver. Reported, not judged: in basic graphics
+# mode the GPU has none by design.
+devices_report() { local out; out=$(ushaos devices)  # the verdict lines first: output is cut at 160 bytes
+	echo "$out" | grep -E "^no driver|^every device" | sed 's/ (no GPU driver.*//' | tr '\n' ' '
+	echo "($(echo "$out" | grep -c driver=) devices)"; true; }
+check devices devices_report
 check lexe-runtime sh -c 'test -x /usr/bin/lexe && test -x /usr/bin/lexe-ui && echo /usr/bin/lexe'
 session lexe-integration wait_for 120 as_user lexe integrate --verify
 if [ "$live" = yes ]; then
