@@ -70,13 +70,6 @@ jobs:
         # Install-on-machine app (ADR 0007): repository file and keys first, then
         # the package; rollback must also remove the imported signing keys.
         run: USHAOS_DISPOSABLE_VM=1 USHAOS_PLAN_ARGS="--enable lexe --enable brave" bash tools/vm-smoke.sh desktop
-      - name: Proton VPN CLI for Rapid Auto VPN (pinned key), then rollback
-        # Proton's daemon package starts its service from %posttrans, which fails
-        # without a running systemd. SYSTEMD_OFFLINE makes systemctl skip starts,
-        # as in an image build; whether the service runs is not covered here.
-        env:
-          SYSTEMD_OFFLINE: "1"
-        run: USHAOS_DISPOSABLE_VM=1 USHAOS_PLAN_ARGS="--enable lexe --enable vpn" USHAOS_SMOKE_CHECK=tools/vpn-cli-check.sh bash tools/vm-smoke.sh desktop
       - name: VSCodium from Flathub (pinned remote), then rollback
         # Flathub apps (ADR 0007): the app and the runtimes it brings must all
         # leave on rollback, before the flatpak RPM itself.
@@ -85,3 +78,27 @@ jobs:
         run: USHAOS_DISPOSABLE_VM=1 USHAOS_PLAN_ARGS="--enable lexe" USHAOS_SMOKE_SWITCH=base bash tools/vm-smoke.sh desktop
       - name: Power cut inside the dnf transaction, then rollback
         run: USHAOS_DISPOSABLE_VM=1 USHAOS_PLAN_ARGS="--enable lexe" bash tools/crash-smoke.sh desktop
+
+  live-vpn:
+    # Same disposable Fedora KDE target, in its own job: runs beside the other
+    # live checks, and an outage of Proton's repository cannot block them.
+    needs: fedora
+    runs-on: ubuntu-latest
+    container: registry.fedoraproject.org/fedora:45
+    steps:
+      - uses: actions/checkout@v4
+      - run: dnf -y install python3
+      - name: Fedora KDE identity and desktop baseline (as in live-fedora-kde)
+        # dbus-daemon: gives the CLI check a session bus; installed first so
+        # that it is part of the state rollback must restore.
+        run: |
+          dnf -y swap fedora-release-identity-container fedora-release-identity-kde
+          grep -qx 'VARIANT_ID=kde' /etc/os-release
+          dnf -y install systemd selinux-policy-targeted rpm-plugin-selinux dbus-daemon
+      - name: Proton VPN CLI for Rapid Auto VPN (pinned key), then rollback
+        # Proton's daemon package starts its service from %posttrans, which fails
+        # without a running systemd. SYSTEMD_OFFLINE makes systemctl skip starts,
+        # as in an image build; whether the service runs is not covered here.
+        env:
+          SYSTEMD_OFFLINE: "1"
+        run: USHAOS_DISPOSABLE_VM=1 USHAOS_PLAN_ARGS="--enable lexe --enable vpn" USHAOS_SMOKE_CHECK=tools/vpn-cli-check.sh bash tools/vm-smoke.sh desktop
