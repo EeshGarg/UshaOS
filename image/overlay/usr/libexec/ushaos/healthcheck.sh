@@ -51,12 +51,27 @@ fi
 check memory-compression sh -c 'swapon --show=NAME --noheadings | grep -q zram && zramctl --noheadings -o NAME,ALGORITHM,DISKSIZE,DATA,COMPR'
 check chameleon-converged sh -c 'ushaos plan | tee /dev/stderr | grep -q "no changes"'
 check chameleon-hardware ushaos hardware
-# Backlog 35: boot time, for benchmark history (startup optimization starts from a measurement).
-# Reported, not judged; "unknown" while systemd has not finished booting.
-boot_time() { systemd-analyze time 2>/dev/null | head -1 | sed 's/^Startup finished in //' | grep . || echo unknown; true; }
+# Backlog 35. systemd-analyze refuses while boot is unfinished, and this
+# oneshot unit is part of boot, so the same arithmetic is done here from the
+# manager's timestamps, up to graphical.target (the desktop), in seconds.
+graphical_at() { systemctl show graphical.target -p ActiveEnterTimestampMonotonic --value; }
+boot_time() { local g; wait_for 60 sh -c '[ "$(systemctl show graphical.target -p ActiveEnterTimestampMonotonic --value)" -gt 0 ]'; g=$(graphical_at)
+	[ "${g:-0}" -gt 0 ] || { echo "unknown (graphical.target not reached)"; return 0; }
+	systemctl show -p FirmwareTimestampMonotonic -p LoaderTimestampMonotonic -p InitRDTimestampMonotonic \
+		-p UserspaceTimestampMonotonic | awk -F= -v g="$g" '{t[$1]=$2} END {
+		f=t["FirmwareTimestampMonotonic"]; l=t["LoaderTimestampMonotonic"]; i=t["InitRDTimestampMonotonic"]; u=t["UserspaceTimestampMonotonic"]
+		if (f > 0) printf "firmware %.1fs loader %.1fs ", (f-l)/1e6, l/1e6
+		if (i > 0) printf "kernel %.1fs initrd %.1fs ", i/1e6, (u-i)/1e6; else printf "kernel %.1fs ", u/1e6
+		printf "userspace %.1fs kernel-to-desktop %.1fs\n", (g-u)/1e6, g/1e6 }'; }
 check boot-time boot_time
-# Backlog 35: where boot time goes, the three slowest units. Reported only.
-boot_slowest() { systemd-analyze blame --no-pager 2>/dev/null | head -3 | awk '{$1=$1; print}' | paste -sd ';' - | grep . || echo unknown; true; }
+# Where the time goes: the three services that took longest to start
+# (blame's measure: activating to active). Reported only.
+boot_slowest() { systemctl list-units --type=service --state=active --no-legend --plain | awk '{print $1}' \
+	| xargs -r systemctl show -p Id -p InactiveExitTimestampMonotonic -p ActiveEnterTimestampMonotonic \
+	| awk -F= 'function out() { if (x > 0 && a > x) printf "%.2f %s\n", (a-x)/1e6, id; id=""; x=a=0 }
+		$0=="" {out(); next} $1=="Id"{id=$2} $1=="InactiveExitTimestampMonotonic"{x=$2}
+		$1=="ActiveEnterTimestampMonotonic"{a=$2} END {out()}' \
+	| sort -rn | head -3 | awk '{printf "%s%s %ss", (NR>1?"; ":""), $2, $1} END {print ""}'; }
 check boot-slowest boot_slowest
 # Backlog 30: devices without a driver. Reported, not judged: in basic graphics
 # mode the GPU has none by design.
