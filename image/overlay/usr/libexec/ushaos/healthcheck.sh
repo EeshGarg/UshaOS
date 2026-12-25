@@ -84,6 +84,7 @@ check devices devices_report
 # --quick: the full digest check took over 300 s in the CI VM (ISO 51724047178).
 integrity() { local out rc start=$SECONDS; out=$(timeout 300 ushaos verify --quick); rc=$?
 	[ "$rc" = 124 ] && { echo "unknown: rpm -Va took over 300 s"; return 0; }
+	printf '%s\n' "$out" | logger -t ushaos-verify  # the whole list, for the boot test's evidence
 	echo "$out" | sed -n '1p;/^unexpected:/{p;q}'; echo "($((SECONDS - start)) s)"; true; }
 check integrity integrity
 check lexe-runtime sh -c 'test -x /usr/bin/lexe && test -x /usr/bin/lexe-ui && echo /usr/bin/lexe'

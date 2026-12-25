@@ -81,6 +81,26 @@ def _edit(path: Path, old: str, new: str, count: int = 1) -> None:
     path.write_text(text.replace(old, new), encoding="utf-8")
 
 
+def match_dir_modes(overlay: Path, host: Path = Path("/")) -> list[str]:
+    """Give each overlay directory the mode the same directory has on `host`.
+
+    KIWI copies the overlay over the image root, directory modes included, so
+    an overlay `usr/bin` made by a checkout (0755) replaced the 0555 that
+    Fedora's filesystem package sets, and `ushaos verify` reported it. The
+    build runs in a container of the target Fedora release, whose own tree
+    carries the right modes. Directories the host lacks are left alone."""
+    changed = []
+    for d in sorted(p for p in overlay.rglob("*") if p.is_dir() and not p.is_symlink()):
+        rel = d.relative_to(overlay)
+        ref = host / rel
+        if ref.is_dir() and not ref.is_symlink():
+            want = stat.S_IMODE(ref.stat().st_mode)
+            if stat.S_IMODE(d.stat().st_mode) != want:
+                d.chmod(want)
+                changed.append(f"{rel.as_posix()} {want:o}")
+    return changed
+
+
 def assemble(desc: Path, lexe_stage: Path) -> None:
     desc, lexe_stage = Path(desc), Path(lexe_stage)
     # 1. Top-level description: Fedora's, renamed, plus the UshaOS layer.
@@ -110,6 +130,8 @@ def assemble(desc: Path, lexe_stage: Path) -> None:
     # running them get Fedora's unconfined service domain, as intended.
     for exe in ("usr/bin/ushaos", "usr/libexec/ushaos/image-config.sh", "usr/libexec/ushaos/healthcheck.sh"):
         (root / exe).chmod(0o755)
+    for line in match_dir_modes(root):
+        print(f"overlay directory mode set from the build host: {line}")
     # 4. Hook UshaOS's configuration into the image's config.sh, before its final exit.
     # KIWI does not pass the build environment into the chroot: a reproducible
     # build's SOURCE_DATE_EPOCH is written into the hook itself.

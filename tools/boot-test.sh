@@ -111,6 +111,9 @@ sleep 1; echo "sendkey ctrl-shift-esc" | socat - UNIX-CONNECT:"$dir/mon.sock" >/
 echo "screendump $dir/screen-$mode-taskmgr.ppm" | socat - UNIX-CONNECT:"$dir/mon.sock" >/dev/null 2>&1 || true
 type_serial "echo TASKTEST-\$(pgrep -fc '^(/usr/bin/)?plasma-systemmonitor')" 4
 echo "task-manager test: $( { grep -ao 'TASKTEST-[0-9]*' "$serial" || true; } | tail -1 | cut -d- -f2) system monitor(s) running (screen-$mode-taskmgr.png)"
+# ushaos verify's whole list from the health check (backlog 34 baseline). Reported.
+type_serial "sudo journalctl -b -t ushaos-verify -o cat --no-pager | sed 's/^/VERIFY: /'" 4
+{ grep -a '^VERIFY: ' "$serial" | tr -d '\r' | head -30; } || true
 if [ "${keytest:-0}" = 0 ]; then  # separate: shortcut not registered / not invoked / keys not delivered
 	type_serial "echo USHA-DIAG-BEGIN" 2
 	for c in "grep -A1 ushaos-ai /etc/xdg/kglobalshortcutsrc" "grep -A1 ushaos-ai ~/.config/kglobalshortcutsrc" \

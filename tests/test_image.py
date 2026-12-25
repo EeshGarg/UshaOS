@@ -1,6 +1,7 @@
 import json
 import os
 import shutil
+import stat
 import tempfile
 import unittest
 from pathlib import Path
@@ -169,3 +170,19 @@ class RootfsManifestTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+@unittest.skipIf(os.name == "nt", "POSIX directory modes")
+class OverlayModeTests(unittest.TestCase):
+    def test_overlay_directories_take_the_host_mode(self):
+        with tempfile.TemporaryDirectory() as d:
+            host, overlay = Path(d) / "host", Path(d) / "overlay"
+            (host / "usr" / "bin").mkdir(parents=True)
+            (host / "usr" / "bin").chmod(0o555)
+            (overlay / "usr" / "bin").mkdir(parents=True)
+            (overlay / "usr" / "share" / "ushaos").mkdir(parents=True)
+            changed = image.match_dir_modes(overlay, host)
+            self.assertEqual(changed, ["usr/bin 555"])
+            self.assertEqual(stat.S_IMODE((overlay / "usr" / "bin").stat().st_mode), 0o555)
+            self.assertEqual(image.match_dir_modes(overlay, host), [], "idempotent")
+            (host / "usr" / "bin").chmod(0o755)  # let the temp dir be removed
