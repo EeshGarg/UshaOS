@@ -31,6 +31,10 @@ Fedora's repositories. Proton publishes `proton-vpn-cli` in its own.
 - The CLI needs a desktop session (Proton: headless setups are unsupported).
 - Live CI installs it, checks the commands Rapid Auto VPN uses, and rolls back.
   A real connection needs an account and is not tested in CI.
+- Proton's daemon package starts its service while installing and fails the
+  whole dnf transaction if systemd is not running (seen in CI). CI sets
+  `SYSTEMD_OFFLINE=1` for that step, so the running service is unverified. An
+  image build that enables `vpn` would need the same.
 
 ## Revisit when
 Rapid Auto VPN has a release to pin, or UshaOS moves past Fedora 45.
