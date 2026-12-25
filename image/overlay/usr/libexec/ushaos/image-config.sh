@@ -28,6 +28,10 @@ printf '[services][ushaos-ai.desktop]\n_launch=Meta+A, I\n' >/etc/skel/.config/k
 # Format: active shortcuts (tab-separated), default, friendly name.
 printf '\n[kwin]\nOverview=Meta+W\tMeta+Tab,Meta+W,Toggle Overview\n\n[plasmashell]\nnext activity=none,Meta+Tab,Walk through activities\n' \
 	>>/etc/skel/.config/kglobalshortcutsrc
+# Ctrl+Shift+Esc opens System Monitor, as it opens Task Manager on Windows;
+# Plasma's own Ctrl+Esc stays.
+printf '\n[services][org.kde.plasma-systemmonitor.desktop]\n_launch=Ctrl+Esc\tCtrl+Shift+Esc\n' \
+	>>/etc/skel/.config/kglobalshortcutsrc
 if command -v kwriteconfig6 >/dev/null; then
 	kwriteconfig6 --file /etc/xdg/kglobalshortcutsrc --group services --group ushaos-ai.desktop \
 		--key _launch "Meta+A, I"

@@ -121,6 +121,7 @@ class OverlayLauncherTests(unittest.TestCase):
         # Usha+Tab opens the Overview, and the activity switcher gives it up.
         self.assertIn("Overview=Meta+W\\tMeta+Tab,Meta+W,Toggle Overview", config)
         self.assertIn("next activity=none,Meta+Tab,", config)
+        self.assertIn("[services][org.kde.plasma-systemmonitor.desktop]\\n_launch=Ctrl+Esc\\tCtrl+Shift+Esc", config)
         self.assertTrue((self.OVERLAY / "usr" / "share" / "applications" / "ushaos-ai.desktop").is_file())
 
 
