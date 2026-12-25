@@ -67,10 +67,12 @@ jobs:
       - name: Live apply / re-plan / guest boot / rollback (with the opt-in .LEXE prerequisites and USHA VM)
         run: USHAOS_DISPOSABLE_VM=1 USHAOS_PLAN_ARGS="--enable lexe --enable vm" USHAOS_SMOKE_CHECK=tools/vm-guest-check.sh bash tools/vm-smoke.sh desktop
       - name: Brave Origin from Brave's repository (pinned keys), then rollback
+        timeout-minutes: 20  # third-party downloads: a stall fails the step instead of holding the runner for 6 h
         # Install-on-machine app (ADR 0007): repository file and keys first, then
         # the package; rollback must also remove the imported signing keys.
         run: USHAOS_DISPOSABLE_VM=1 USHAOS_PLAN_ARGS="--enable lexe --enable brave" bash tools/vm-smoke.sh desktop
       - name: VSCodium from Flathub (pinned remote), then rollback
+        timeout-minutes: 20  # usually 4 min; one run stalled over 60 min (2026-12-25)
         # Flathub apps (ADR 0007): the app and the runtimes it brings must all
         # leave on rollback, before the flatpak RPM itself.
         run: USHAOS_DISPOSABLE_VM=1 USHAOS_PLAN_ARGS="--enable lexe --enable vscodium" bash tools/vm-smoke.sh desktop
