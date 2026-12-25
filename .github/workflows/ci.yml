@@ -1,8 +1,12 @@
 name: ci
 on:
+  # Report-only commits (hourly reports, competitor notes) run nothing: they
+  # cost runner time and, through the concurrency group, cancelled real runs.
   push:
     branches: [main, "rapid-fire/**"]
+    paths-ignore: [reports/**, competitors/**]
   pull_request:
+    paths-ignore: [reports/**, competitors/**]
 permissions:
   contents: read
 concurrency:  # a newer push on the same branch contains the older one
