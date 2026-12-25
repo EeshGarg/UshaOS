@@ -2,10 +2,18 @@
 
 The highest-priority item comes first. "Ready" means the item can be done now, under existing
 authorization, without the owner. Each item names how it will be verified. Scope:
-ADR 0007 (owner directive 2026-12-24).
+ADR 0007 (owner directive 2026-12-24) and `docs/roadmap.md` (Party Time 2).
 
 | # | Item | State | Verified by |
 |---|------|-------|-------------|
+| 31 | Usha+Tab opens the Overview (Windows Task View); activity switching gives up Meta+Tab | in progress (CI) | `iso` boot test `usha-tab test: overview active = btrue` in all boots |
+| 34 | `ushaos verify`: system integrity from `rpm -Va`, UshaOS-owned files and the journal; read-only | ready | fixture tests; `iso` health line with zero unexpected changes on a fresh image |
+| 35 | Boot time in every VM boot (`systemd-analyze`), kept as benchmark history in the evidence | ready | `iso` health line with firmware/loader/kernel/userspace times |
+| 36 | SBOM (SPDX JSON) and license inventory from the image package list | ready | `iso` artifact validates as SPDX 2.3; every package has a license |
+| 37 | OS restore points: snapper on btrfs; first check dnf5 snapshot support in Fedora 45 | ready (research) | installed-disk test: snapshot before update, rollback restores |
+| 38 | Windows-style snap layouts: KWin tiling presets (halves, thirds, quarters) | ready (research) | screenshot of the layout editor with presets |
+| 39 | Resource priorities per app (`ushaos-run --nice/--cpus/--memory`), the scope pattern of ADR 0009 | ready | unit tests; VM check that limits apply |
+| 40 | ARM64: research a KIWI aarch64 build on free runners | ready (research) | build log or documented blocker |
 | 27 | USHA VM (ADR 0010): `vm` feature verified (live apply, empty re-plan, exact rollback; CI dc50da2); guest boot under the installed QEMU/KVM added to live CI (`tools/vm-guest-check.sh`); then track Karton toward stable | in progress (CI) | live CI `PASS: guest booted under kvm` |
 | 28 | Per-app network sandboxing (ADR 0009): `ushaos-offline` and `ushaos-net` allow lists verified; escape through the user service manager closed and verified (ISO 51635339664). Open: portals (OpenURI) trade-off and the polkit default, both owner calls; then a desktop entry point | blocked: owner decisions | `iso` health `net-allow-list` |
 | 29 | Machine-tuned builds (ADR 0008): level detection done; hwcaps mechanism verified; liblzma (+1.0%/+0.7%, twice) and libzstd (+1.2%/+1.7%) measured, dropped. Open only for a candidate with a named workload | idle (no candidate) | `bench` workflow, >= 5% or drop |
