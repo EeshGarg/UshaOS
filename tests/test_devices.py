@@ -72,6 +72,15 @@ class ScanTests(unittest.TestCase):
         os.symlink(target, child / "driver", target_is_directory=True)
         [d] = scan(self.sys, "")
         self.assertEqual(d.driver, "virtio-pci/virtio_gpu")
+        self.assertFalse(d.needs_attention)
+
+    def test_virtio_transport_without_function_driver_is_flagged(self):
+        # Seen in basic graphics mode: nomodeset keeps virtio_gpu from binding.
+        self.add("0000:00:02.0", "0x1af4", "0x1050", "0x030000", driver="virtio-pci")
+        [d] = scan(self.sys, "")
+        self.assertTrue(d.needs_attention)
+        self.assertIn("no function driver: 0000:00:02.0 display", report([d]))
+        self.assertIn("firmware framebuffer", report([d]))
 
     def test_unknown_ids_and_empty_systems_are_explicit(self):
         self.add("0000:02:00.0", "0x1234", "0xabcd", "0x028000", driver="mystery")

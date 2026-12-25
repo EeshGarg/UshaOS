@@ -35,10 +35,11 @@ class Device:
     name: str
     driver: str | None
     class_code: str
+    transport_only: bool = False  # e.g. virtio-pci bound, but no function driver on top
 
     @property
     def needs_attention(self) -> bool:
-        return self.driver is None and self.class_code[:2] not in QUIET
+        return (self.driver is None or self.transport_only) and self.class_code[:2] not in QUIET
 
 
 def parse_pci_ids(text: str) -> tuple[dict[str, str], dict[tuple[str, str], str]]:
@@ -90,9 +91,11 @@ def scan(sysfs: Path = Path("/sys"), ids_text: str | None = None) -> list[Device
         did = _read(dev / "device").removeprefix("0x").lower()
         cls = _read(dev / "class").removeprefix("0x").lower().rjust(6, "0")
         driver = _driver(dev)
+        transport_only = False
         if driver == "virtio-pci":  # a transport: the function driver sits on its virtioN child
             funcs = sorted(f for c in dev.glob("virtio[0-9]*") if (f := _driver(c)))
             driver = "/".join([driver, *funcs]) if funcs else driver
+            transport_only = not funcs  # in basic graphics mode virtio_gpu is not loaded
         found.append(Device(
             slot=dev.name,
             kind=CLASSES.get(cls[:2], "other"),
@@ -100,6 +103,7 @@ def scan(sysfs: Path = Path("/sys"), ids_text: str | None = None) -> list[Device
             name=names.get((vid, did), f"device {did}"),
             driver=driver,
             class_code=cls,
+            transport_only=transport_only,
         ))
     return found
 
@@ -115,7 +119,8 @@ def report(devices: list[Device]) -> str:
         for d in missing:
             hint = (" (no GPU driver: the desktop runs on the firmware framebuffer, as in basic graphics mode)"
                     if d.kind == "display" else "")
-            lines.append(f"no driver: {d.slot} {d.kind} {d.vendor} {d.name}{hint}")
+            what = "no function driver" if d.transport_only else "no driver"
+            lines.append(f"{what}: {d.slot} {d.kind} {d.vendor} {d.name}{hint}")
     else:
         lines.append("every device that needs a driver has one")
     return "\n".join(lines)
