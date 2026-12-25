@@ -1,0 +1,32 @@
+name: arm64-probe
+# Backlog 40: can a free arm64 runner build and boot-test an aarch64 image?
+# Measures what the runner offers (KVM, disk, memory) and whether Fedora 45's
+# aarch64 build tooling installs. Research only: builds nothing.
+on:
+  push:
+    branches: ["rapid-fire/**"]
+    paths: [.github/workflows/arm64-probe.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 20
+    steps:
+      - name: Runner
+        run: |
+          uname -m; nproc; free -h; df -h /
+          ls -l /dev/kvm 2>&1 || true
+          [ -e /dev/kvm ] && echo "KVM: present" || echo "KVM: absent"
+      - name: Fedora 45 aarch64 build tooling
+        run: |
+          docker run --rm registry.fedoraproject.org/fedora:45 bash -c '
+            uname -m
+            dnf -y -q install kiwi-cli kiwi-systemdeps-iso-media >/dev/null 2>&1 && kiwi-ng --version || echo "kiwi: install failed"
+            dnf -q repoquery --qf "%{name}-%{version}.%{arch}\n" shim-aa64 grub2-efi-aa64 edk2-aarch64 kernel-core 2>/dev/null | sort -u'
+      - name: QEMU for aarch64 guests
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq qemu-system-arm qemu-efi-aarch64 >/dev/null
+          qemu-system-aarch64 --version | head -1
+          ls /usr/share/qemu-efi-aarch64/ /usr/share/AAVMF/ 2>/dev/null || true
