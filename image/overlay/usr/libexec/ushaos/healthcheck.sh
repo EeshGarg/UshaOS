@@ -129,6 +129,12 @@ run_limits() { local got want="67108864 50000 100000 20 nice=10"
 		'cg=/sys/fs/cgroup$(cut -d: -f3 /proc/self/cgroup); echo "$(cat "$cg/memory.max") $(cat "$cg/cpu.max") $(cat "$cg/cpu.weight") nice=$(cut -d" " -f19 /proc/self/stat)"' 2>&1)
 	echo "$got"; [ "$got" = "$want" ]; }
 session run-limits run_limits
+# --cpu-set needs the cpuset controller, which systemd may not delegate to
+# user managers: measured, the CPUs the process may actually use. Reported only.
+run_cpuset() { echo "outside=$(grep Cpus_allowed_list /proc/self/status | cut -f2)" \
+	"inside=$(as_user ushaos run --cpu-set 0 -- grep Cpus_allowed_list /proc/self/status 2>&1 | cut -f2 | tail -1)" \
+	"delegated=$(cat "/sys/fs/cgroup/user.slice/user-$(id -u "$(session_user)").slice/user@$(id -u "$(session_user)").service/cgroup.controllers" 2>&1)"; true; }
+session run-cpuset run_cpuset
 # UshaOS Setup (ADR 0007): autostarts at first login and offers the opt-in features;
 # in the live session it must exit without opening or marking anything.
 setup_ready() { local f n
