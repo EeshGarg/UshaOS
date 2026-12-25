@@ -86,7 +86,7 @@ Evidence refers to commits and CI runs on `rapid-fire/experimental/iso`.
 | Transactional, reversible UshaOS changes | implemented | journaled apply/rollback/revert, crash test |
 | OS snapshots, restore points | missing (researched) | ADR 0011: dnf5 has no snapper plugin; Fedora's snapm/boom slipped to F46; whole-root rollback without /boot breaks boot, so no rollback of our own. Interim opt-in pre-update snapshots need a journaled subvolume action first |
 | Graphical rollback | partial | UshaOS Setup "Return to plain Fedora" |
-| System integrity verification | partially implemented | `ushaos verify` sorts `rpm -Va` into unexpected changes, edited configuration, files UshaOS wrote and timestamp-only changes (fixture-tested); the fresh-image baseline is unverified (backlog 34) |
+| System integrity verification | implemented | `ushaos verify` (`--quick` 8-17 s in the VM) runs in every boot. It found and fixed one UshaOS defect (overlay directory modes). On fresh systems the remaining entries are all upstream (ISO 51765693922): live `/boot/efi/EFI/{BOOT,fedora}` modes (KIWI), `/var/lib/plasmalogin` mode (display manager at runtime), installed `/boot/grub2` mode and missing `/etc/sysconfig/grub` (installer). Upstream reports would be public posts: owner call |
 | Boot failure recovery, safe mode | partial | basic graphics mode and Fedora's rescue entry |
 | Local diagnostic collection | partial | health check, `ushaos devices` |
 | Windows migration, editions, Android apps | missing | research after the above |
