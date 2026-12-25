@@ -159,6 +159,14 @@ class HardwareTests(unittest.TestCase):
         })
         self.assertEqual(caps, ["cpu.vendor.amd", "cpu.virtualization", "gpu.amd", "gpu.nvidia"])
 
+    def test_npu_discovery_from_the_accelerator_class(self):
+        caps = capabilities({"lspci": "00:0b.0 Processing accelerators [1200]: Intel [8086:7d1d]\n"
+                                      "c4:00.1 Signal processing controller [1180]: AMD [1022:17f0]\n"})
+        self.assertEqual(caps, ["npu.intel", "npu.present"])
+        caps = capabilities({"lspci": "c5:00.1 Processing accelerators [1200]: AMD [1022:1502]\n"
+                                      "01:00.0 Processing accelerators [1200]: Other [1e2d:0001]\n"})
+        self.assertEqual(caps, ["npu.amd", "npu.present"])
+
     def test_x86_64_levels_are_cumulative(self):
         from ushaos.hardware import X86_LEVELS
         v2, v3, v4 = (need for _, need in X86_LEVELS)

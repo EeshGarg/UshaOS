@@ -51,6 +51,10 @@ fi
 check memory-compression sh -c 'swapon --show=NAME --noheadings | grep -q zram && zramctl --noheadings -o NAME,ALGORITHM,DISKSIZE,DATA,COMPR'
 check chameleon-converged sh -c 'ushaos plan | tee /dev/stderr | grep -q "no changes"'
 check chameleon-hardware ushaos hardware
+# Backlog 35: boot time, for benchmark history (startup optimization starts from a measurement).
+# Reported, not judged; "unknown" while systemd has not finished booting.
+boot_time() { systemd-analyze time 2>/dev/null | head -1 | sed 's/^Startup finished in //' | grep . || echo unknown; true; }
+check boot-time boot_time
 # Backlog 30: devices without a driver. Reported, not judged: in basic graphics
 # mode the GPU has none by design.
 devices_report() { local out; out=$(ushaos devices)  # the verdict lines first: output is cut at 160 bytes

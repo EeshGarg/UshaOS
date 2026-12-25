@@ -23,6 +23,10 @@ X86_LEVELS = (
     ("x86-64-v4", {"avx512f", "avx512bw", "avx512cd", "avx512dq", "avx512vl"}),
 )
 
+# PCI class 12xx "processing accelerators": how Intel (intel_vpu) and AMD (amdxdna) NPUs appear.
+_LSPCI_ACCEL = re.compile(r"\[12[0-9a-f]{2}\]:.*\[([0-9a-f]{4}):[0-9a-f]{4}\]", re.I)
+ACCEL_VENDORS = {"8086": "intel", "1022": "amd"}
+
 _LSPCI_DISPLAY = re.compile(r"\[03[0-9a-f]{2}\]:.*\[([0-9a-f]{4}):[0-9a-f]{4}\]", re.I)
 
 
@@ -49,6 +53,11 @@ def capabilities(raw: dict) -> list[str]:
         m = _LSPCI_DISPLAY.search(line)
         if m and m.group(1).lower() in GPU_VENDORS:
             caps.add(f"gpu.{GPU_VENDORS[m.group(1).lower()]}")
+        a = _LSPCI_ACCEL.search(line)
+        if a:  # detection only: no driver or runtime is installed from this
+            caps.add("npu.present")
+            if a.group(1).lower() in ACCEL_VENDORS:
+                caps.add(f"npu.{ACCEL_VENDORS[a.group(1).lower()]}")
 
     supplies = raw.get("power_supplies", [])
     if any(s.upper().startswith("BAT") for s in supplies):

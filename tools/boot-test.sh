@@ -88,6 +88,13 @@ if [ "${devtest:-0}" = 0 ]; then  # why: the unit's own log
 	type_serial "journalctl --user -u ushaos-devtest --no-pager -o cat | tail -8 | sed 's/^/DEVLOG: /'" 4
 	{ grep -a '^DEVLOG: ' "$serial" | tail -8; } || true
 fi
+# Usha+Tab must open the Overview (Windows: Win+Tab opens Task View). Reported, not a gate.
+echo "sendkey esc" | socat - UNIX-CONNECT:"$dir/mon.sock" >/dev/null 2>&1 || true; sleep 1
+echo "sendkey meta_l-tab" | socat - UNIX-CONNECT:"$dir/mon.sock" >/dev/null 2>&1 || true; sleep 3
+echo "screendump $dir/screen-$mode-ushatab.ppm" | socat - UNIX-CONNECT:"$dir/mon.sock" >/dev/null 2>&1 || true
+type_serial "echo TABTEST-\$(busctl --user call org.kde.KWin /Effects org.kde.kwin.Effects isEffectActive s overview | tr -d ' ')" 4
+echo "usha-tab test: overview active = $( { grep -ao 'TABTEST-b[a-z]*' "$serial" || true; } | tail -1 | cut -d- -f2) (screen-$mode-ushatab.png)"
+echo "sendkey esc" | socat - UNIX-CONNECT:"$dir/mon.sock" >/dev/null 2>&1 || true
 if [ "${keytest:-0}" = 0 ]; then  # separate: shortcut not registered / not invoked / keys not delivered
 	type_serial "echo USHA-DIAG-BEGIN" 2
 	for c in "grep -A1 ushaos-ai /etc/xdg/kglobalshortcutsrc" "grep -A1 ushaos-ai ~/.config/kglobalshortcutsrc" \

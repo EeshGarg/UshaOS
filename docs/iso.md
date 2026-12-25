@@ -40,6 +40,10 @@ rebuild changed.
   installed, otherwise in your default browser. To use another provider, put
   `url=<address>` or `command=<program>` in `~/.config/ushaos/ai.conf`. Change
   the keys in System Settings > Shortcuts > UshaOS AI.
+- **Usha+Tab** opens the Overview of all windows and desktops, as Win+Tab
+  opens Task View on Windows. Alt+Tab switches windows as usual.
+- **Devices and Drivers** (in the app menu, or `ushaos devices`): every PCI
+  device with the driver it uses, and any device without one.
 - **UshaOS Setup** (in the app menu; opens once at a new user's first login
   on an installed system): tick extra apps (Brave Origin, ONLYOFFICE,
   HandBrake, VSCodium, USHA VM) or choose **Return to plain Fedora**. Unticked

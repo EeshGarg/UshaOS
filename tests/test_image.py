@@ -118,6 +118,9 @@ class OverlayLauncherTests(unittest.TestCase):
         # kglobalaccel ignores an /etc/xdg-only entry: new users must carry it.
         self.assertIn("/etc/skel/.config/kglobalshortcutsrc", config)
         self.assertIn("--group ushaos-ai.desktop", config)
+        # Usha+Tab opens the Overview, and the activity switcher gives it up.
+        self.assertIn("Overview=Meta+W\\tMeta+Tab,Meta+W,Toggle Overview", config)
+        self.assertIn("next activity=none,Meta+Tab,", config)
         self.assertTrue((self.OVERLAY / "usr" / "share" / "applications" / "ushaos-ai.desktop").is_file())
 
 

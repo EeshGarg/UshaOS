@@ -23,6 +23,11 @@ python3 -m compileall -q -f --invalidation-mode checked-hash /usr/lib/ushaos
 # the documented default.
 mkdir -p /etc/skel/.config
 printf '[services][ushaos-ai.desktop]\n_launch=Meta+A, I\n' >/etc/skel/.config/kglobalshortcutsrc
+# Usha+Tab opens the Overview, as Win+Tab opens Task View on Windows. Plasma's
+# default sends it to "walk through activities", which few users have set up.
+# Format: active shortcuts (tab-separated), default, friendly name.
+printf '\n[kwin]\nOverview=Meta+W\tMeta+Tab,Meta+W,Toggle Overview\n\n[plasmashell]\nnext activity=none,Meta+Tab,Walk through activities\n' \
+	>>/etc/skel/.config/kglobalshortcutsrc
 if command -v kwriteconfig6 >/dev/null; then
 	kwriteconfig6 --file /etc/xdg/kglobalshortcutsrc --group services --group ushaos-ai.desktop \
 		--key _launch "Meta+A, I"
