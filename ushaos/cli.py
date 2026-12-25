@@ -63,6 +63,8 @@ def _main(argv) -> int:
     sub.add_parser("hardware", help="show discovered capabilities")
     dv = sub.add_parser("devices", help="PCI devices, their kernel drivers, and the ones without one")
     dv.add_argument("--sysfs", default="/sys", help=argparse.SUPPRESS)  # fixture trees in tests
+    vf = sub.add_parser("verify", help="packaged files changed since install, without the expected edits (read-only)")
+    vf.add_argument("--from", dest="rpm_output", type=Path, help=argparse.SUPPRESS)  # saved rpm -Va output
     fe = sub.add_parser("features", help="opt-in features of a profile: NAME on|off")
     fe.add_argument("--profile", default="desktop")
     for name in ("plan", "apply"):
@@ -109,6 +111,25 @@ def _main(argv) -> int:
         found = devices.scan(Path(args.sysfs))
         print(devices.report(found))
         return 1 if any(d.needs_attention for d in found) else 0
+
+    if args.cmd == "verify":
+        from . import verify
+        if args.rpm_output:
+            text = args.rpm_output.read_text(encoding="utf-8", errors="replace")
+        elif live:
+            import subprocess
+            try:  # rpm exits 1 whenever anything differs, so its status says nothing here
+                text = subprocess.run(["rpm", "-Va", "--nodeps", "--noscripts"], capture_output=True,
+                                      text=True, errors="replace").stdout
+            except OSError as e:
+                print(f"verify: cannot run rpm: {e}", file=sys.stderr)
+                return 2
+        else:
+            print("verify: no rpm database in a fixture; pass a saved rpm -Va output", file=sys.stderr)
+            return 2
+        groups = verify.classify(verify.parse(text), verify.ushaos_paths(probe.path(tx.TX_DIR)))
+        print(verify.report(groups))
+        return 1 if groups["unexpected"] else 0
 
     if args.cmd == "features":
         try:

@@ -86,7 +86,7 @@ Evidence refers to commits and CI runs on `rapid-fire/experimental/iso`.
 | Transactional, reversible UshaOS changes | implemented | journaled apply/rollback/revert, crash test |
 | OS snapshots, restore points | missing | backlog 37: snapper on btrfs, check dnf5 support first |
 | Graphical rollback | partial | UshaOS Setup "Return to plain Fedora" |
-| System integrity verification | missing | backlog 34: `ushaos verify` over `rpm -Va` |
+| System integrity verification | partially implemented | `ushaos verify` sorts `rpm -Va` into unexpected changes, edited configuration, files UshaOS wrote and timestamp-only changes (fixture-tested); the fresh-image baseline is unverified (backlog 34) |
 | Boot failure recovery, safe mode | partial | basic graphics mode and Fedora's rescue entry |
 | Local diagnostic collection | partial | health check, `ushaos devices` |
 | Windows migration, editions, Android apps | missing | research after the above |

@@ -32,6 +32,10 @@ rebuild changed.
 - **Chameleon**: `ushaos plan` should report no changes. On a laptop it may
   offer hardware packages (e.g. `powertop`). This is expected: the image is
   hardware-neutral.
+- **Integrity**: `ushaos verify` lists packaged files that changed since they
+  were installed, leaving out edited configuration, files UshaOS wrote and
+  timestamp-only changes. It never repairs: `rpm -qf PATH` names the package,
+  `dnf reinstall PACKAGE` restores it.
 - **.LEXE**: double-click a `.lexe` file, or `lexe install <file>`. A sample
   is at `/usr/share/ushaos/samples/cli-hello.lexe`. Its publisher is
   deliberately unknown (throwaway key).

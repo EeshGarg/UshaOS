@@ -61,6 +61,10 @@ devices_report() { local out; out=$(ushaos devices)  # the verdict lines first: 
 	echo "$out" | grep -E "^no (function )?driver|^every device" | sed 's/ (no GPU driver.*//' | tr '\n' ' '
 	echo "($(echo "$out" | grep -c driver=) devices)"; true; }
 check devices devices_report
+# Backlog 34: packaged files changed since install. Reported until a fresh
+# image's baseline is measured; the first unexpected path comes with the verdict.
+integrity() { local out; out=$(ushaos verify); echo "$out" | sed -n '1p;/^unexpected:/{p;q}'; true; }
+check integrity integrity
 check lexe-runtime sh -c 'test -x /usr/bin/lexe && test -x /usr/bin/lexe-ui && echo /usr/bin/lexe'
 session lexe-integration wait_for 120 as_user lexe integrate --verify
 if [ "$live" = yes ]; then

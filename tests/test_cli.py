@@ -76,6 +76,21 @@ class CliTests(unittest.TestCase):
         self.assertEqual(run(*self.fx, "apply", "--enable", "vm")[0], 0)
         self.assertIn("vm on", run(*self.fx, "features")[1].splitlines())
 
+    def test_verify_attributes_files_ushaos_wrote(self):
+        plan = json.loads(run(*self.fx, "plan", "--json")[1])
+        written = next(a["path"] for a in plan["actions"] if a["op"] in ("file", "kde"))
+        self.assertEqual(run(*self.fx, "apply")[0], 0)
+        va = self.tmp / "va.txt"
+        va.write_text(f"S.5....T.    {written}\n.......T.  c /etc/x\n")
+        code, out = run(*self.fx, "verify", "--from", str(va))
+        self.assertEqual(code, 0, out)
+        self.assertIn("1 written by UshaOS", out)
+        va.write_text(f"S.5....T.    {written}\nS.5....T.    /usr/bin/ls\n")
+        code, out = run(*self.fx, "verify", "--from", str(va))
+        self.assertEqual(code, 1)
+        self.assertIn("unexpected: S.5....T. /usr/bin/ls", out)
+        self.assertEqual(run(*self.fx, "verify")[0], 2)  # a fixture has no rpm database
+
     def test_live_changes_refused_unless_root_target_and_yes(self):
         import argparse
         from unittest import mock
