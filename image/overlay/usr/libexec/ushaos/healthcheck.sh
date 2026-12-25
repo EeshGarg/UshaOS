@@ -81,7 +81,9 @@ devices_report() { local out; out=$(ushaos devices)  # the verdict lines first: 
 check devices devices_report
 # Backlog 34: packaged files changed since install. Reported until a fresh
 # image's baseline is measured; the first unexpected path comes with the verdict.
-integrity() { local out; out=$(ushaos verify); echo "$out" | sed -n '1p;/^unexpected:/{p;q}'; true; }
+integrity() { local out rc start=$SECONDS; out=$(timeout 300 ushaos verify); rc=$?
+	[ "$rc" = 124 ] && { echo "unknown: rpm -Va took over 300 s"; return 0; }
+	echo "$out" | sed -n '1p;/^unexpected:/{p;q}'; echo "($((SECONDS - start)) s)"; true; }
 check integrity integrity
 check lexe-runtime sh -c 'test -x /usr/bin/lexe && test -x /usr/bin/lexe-ui && echo /usr/bin/lexe'
 session lexe-integration wait_for 120 as_user lexe integrate --verify
