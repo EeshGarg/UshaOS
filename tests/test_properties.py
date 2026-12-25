@@ -592,3 +592,55 @@ class PlannerProperties(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ParserProperties(unittest.TestCase):
+    """Parsers of text UshaOS does not control (rpm -Va output, Fedora
+    License tags) are total, and the SBOM's normal form is a fixed point."""
+
+    ATOMS = ["MIT", "mit", "GPL-2.0-or-later", "BSD", "LGPLv2+", "LicenseRef-Callaway-LGPLv2+",
+             "LicenseRef-Fedora-Public-Domain", "Qt-LGPL-exception-1.1", "AdditionRef-X", "ASL 2.0",
+             "and", "OR", "with", "WITH", "(", ")", ",", "+", " ", "", "\t", "é"]
+
+    IDS = ["MIT", "mit", "GPL-2.0-or-later", "BSD", "LGPLv2+", "BSD-3-Clause", "Qt-LGPL-exception-1.1",
+           "LicenseRef-Callaway-LGPLv2+", "LicenseRef-Fedora-Public-Domain"]
+
+    def _grammar(self, r, depth):
+        """A well-formed expression, with Fedora's casing and identifier quirks."""
+        if depth == 0 or r.random() < 0.3:
+            t = r.choice(self.IDS)
+            if r.random() < 0.2:
+                t += f" {r.choice(['WITH', 'with'])} {r.choice(['Qt-LGPL-exception-1.1', 'AdditionRef-X', 'MIT'])}"
+            return t
+        op = r.choice(["AND", "OR", "and", "or"])
+        inner = f"{self._grammar(r, depth - 1)} {op} {self._grammar(r, depth - 1)}"
+        return f"({inner})" if r.random() < 0.5 else inner
+
+    def test_rpm_va_parse_is_total(self):
+        from ushaos.verify import classify, parse, report
+        r = rng("rpm-va")
+        pieces = ["S.5....T.", ".......T.", "missing", "..?......", "c", "g", "/usr/bin/x", "/etc/a b",
+                  " ", "  ", "\n", "Unsatisfied", "\x00", "é", "SM5DLUGTP"]
+        for _ in range(300 * SCALE):
+            text = "".join(r.choice(pieces) for _ in range(r.randint(0, 30)))
+            changes = parse(text)
+            for c in changes:
+                self.assertTrue(c.path.startswith("/"), (text, c))
+            groups = classify(changes, {"/usr/bin/x"})
+            self.assertEqual(sum(map(len, groups.values())), len(changes))
+            report(groups)
+
+    def test_sbom_normal_form_is_a_fixed_point(self):
+        from tools.sbom import Known, normalise
+        known = Known(["MIT", "GPL-2.0-or-later", "BSD-3-Clause"], ["Qt-LGPL-exception-1.1"])
+        r = rng("spdx")
+        valid = 0
+        for _ in range(500 * SCALE):
+            expr = (self._grammar(r, 3) if r.random() < 0.5
+                    else " ".join(r.choice(self.ATOMS) for _ in range(r.randint(0, 9))))
+            for k in (None, known):
+                got = normalise(expr, k)
+                if got is not None:
+                    valid += 1
+                    self.assertEqual(normalise(got[0], k), (got[0], {}), expr)
+        self.assertGreater(valid, 400 * SCALE, "the generator must reach valid expressions")
