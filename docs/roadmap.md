@@ -45,7 +45,7 @@ Evidence refers to commits and CI runs on `rapid-fire/experimental/iso`.
 | Device manager | implemented | Devices and Drivers verified in all boot modes (ISO 51692921342) |
 | Memory compression, zram | implemented | zram health check in every boot; adaptive tuning only with a benchmark |
 | Memory pressure management | upstream | systemd-oomd (Fedora default) |
-| Resource priorities, CPU affinity per app | missing | backlog 39: a scope launcher like `ushaos-net` |
+| Resource priorities, CPU affinity per app | partially implemented | `ushaos run --priority/--memory/--cpus/--cpu-set -- CMD` starts a user scope with cgroup limits (unit-tested); the VM readback check is unverified until its ISO run (backlog 39) |
 | Power monitoring, battery drain, sleep/resume diagnostics | missing | needs physical hardware; shares research with GHelper UX |
 | Gaming / development performance profiles | upstream / missing | tuned-ppd upstream; UshaOS profiles after a measurement |
 | Battery longevity | upstream | Plasma charge limits where the firmware supports them |

@@ -43,6 +43,11 @@ validator (spdx-tools).
   were installed, leaving out edited configuration, files UshaOS wrote and
   timestamp-only changes. It never repairs: `rpm -qf PATH` names the package,
   `dnf reinstall PACKAGE` restores it.
+- **Priorities and limits**: `ushaos run --priority low --memory 4G --cpus 2 -- CMD`
+  starts a program with a lower CPU and disk priority, a memory ceiling and
+  a CPU-time cap (`--cpu-set 0-3` pins it to CPUs), as Task Manager's priority
+  and affinity do. `background`, `low`, `normal` and `high` only rank your own
+  programs against each other. Add `--dry-run` to see the systemd command.
 - **.LEXE**: double-click a `.lexe` file, or `lexe install <file>`. A sample
   is at `/usr/share/ushaos/samples/cli-hello.lexe`. Its publisher is
   deliberately unknown (throwaway key).

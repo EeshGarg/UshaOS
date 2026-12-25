@@ -105,6 +105,12 @@ net_allow() { local u uid rt probe ns none one esc; u=$(session_user); uid=$(id 
 	echo "empty-policy=$none allow-1.1.1.1=$one escape-via-user-manager=$esc"
 	[ "$none" = blocked ] && [ "$one" = open ] && [ "${esc%% *}" = blocked ]; }
 session net-allow-list net_allow
+# Backlog 39: ushaos run's limits, read back from the scope's own cgroup.
+run_limits() { local got want="67108864 50000 100000 20 nice=10"
+	got=$(as_user ushaos run --priority low --memory 64M --cpus 0.5 -- sh -c \
+		'cg=/sys/fs/cgroup$(cut -d: -f3 /proc/self/cgroup); echo "$(cat "$cg/memory.max") $(cat "$cg/cpu.max") $(cat "$cg/cpu.weight") nice=$(cut -d" " -f19 /proc/self/stat)"' 2>&1)
+	echo "$got"; [ "$got" = "$want" ]; }
+session run-limits run_limits
 # UshaOS Setup (ADR 0007): autostarts at first login and offers the opt-in features;
 # in the live session it must exit without opening or marking anything.
 setup_ready() { local f n

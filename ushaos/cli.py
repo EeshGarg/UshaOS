@@ -63,6 +63,14 @@ def _main(argv) -> int:
     sub.add_parser("hardware", help="show discovered capabilities")
     dv = sub.add_parser("devices", help="PCI devices, their kernel drivers, and the ones without one")
     dv.add_argument("--sysfs", default="/sys", help=argparse.SUPPRESS)  # fixture trees in tests
+    ru = sub.add_parser("run", help="start a program with a priority and limits: run [--priority P] "
+                                     "[--memory SIZE] [--cpus N] [--cpu-set LIST] -- COMMAND")
+    ru.add_argument("--priority", default="normal", choices=["background", "low", "normal", "high"])
+    ru.add_argument("--memory", help="hard memory limit, e.g. 4G or 50%%")
+    ru.add_argument("--cpus", help="CPU time, in CPUs, e.g. 2 or 0.5")
+    ru.add_argument("--cpu-set", help="only these CPUs, e.g. 0-3")
+    ru.add_argument("--dry-run", action="store_true", help="print the command instead of running it")
+    ru.add_argument("command", nargs=argparse.REMAINDER)
     vf = sub.add_parser("verify", help="packaged files changed since install, without the expected edits (read-only)")
     vf.add_argument("--from", dest="rpm_output", type=Path, help=argparse.SUPPRESS)  # saved rpm -Va output
     fe = sub.add_parser("features", help="opt-in features of a profile: NAME on|off")
@@ -93,6 +101,21 @@ def _main(argv) -> int:
     if args.cmd == "profiles":
         print("\n".join(list_profiles(args.manifests)))
         return 0
+
+    if args.cmd == "run":
+        from . import run
+        command = args.command[1:] if args.command[:1] == ["--"] else args.command
+        try:
+            argv = run.build_argv(command, priority=args.priority, memory=args.memory,
+                                  cpus=args.cpus, cpu_set=args.cpu_set)
+        except run.RunError as e:
+            print(f"run: {e}", file=sys.stderr)
+            return 2
+        if args.dry_run:
+            import shlex
+            print(shlex.join(argv))
+            return 0
+        os.execvp(argv[0], argv)
 
     probe, backend, live = _context(args)
 
