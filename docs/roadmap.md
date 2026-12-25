@@ -98,7 +98,7 @@ Evidence refers to commits and CI runs on `rapid-fire/experimental/iso`.
 | Testing dependency manifest | implemented | `.mrm/testdeps.json` (valid) |
 | Reproducible builds | partial | UshaOS's share done (ADR 0005); KIWI upstream issue is an owner call |
 | SBOM and license inventory | partially implemented | `tools/sbom.py` writes SPDX 2.3 from KIWI's package list, checked by the reference validator; a document made from a real image's list (2319 packages) validated locally; the CI step is unverified until its first ISO run (backlog 36) |
-| ARM64 Linux | missing | backlog 40: research KIWI aarch64 build on free runners |
+| ARM64 Linux | missing (researched) | free arm64 runner: Fedora 45 aarch64 KIWI and boot packages install, ample disk, but no KVM, so boot tests would run under emulation (backlog 40) |
 | Adversarial testing | implemented | escape test, crash test, property tests |
 | Competitor research | implemented | `competitors/` |
 | Adaptive multithreading | measured | erofs workers: the default already uses every CPU (PARALLELISM.md) |
