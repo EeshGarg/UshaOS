@@ -209,3 +209,68 @@ GPGKey=mQINBFlD2sABEADsiUZUOYBg1UdDaWkEdJYkTSZD68214m8Q1fbrP5AptaUfCl8KYKFMNoAJR
 [[conditional]]
 if = "feature.vm"
 install = ["qemu-kvm", "libvirt", "virt-manager"]
+
+# Rapid Auto VPN support (ADR 0011): Proton VPN's official CLI from Proton's own
+# repository. The key is pinned here and its fingerprint matches the one on
+# protonvpn.com/support/official-linux-vpn-fedora. Proton signs each Fedora
+# release with a different key: this is Fedora 45's, so any other release fails
+# the signature check instead of trusting a new key silently.
+[[conditional]]
+if = "feature.vpn"
+install = ["proton-vpn-cli"]
+
+[[conditional.files]]
+path = "/etc/yum.repos.d/protonvpn-stable.repo"
+content = """[protonvpn-fedora-stable]
+name=ProtonVPN Fedora Stable repository
+enabled=1
+gpgcheck=1
+gpgkey=file:///etc/pki/rpm-gpg/ushaos-protonvpn.asc
+baseurl=https://repo.protonvpn.com/fedora-$releasever-stable
+"""
+
+[[conditional.files]]
+path = "/etc/pki/rpm-gpg/ushaos-protonvpn.asc"
+content = '''-----BEGIN PGP PUBLIC KEY BLOCK-----
+
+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
+lA==
+=/8TC
+-----END PGP PUBLIC KEY BLOCK-----
+'''

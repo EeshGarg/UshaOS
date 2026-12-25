@@ -16,6 +16,7 @@ label() { case $1 in
 	onlyoffice) echo "ONLYOFFICE office suite (Flathub)" ;;
 	handbrake) echo "HandBrake video converter (Flathub)" ;;
 	vscodium) echo "VSCodium code editor (Flathub)" ;;
+	vpn) echo "Proton VPN CLI, for Rapid Auto VPN (from Proton)" ;;
 	vm) echo "USHA VM: virtual machines (KVM)" ;;
 	lexe) echo ".LEXE app runtime prerequisites" ;;
 	*) echo "$1" ;; esac; }

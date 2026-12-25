@@ -528,6 +528,23 @@ class FeatureTests(Sandbox):
         self.assertNotIn("kernel.userns", capabilities({"max_user_namespaces": "0"}))
         self.assertNotIn("kernel.userns", capabilities({}))
 
+    def test_vpn_feature_pins_protons_repository_and_rolls_back(self):
+        self.assertNotIn("proton-vpn-cli", str(self.plan().actions), "opt-in only")
+        probe = self.probe()
+        p = planner.build(load_profile(MANIFESTS, "desktop"), probe, {"vpn"})
+        self.assertEqual(p.errors, [])
+        self.assertEqual([a.get("path") for a in p.actions[:2]],
+                         ["/etc/pki/rpm-gpg/ushaos-protonvpn.asc", "/etc/yum.repos.d/protonvpn-stable.repo"])
+        repo = p.actions[1]["content"]
+        self.assertIn("gpgcheck=1", repo)
+        self.assertIn("gpgkey=file:///etc/pki/rpm-gpg/ushaos-protonvpn.asc", repo, "never fetch a key at apply time")
+        self.assertIn("proton-vpn-cli", p.managed)
+        t = tx.apply(p, probe, tx.FixtureBackend(probe, self.state))
+        self.assertEqual(self.plan().actions, [], "vpn stays enabled: re-plan empty")
+        tx.rollback(t, self.probe(), tx.FixtureBackend(self.probe(), self.state))
+        self.assertFalse((self.root / "etc/yum.repos.d/protonvpn-stable.repo").exists())
+        self.assertNotIn("proton-vpn-cli", self.probe().installed_packages())
+
     def test_lexe_off_by_default_and_installs_prerequisites_when_enabled(self):
         self.assertNotIn("bubblewrap", self.plan().managed)
         p = planner.build(load_profile(MANIFESTS, "desktop"), self.probe(), {"lexe"})

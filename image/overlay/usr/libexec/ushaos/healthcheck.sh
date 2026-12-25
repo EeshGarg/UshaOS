@@ -106,7 +106,7 @@ session net-allow-list net_allow
 setup_ready() { local f n
 	grep -qx 'Exec=ushaos-setup --first-run' /etc/xdg/autostart/ushaos-setup.desktop && test -x /usr/bin/ushaos-setup || return 1
 	f=$(ushaos features) || return 1
-	for n in brave onlyoffice handbrake vscodium vm; do echo "$f" | grep -q "^$n " || { echo "missing feature $n"; return 1; }; done
+	for n in brave onlyoffice handbrake vscodium vm vpn; do echo "$f" | grep -q "^$n " || { echo "missing feature $n"; return 1; }; done
 	echo "$f" | tr '\n' ' '; }
 check setup-dialog setup_ready
 setup_live_skip() { local home; home=$(getent passwd "$(session_user)" | cut -d: -f6)
