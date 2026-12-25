@@ -152,7 +152,13 @@ def _main(argv) -> int:
         else:
             print("verify: no rpm database in a fixture; pass a saved rpm -Va output", file=sys.stderr)
             return 2
-        groups = verify.classify(verify.parse(text), verify.ushaos_paths(probe.path(tx.TX_DIR)))
+        mounts = None
+        if live and not args.rpm_output:
+            try:
+                mounts = verify.parse_mountinfo(Path("/proc/self/mountinfo").read_text(encoding="utf-8"))
+            except OSError:
+                mounts = None  # unknown: permission changes stay unexpected
+        groups = verify.classify(verify.parse(text), verify.ushaos_paths(probe.path(tx.TX_DIR)), mounts)
         print(verify.report(groups))
         return 1 if groups["unexpected"] else 0
 

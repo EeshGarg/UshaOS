@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from ushaos.verify import Change, classify, parse, report, ushaos_paths
+from ushaos.verify import Change, classify, fs_type, parse, parse_mountinfo, report, ushaos_paths
 
 # Real rpm -Va line shapes: flags, attribute column (often blank), path.
 RPM_VA = """\
@@ -50,6 +50,25 @@ class ClassifyTests(unittest.TestCase):
         self.assertTrue(text.startswith("2 unexpected changes to packaged files"))
         self.assertIn("unexpected: missing /usr/lib64/libgone.so.1", text)
         self.assertIn("dnf reinstall", text)
+
+    def test_runtime_and_filesystems_without_permissions(self):
+        # Seen on a fresh UshaOS image (ISO 51744506449).
+        va = (".M.......    /boot/efi/EFI/BOOT\n......G..    /run/plasmalogin\n"
+              ".M.......    /var/lib/plasmalogin\nS.5....T.    /boot/efi/EFI/fedora/shimx64.efi\n")
+        mi = ("22 1 0:21 / / rw,relatime shared:1 - btrfs /dev/vda3 rw\n"
+              "30 22 252:2 / /boot/efi rw,relatime shared:9 - vfat /dev/vda1 rw,fmask=0077\n")
+        mounts = parse_mountinfo(mi)
+        self.assertEqual(fs_type("/boot/efi/EFI/BOOT", mounts), "vfat")
+        self.assertEqual(fs_type("/boot/efibar", mounts), "btrfs")
+        g = classify(parse(va), set(), mounts)
+        self.assertEqual([c.path for c in g["no-permissions"]], ["/boot/efi/EFI/BOOT"])
+        self.assertEqual([c.path for c in g["runtime"]], ["/run/plasmalogin"])
+        # A changed digest on the ESP is still damage, and so is a mode
+        # change off it: only permission flags are excused, only there.
+        self.assertEqual([c.path for c in g["unexpected"]],
+                         ["/var/lib/plasmalogin", "/boot/efi/EFI/fedora/shimx64.efi"])
+        # Without the mount table, nothing is excused by filesystem.
+        self.assertIn("/boot/efi/EFI/BOOT", [c.path for c in classify(parse(va), set())["unexpected"]])
 
     def test_clean(self):
         text = report(classify(parse(".......T.  c /etc/x\n"), set()))

@@ -16,6 +16,12 @@ from pathlib import Path
 # rpm -V flag positions: S size, M mode, 5 digest, D device, L link, U user,
 # G group, T mtime, P capabilities. '.' passed, '?' could not be tested.
 CONTENT_FLAGS = set("SM5DLUGP")
+PERMISSION_FLAGS = set("MUG")  # mode, user, group
+# Filesystems that store no Unix permissions: a mode or owner "change" there
+# is the mount's fixed mapping (an EFI system partition is FAT), not damage.
+NO_PERMISSION_FS = {"vfat", "msdos", "exfat", "iso9660", "udf"}
+# Recreated at every boot by systemd/tmpfiles: not what the package installed.
+RUNTIME_PREFIXES = ("/run/", "/var/run/", "/dev/", "/tmp/", "/proc/", "/sys/")
 EXPECTED_ATTRS = {"c", "g"}  # configuration and ghost files change by design
 
 
@@ -74,13 +80,38 @@ def ushaos_paths(tx_dir: Path) -> set[str]:
     return paths
 
 
-def classify(changes: list[Change], ours: set[str]) -> dict[str, list[Change]]:
-    groups: dict[str, list[Change]] = {"unexpected": [], "ushaos": [], "config": [], "minor": []}
+def parse_mountinfo(text: str) -> list[tuple[str, str]]:
+    """(mount point, filesystem type) from /proc/self/mountinfo, longest first."""
+    mounts = []
+    for line in text.splitlines():
+        left, sep, right = line.partition(" - ")
+        f, r = left.split(), right.split()
+        if sep and len(f) >= 5 and r:
+            mounts.append((f[4].replace("\\040", " "), r[0]))
+    return sorted(mounts, key=lambda m: len(m[0]), reverse=True)
+
+
+def fs_type(path: str, mounts: list[tuple[str, str]]) -> str | None:
+    for point, fstype in mounts:
+        if path == point or path.startswith(point.rstrip("/") + "/"):
+            return fstype
+    return None
+
+
+def classify(changes: list[Change], ours: set[str],
+             mounts: list[tuple[str, str]] | None = None) -> dict[str, list[Change]]:
+    groups: dict[str, list[Change]] = {"unexpected": [], "ushaos": [], "config": [], "minor": [],
+                                       "runtime": [], "no-permissions": []}
     for c in changes:
+        perm_only = c.flags != "missing" and (CONTENT_FLAGS & set(c.flags)) <= PERMISSION_FLAGS
         if c.path in ours:
             groups["ushaos"].append(c)
         elif not c.substantive:
             groups["minor"].append(c)
+        elif (c.path + "/").startswith(RUNTIME_PREFIXES):
+            groups["runtime"].append(c)
+        elif perm_only and mounts and fs_type(c.path, mounts) in NO_PERMISSION_FS:
+            groups["no-permissions"].append(c)
         elif c.attr in EXPECTED_ATTRS:
             groups["config"].append(c)
         else:
@@ -94,7 +125,9 @@ def report(groups: dict[str, list[Change]]) -> str:
              if bad else "no unexpected changes to packaged files"]
     lines += [f"unexpected: {c.flags} {c.path}" for c in bad]
     lines.append(f"{len(groups['config'])} configuration files edited, "
-                 f"{len(groups['ushaos'])} written by UshaOS, {len(groups['minor'])} with only timestamps changed")
+                 f"{len(groups['ushaos'])} written by UshaOS, {len(groups['minor'])} with only timestamps changed, "
+                 f"{len(groups['runtime'])} runtime (recreated at boot), "
+                 f"{len(groups['no-permissions'])} permissions on filesystems without them")
     if bad:
         lines.append("to restore one: rpm -qf PATH, then dnf reinstall PACKAGE")
     return "\n".join(lines)
