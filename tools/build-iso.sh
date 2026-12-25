@@ -59,9 +59,10 @@ kiwi-ng --type=iso --profile=KDE-Desktop-Live --kiwi-file=UshaOS.kiwi system bui
 
 iso=$(find "$out/kiwi-build" -maxdepth 1 -name '*.iso' | head -1)
 [ -n "$iso" ] || { echo "no ISO produced" >&2; exit 1; }
-mv "$iso" "$out/UshaOS-desktop-live-x86_64.iso"
+name=UshaOS-desktop-live-$(uname -m).iso  # x86_64 or aarch64: the build is native
+mv "$iso" "$out/$name"
 find "$out/kiwi-build" -maxdepth 1 -name '*.packages' -exec cp {} "$out/packages.txt" \;
-(cd "$out" && sha256sum UshaOS-desktop-live-x86_64.iso >SHA256SUMS)
+(cd "$out" && sha256sum "$name" >SHA256SUMS)
 cp "$repo/image/upstream.lock.json" "$out/"
 # Provenance is a release deliverable: the checkout is mounted read-only and
 # owned by another user, which git refuses unless that directory is allowed.

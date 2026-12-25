@@ -1,0 +1,40 @@
+name: iso-arm64
+# Backlog 40: a native aarch64 build of the same image on the free arm64
+# runner (no KVM there, so no boot test yet). Evidence only, never the ISO
+# (release gate, ADR 0005). Runs when this file changes, or by hand.
+on:
+  push:
+    branches: ["rapid-fire/**"]
+    paths: [.github/workflows/iso-arm64.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build ISO (disposable privileged Fedora 45 aarch64 container)
+        run: |
+          mkdir -p out
+          docker run --rm --privileged -v /dev:/dev -v "$PWD:/src:ro" -v "$PWD/out:/out" \
+            -e USHAOS_DISPOSABLE_BUILD=1 -e USHAOS_WORK=/out/work \
+            registry.fedoraproject.org/fedora:45 bash /src/tools/build-iso.sh /out/iso 2>&1 \
+            | perl -MPOSIX -ne '$|=1; print strftime("%H:%M:%S ", gmtime), $_' | tee build.log
+          sudo rm -rf out/work
+          ls -la out/iso && cat out/iso/SHA256SUMS
+      - name: SBOM (SPDX 2.3), validated
+        run: tools/sbom-check.sh out/iso/packages.txt out/iso/ushaos-commit.txt out/sbom
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: iso-arm64-evidence
+          retention-days: 14
+          path: |
+            build.log
+            out/iso/SHA256SUMS
+            out/iso/packages.txt
+            out/iso/upstream.lock.json
+            out/iso/ushaos-commit.txt
+            out/sbom/
