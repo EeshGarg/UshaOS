@@ -8,7 +8,7 @@ name: iso
 on:
   push:
     branches: [main, "rapid-fire/**"]
-    paths: [image/**, tools/build-iso.sh, tools/boot-test.sh, tools/install-test.sh, tools/image.py, ushaos/**, manifests/**, .github/workflows/iso.yml]
+    paths: [image/**, tools/build-iso.sh, tools/boot-test.sh, tools/install-test.sh, tools/image.py, tools/sbom.py, tools/sbom-check.sh, ushaos/**, manifests/**, .github/workflows/iso.yml]
   workflow_dispatch:
 permissions:
   contents: read
@@ -35,6 +35,8 @@ jobs:
             | perl -MPOSIX -ne '$|=1; print strftime("%H:%M:%S ", gmtime), $_' | tee build.log
           sudo rm -rf out/work
           ls -la out/iso && cat out/iso/SHA256SUMS
+      - name: SBOM (SPDX 2.3, every package with its declared license), validated
+        run: tools/sbom-check.sh out/iso/packages.txt out/iso/ushaos-commit.txt out/sbom
       - name: Boot tooling
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq qemu-system-x86 ovmf socat imagemagick xorriso
@@ -74,6 +76,7 @@ jobs:
             build.log
             out/iso/SHA256SUMS
             out/iso/packages.txt
+            out/sbom/
             out/iso/upstream.lock.json
             out/iso/ushaos-commit.txt
             out/iso/rootfs-manifest.tsv.gz

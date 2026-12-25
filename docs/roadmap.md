@@ -97,7 +97,7 @@ Evidence refers to commits and CI runs on `rapid-fire/experimental/iso`.
 | Report-only CI suppression | implemented | `reports/**` and `competitors/**` no longer start CI |
 | Testing dependency manifest | implemented | `.mrm/testdeps.json` (valid) |
 | Reproducible builds | partial | UshaOS's share done (ADR 0005); KIWI upstream issue is an owner call |
-| SBOM and license inventory | missing | backlog 36: from the image's package list |
+| SBOM and license inventory | partially implemented | `tools/sbom.py` writes SPDX 2.3 from KIWI's package list, checked by the reference validator; a document made from a real image's list (2319 packages) validated locally; the CI step is unverified until its first ISO run (backlog 36) |
 | ARM64 Linux | missing | backlog 40: research KIWI aarch64 build on free runners |
 | Adversarial testing | implemented | escape test, crash test, property tests |
 | Competitor research | implemented | `competitors/` |

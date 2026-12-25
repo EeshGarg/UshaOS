@@ -25,6 +25,13 @@ apart had identical package lists (2207 RPMs) but different ISO bytes; the
 ISO is not bit-for-bit reproducible. Compare `packages.txt` to see what a
 rebuild changed.
 
+`sbom/sbom.spdx.json` in the same evidence is the image's SPDX 2.3 software
+bill of materials: every package with its version, a package URL and the
+license Fedora declares for it. Fedora tags that are not SPDX identifiers
+(legacy names, newer identifiers) are kept as LicenseRefs whose text quotes
+Fedora's tag, so nothing is guessed. The CI run checks it with the reference
+validator (spdx-tools).
+
 ## Live session
 - **Check it**: `journalctl -b -u ushaos-healthcheck` lists every check and a
   final `result PASS` or `FAIL`. On an installed system the checks that need
