@@ -55,6 +55,9 @@ check chameleon-hardware ushaos hardware
 # Reported, not judged; "unknown" while systemd has not finished booting.
 boot_time() { systemd-analyze time 2>/dev/null | head -1 | sed 's/^Startup finished in //' | grep . || echo unknown; true; }
 check boot-time boot_time
+# Backlog 35: where boot time goes, the three slowest units. Reported only.
+boot_slowest() { systemd-analyze blame --no-pager 2>/dev/null | head -3 | awk '{$1=$1; print}' | paste -sd ';' - | grep . || echo unknown; true; }
+check boot-slowest boot_slowest
 # Backlog 30: devices without a driver. Reported, not judged: in basic graphics
 # mode the GPU has none by design.
 devices_report() { local out; out=$(ushaos devices)  # the verdict lines first: output is cut at 160 bytes
