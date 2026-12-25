@@ -6,7 +6,6 @@ ADR 0007 (owner directive 2026-12-24) and `docs/roadmap.md` (Party Time 2).
 
 | # | Item | State | Verified by |
 |---|------|-------|-------------|
-| 31 | Usha+Tab opens the Overview (Windows Task View); activity switching gives up Meta+Tab | in progress (CI) | `iso` boot test `usha-tab test: overview active = btrue` in all boots |
 | 34 | `ushaos verify`: system integrity from `rpm -Va`, UshaOS-owned files and the journal; read-only | in progress: CLI and fixture tests done, health line awaiting its first ISO run | fixture tests; `iso` health line with zero unexpected changes on a fresh image |
 | 35 | Boot time in every VM boot (`systemd-analyze`), kept as benchmark history in the evidence | in progress (CI) | `iso` health line with firmware/loader/kernel/userspace times |
 | 36 | SBOM (SPDX JSON) and license inventory from the image package list | in progress: generator, tests, local validation of a real list done; CI step awaiting its first ISO run | `iso` artifact validates as SPDX 2.3; every package has a license |

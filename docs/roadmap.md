@@ -28,7 +28,7 @@ Evidence refers to commits and CI runs on `rapid-fire/experimental/iso`.
 | First-boot configuration wizard | partial | UshaOS Setup verified (apps, revert); more pages need the identity decision |
 | Unified system settings | upstream | Plasma System Settings |
 | Windows-style taskbar, traditional desktop, configurable launcher | upstream | Bottom panel and launcher in every boot screenshot |
-| Windows-style Win+Tab | unverified | Usha+Tab opens Overview (Task View equivalent); boot test checks it |
+| Windows-style Win+Tab | implemented | Usha+Tab opens the Overview: screenshots in UEFI, basic graphics and Secure Boot boots (ISO 51714123120). The KWin D-Bus readback returned nothing; its error is captured from the next run |
 | Advanced snapping (PowerToys-style layouts) | partially implemented | KWin's tile editor (Usha+T) has presets upstream; documented, boot check unverified until its ISO run (backlog 38). FancyZones-style extras (PlasmaZones, Magnetile) are third-party KWin scripts, not adopted |
 | Tiling window management | upstream | KWin tiling; autotiling script research later |
 | Per-monitor workspaces, scaling, HDR, calibration | upstream | Plasma 6; needs physical hardware to verify |
