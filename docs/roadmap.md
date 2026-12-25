@@ -29,7 +29,7 @@ Evidence refers to commits and CI runs on `rapid-fire/experimental/iso`.
 | Unified system settings | upstream | Plasma System Settings |
 | Windows-style taskbar, traditional desktop, configurable launcher | upstream | Bottom panel and launcher in every boot screenshot |
 | Windows-style Win+Tab | unverified | Usha+Tab opens Overview (Task View equivalent); boot test checks it |
-| Advanced snapping (PowerToys-style layouts) | partial | KWin custom tiling (Meta+T) is upstream; preset layouts are backlog 38 |
+| Advanced snapping (PowerToys-style layouts) | partially implemented | KWin's tile editor (Usha+T) has presets upstream; documented, boot check unverified until its ISO run (backlog 38). FancyZones-style extras (PlasmaZones, Magnetile) are third-party KWin scripts, not adopted |
 | Tiling window management | upstream | KWin tiling; autotiling script research later |
 | Per-monitor workspaces, scaling, HDR, calibration | upstream | Plasma 6; needs physical hardware to verify |
 | Wallpapers, dynamic themes | upstream | Plasma |

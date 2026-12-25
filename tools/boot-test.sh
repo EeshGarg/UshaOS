@@ -95,6 +95,12 @@ echo "screendump $dir/screen-$mode-ushatab.ppm" | socat - UNIX-CONNECT:"$dir/mon
 type_serial "echo TABTEST-\$(busctl --user call org.kde.KWin /Effects org.kde.kwin.Effects isEffectActive s overview | tr -d ' ')" 4
 echo "usha-tab test: overview active = $( { grep -ao 'TABTEST-b[a-z]*' "$serial" || true; } | tail -1 | cut -d- -f2) (screen-$mode-ushatab.png)"
 echo "sendkey esc" | socat - UNIX-CONNECT:"$dir/mon.sock" >/dev/null 2>&1 || true
+# Usha+T opens KWin's tile editor, its snap layouts (Windows: Win+Z). Upstream, unchanged; reported.
+sleep 1; echo "sendkey meta_l-t" | socat - UNIX-CONNECT:"$dir/mon.sock" >/dev/null 2>&1 || true; sleep 3
+echo "screendump $dir/screen-$mode-ushat.ppm" | socat - UNIX-CONNECT:"$dir/mon.sock" >/dev/null 2>&1 || true
+type_serial "echo TILETEST-\$(busctl --user call org.kde.KWin /Effects org.kde.kwin.Effects isEffectActive s tileseditor | tr -d ' ')" 4
+echo "usha-t test: tile editor active = $( { grep -ao 'TILETEST-b[a-z]*' "$serial" || true; } | tail -1 | cut -d- -f2) (screen-$mode-ushat.png)"
+echo "sendkey esc" | socat - UNIX-CONNECT:"$dir/mon.sock" >/dev/null 2>&1 || true
 if [ "${keytest:-0}" = 0 ]; then  # separate: shortcut not registered / not invoked / keys not delivered
 	type_serial "echo USHA-DIAG-BEGIN" 2
 	for c in "grep -A1 ushaos-ai /etc/xdg/kglobalshortcutsrc" "grep -A1 ushaos-ai ~/.config/kglobalshortcutsrc" \

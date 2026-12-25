@@ -58,6 +58,9 @@ validator (spdx-tools).
   the keys in System Settings > Shortcuts > UshaOS AI.
 - **Usha+Tab** opens the Overview of all windows and desktops, as Win+Tab
   opens Task View on Windows. Alt+Tab switches windows as usual.
+- **Usha+T** opens the snap layout editor: pick a preset (halves, thirds,
+  grids) or draw your own. Then drag a window with Shift held to drop it into
+  a zone. This is KDE's own tiling, unchanged.
 - **Devices and Drivers** (in the app menu, or `ushaos devices`): every PCI
   device with the driver it uses, and any device without one.
 - **UshaOS Setup** (in the app menu; opens once at a new user's first login
