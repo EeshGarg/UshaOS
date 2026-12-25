@@ -67,7 +67,7 @@ Evidence refers to commits and CI runs on `rapid-fire/experimental/iso`.
 | IDE provisioning | implemented | VSCodium feature live in CI |
 | One-command compilers | implemented | gcc, g++, make in the desktop profile |
 | Language runtimes | partial | current Python; others on request |
-| Containers | partial | Docker engine and CLI ship; a GUI manager is missing |
+| Containers | partial | Docker engine and CLI ship; a GUI manager is missing. Podman Desktop is Flathub-only, so it needs owner approval (Flathub is approved only for the ADR 0007 apps) |
 | Git, dependency resolution, build isolation | upstream / partial | git; bubblewrap; containers |
 | .LEXE development tools | blocked | .LEXE owns them; UshaOS ships the runtime (ADR 0006) |
 | MrManager, MrsKnowledge integration | implemented | MCP server, `tools/mrsk_guard.py`, legislature tool |
