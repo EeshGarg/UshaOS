@@ -29,7 +29,7 @@ Evidence refers to commits and CI runs on `rapid-fire/experimental/iso`.
 | Unified system settings | upstream | Plasma System Settings |
 | Windows-style taskbar, traditional desktop, configurable launcher | upstream | Bottom panel and launcher in every boot screenshot |
 | Windows-style Win+Tab | implemented | Usha+Tab opens the Overview: screenshots in UEFI, basic graphics and Secure Boot boots (ISO 51714123120). The KWin D-Bus readback returned nothing; its error is captured from the next run |
-| Advanced snapping (PowerToys-style layouts) | partially implemented | KWin's tile editor (Usha+T) has presets upstream; documented, boot check unverified until its ISO run (backlog 38). FancyZones-style extras (PlasmaZones, Magnetile) are third-party KWin scripts, not adopted |
+| Advanced snapping (PowerToys-style layouts) | implemented | KWin's tile editor (Usha+T) has presets; open after Usha+T in the UEFI boot screenshot (ISO 51724047178); documented |
 | Tiling window management | upstream | KWin tiling; autotiling script research later |
 | Per-monitor workspaces, scaling, HDR, calibration | upstream | Plasma 6; needs physical hardware to verify |
 | Wallpapers, dynamic themes | upstream | Plasma |
@@ -45,7 +45,7 @@ Evidence refers to commits and CI runs on `rapid-fire/experimental/iso`.
 | Device manager | implemented | Devices and Drivers verified in all boot modes (ISO 51692921342) |
 | Memory compression, zram | implemented | zram health check in every boot; adaptive tuning only with a benchmark |
 | Memory pressure management | upstream | systemd-oomd (Fedora default) |
-| Resource priorities, CPU affinity per app | partially implemented | `ushaos run --priority/--memory/--cpus/--cpu-set -- CMD` starts a user scope with cgroup limits (unit-tested); the VM readback check is unverified until its ISO run (backlog 39) |
+| Resource priorities, CPU affinity per app | implemented (affinity in CI) | `ushaos run` limits verified in all three boots (ISO 51724047178); `--cpu-set` moved to taskset after the cgroup property was measured ignored |
 | Power monitoring, battery drain, sleep/resume diagnostics | missing | needs physical hardware; shares research with GHelper UX |
 | Gaming / development performance profiles | upstream / missing | tuned-ppd upstream; UshaOS profiles after a measurement |
 | Battery longevity | upstream | Plasma charge limits where the firmware supports them |
@@ -56,7 +56,7 @@ Evidence refers to commits and CI runs on `rapid-fire/experimental/iso`.
 | NPU capability discovery | unverified | `npu.present`, `npu.intel`, `npu.amd` from PCI class 12xx (unit tests; no NPU in the CI VM) |
 | Firmware updates | implemented | fwupd in the image |
 | Thermal and fan control | blocked | firmware-specific; GHelper UX owns the research |
-| Startup optimization | missing | backlog 35: measure boot time in every boot first |
+| Startup optimization | partially implemented | every boot reports firmware/loader/kernel/initrd/userspace times and the three slowest services (ISO 51724047178: kernel to desktop 17.8-41.4 s, mostly initrd; slowest tuned 2.5 s). No optimisation yet |
 | Secure Boot regression testing | implemented | CI gate: install, update, reboot under Secure Boot |
 | Physical hardware testing | blocked | no hardware in CI; G16/Bessie/Precision need owner scheduling |
 | Machine-tuned builds | implemented (measured) | ADR 0008: under 2% gain for liblzma and libzstd, nothing shipped |
@@ -97,7 +97,7 @@ Evidence refers to commits and CI runs on `rapid-fire/experimental/iso`.
 | Report-only CI suppression | implemented | `reports/**` and `competitors/**` no longer start CI |
 | Testing dependency manifest | implemented | `.mrm/testdeps.json` (valid) |
 | Reproducible builds | partial | UshaOS's share done (ADR 0005); KIWI upstream issue is an owner call |
-| SBOM and license inventory | partially implemented | `tools/sbom.py` writes SPDX 2.3 from KIWI's package list, checked by the reference validator; a document made from a real image's list (2319 packages) validated locally; the CI step is unverified until its first ISO run (backlog 36) |
+| SBOM and license inventory | implemented | every ISO run publishes `sbom/sbom.spdx.json` (2319 packages), validated as SPDX 2.3 by spdx-tools in CI (ISO 51724047178) |
 | ARM64 Linux | missing (researched) | free arm64 runner: Fedora 45 aarch64 KIWI and boot packages install, ample disk, but no KVM, so boot tests would run under emulation (backlog 40) |
 | Adversarial testing | implemented | escape test, crash test, property tests |
 | Competitor research | implemented | `competitors/` |

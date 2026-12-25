@@ -9,7 +9,7 @@ from tests.test_cli import run as cli
 class PropertiesTests(unittest.TestCase):
     def test_limits(self):
         self.assertEqual(properties("low", memory="4G", cpus="0.5", cpu_set="0-3,6"),
-                         ["CPUWeight=20", "IOWeight=20", "MemoryMax=4G", "CPUQuota=50%", "AllowedCPUs=0-3,6"])
+                         ["CPUWeight=20", "IOWeight=20", "MemoryMax=4G", "CPUQuota=50%"])
         self.assertEqual(properties(), ["CPUWeight=100", "IOWeight=100"])
 
     def test_rejected(self):
@@ -27,6 +27,11 @@ class ArgvTests(unittest.TestCase):
         self.assertEqual(argv[-3:], ["--", "firefox", "--new-window"])
         self.assertIn("MemoryMax=2G", argv)
         self.assertNotIn("--nice=0", build_argv(["x"], priority="high"))
+
+    def test_cpu_set_is_affinity_not_a_cgroup_property(self):
+        argv = build_argv(["make"], cpu_set="0-3")
+        self.assertEqual(argv[-5:], ["--", "taskset", "--cpu-list", "0-3", "make"])
+        self.assertFalse(any(a.startswith("AllowedCPUs") for a in argv))
 
     def test_command_required(self):
         with self.assertRaises(RunError):

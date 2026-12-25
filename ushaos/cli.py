@@ -73,6 +73,8 @@ def _main(argv) -> int:
     ru.add_argument("command", nargs=argparse.REMAINDER)
     vf = sub.add_parser("verify", help="packaged files changed since install, without the expected edits (read-only)")
     vf.add_argument("--from", dest="rpm_output", type=Path, help=argparse.SUPPRESS)  # saved rpm -Va output
+    vf.add_argument("--quick", action="store_true",
+                    help="skip file digests: size, mode, owner and missing files only (minutes faster)")
     fe = sub.add_parser("features", help="opt-in features of a profile: NAME on|off")
     fe.add_argument("--profile", default="desktop")
     for name in ("plan", "apply"):
@@ -142,7 +144,7 @@ def _main(argv) -> int:
         elif live:
             import subprocess
             try:  # rpm exits 1 whenever anything differs, so its status says nothing here
-                text = subprocess.run(["rpm", "-Va", "--nodeps", "--noscripts"], capture_output=True,
+                text = subprocess.run(["rpm", "-Va", "--nodeps", "--noscripts"] + (["--nofiledigest"] if args.quick else []), capture_output=True,
                                       text=True, errors="replace").stdout
             except OSError as e:
                 print(f"verify: cannot run rpm: {e}", file=sys.stderr)

@@ -64,13 +64,18 @@ done
 sleep 10  # first wake showed only a cursor on black: give Plasma time to repaint
 echo "screendump $dir/screen-$mode.ppm" | socat - UNIX-CONNECT:"$dir/mon.sock" >/dev/null 2>&1 || true
 sleep 2
+# The live session auto-locks when idle, and a slow boot can reach the lock
+# screen before this point (Secure Boot run 51724047178): keys would go to the
+# locker. Log in on the serial console and unlock first (the live user has no
+# password; this changes only the test VM).
+type_serial "" 2; type_serial liveuser 8
+type_serial "sudo loginctl unlock-sessions" 4
 # Usha key test: Usha+A, then I must start the AI launcher (it logs each launch).
 for cmd in "sendkey meta_l-a" "sendkey i"; do
 	echo "$cmd" | socat - UNIX-CONNECT:"$dir/mon.sock" >/dev/null 2>&1 || true; sleep 1
 done
 sleep 8
 echo "screendump $dir/screen-$mode-ai.ppm" | socat - UNIX-CONNECT:"$dir/mon.sock" >/dev/null 2>&1 || true
-type_serial "" 2; type_serial liveuser 8
 type_serial "echo KEYTEST-\$(sudo journalctl -b -t ushaos-ai --no-pager -o cat | grep -c 'ushaos-ai: launched')" 6
 keytest=$( { grep -ao 'KEYTEST-[0-9]*' "$serial" || true; } | tail -1 | cut -d- -f2)
 echo "usha-key test: ${keytest:-unknown} launch(es) logged (expected >= 1)"
@@ -92,14 +97,14 @@ fi
 echo "sendkey esc" | socat - UNIX-CONNECT:"$dir/mon.sock" >/dev/null 2>&1 || true; sleep 1
 echo "sendkey meta_l-tab" | socat - UNIX-CONNECT:"$dir/mon.sock" >/dev/null 2>&1 || true; sleep 3
 echo "screendump $dir/screen-$mode-ushatab.ppm" | socat - UNIX-CONNECT:"$dir/mon.sock" >/dev/null 2>&1 || true
-type_serial "echo TABTEST-\$(busctl --user call org.kde.KWin /Effects org.kde.kwin.Effects isEffectActive s overview 2>&1 | tr -s ' \\n' '_' | head -c 120)" 4
-echo "usha-tab test: overview active = $( { grep -ao 'TABTEST-[^ ]*' "$serial" || true; } | tail -1 | cut -d- -f2-) (screen-$mode-ushatab.png)"
+type_serial "echo TABTEST-\$(busctl --user get-property org.kde.KWin /Effects org.kde.kwin.Effects activeEffects 2>&1 | tr ' ' '\\n' | grep -cx '\"overview\"')" 4
+echo "usha-tab test: overview active (1 = yes) = $( { grep -ao 'TABTEST-[^ ]*' "$serial" || true; } | tail -1 | cut -d- -f2-) (screen-$mode-ushatab.png)"
 echo "sendkey esc" | socat - UNIX-CONNECT:"$dir/mon.sock" >/dev/null 2>&1 || true
 # Usha+T opens KWin's tile editor, its snap layouts (Windows: Win+Z). Upstream, unchanged; reported.
 sleep 1; echo "sendkey meta_l-t" | socat - UNIX-CONNECT:"$dir/mon.sock" >/dev/null 2>&1 || true; sleep 3
 echo "screendump $dir/screen-$mode-ushat.ppm" | socat - UNIX-CONNECT:"$dir/mon.sock" >/dev/null 2>&1 || true
-type_serial "echo TILETEST-\$(busctl --user call org.kde.KWin /Effects org.kde.kwin.Effects isEffectActive s tileseditor 2>&1 | tr -s ' \\n' '_' | head -c 120)" 4
-echo "usha-t test: tile editor active = $( { grep -ao 'TILETEST-[^ ]*' "$serial" || true; } | tail -1 | cut -d- -f2-) (screen-$mode-ushat.png)"
+type_serial "echo TILETEST-\$(busctl --user get-property org.kde.KWin /Effects org.kde.kwin.Effects activeEffects 2>&1 | tr ' ' '\\n' | grep -cx '\"tileseditor\"')" 4
+echo "usha-t test: tile editor active (1 = yes) = $( { grep -ao 'TILETEST-[^ ]*' "$serial" || true; } | tail -1 | cut -d- -f2-) (screen-$mode-ushat.png)"
 echo "sendkey esc" | socat - UNIX-CONNECT:"$dir/mon.sock" >/dev/null 2>&1 || true
 # Ctrl+Shift+Esc opens System Monitor (Windows: Task Manager). Reported.
 sleep 1; echo "sendkey ctrl-shift-esc" | socat - UNIX-CONNECT:"$dir/mon.sock" >/dev/null 2>&1 || true; sleep 6

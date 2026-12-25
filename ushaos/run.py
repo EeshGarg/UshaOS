@@ -42,10 +42,8 @@ def properties(priority: str = "normal", memory: str | None = None, cpus: str | 
         if not 0 < n <= 4096:
             raise RunError("cpus is a number of CPUs such as 2 or 0.5")
         props.append(f"CPUQuota={round(n * 100)}%")
-    if cpu_set is not None:
-        if not _CPUSET.fullmatch(cpu_set):
-            raise RunError("cpu-set is a CPU list such as 0-3 or 0,2")
-        props.append(f"AllowedCPUs={cpu_set}")
+    if cpu_set is not None and not _CPUSET.fullmatch(cpu_set):
+        raise RunError("cpu-set is a CPU list such as 0-3 or 0,2")
     return props
 
 
@@ -58,4 +56,10 @@ def build_argv(command: list[str], **limits) -> list[str]:
         argv.append(f"--nice={nice}")
     for p in properties(**limits):
         argv += ["-p", p]
-    return argv + ["--", *command]
+    argv.append("--")
+    # AllowedCPUs needs the cpuset controller, which systemd does not delegate
+    # to user managers (measured: cpu io memory pids only, ISO 51724047178), so
+    # the property would be accepted and ignored. CPU affinity needs no cgroup.
+    if limits.get("cpu_set") is not None:
+        argv += ["taskset", "--cpu-list", limits["cpu_set"]]
+    return argv + list(command)
