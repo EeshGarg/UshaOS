@@ -34,13 +34,20 @@ install -Dm755 -t "$stage/usr/bin" "$work/lexe-build/lexe" "$work/lexe-build/lex
 install -Dm644 "$work/lexe/packaging/lexe-builder.desktop" "$stage/usr/share/applications/lexe-builder.desktop"
 install -Dm644 "$work/lexe/LICENSE" "$stage/usr/share/licenses/lexe/LICENSE"
 
-echo "== .LEXE sample, signed with a throwaway key (an unknown publisher, by design)"
-sample=$work/lexe/$(lock lexe.sample)
-make -s -C "$sample"
-key=$(mktemp -d)/sample-key.json
-"$work/lexe-build/lexe" keygen "$key" >/dev/null
-"$work/lexe-build/lexe" build "$sample" -o "$stage/usr/share/ushaos/samples/cli-hello.lexe" --key "$key" >/dev/null
-rm -rf "$(dirname "$key")"
+# The sample's lexe.json declares x86_64 only (and its Makefile pins
+# -march=x86-64): on other architectures it is left out rather than built
+# into a package that would misstate its architecture.
+if [ "$(uname -m)" = x86_64 ]; then
+	echo "== .LEXE sample, signed with a throwaway key (an unknown publisher, by design)"
+	sample=$work/lexe/$(lock lexe.sample)
+	make -s -C "$sample"
+	key=$(mktemp -d)/sample-key.json
+	"$work/lexe-build/lexe" keygen "$key" >/dev/null
+	"$work/lexe-build/lexe" build "$sample" -o "$stage/usr/share/ushaos/samples/cli-hello.lexe" --key "$key" >/dev/null
+	rm -rf "$(dirname "$key")"
+else
+	echo "== .LEXE sample skipped: it declares x86_64 only, this build is $(uname -m)"
+fi
 
 # Reproducible-builds convention: timestamps UshaOS writes come from its commit.
 # Only UshaOS's own step gets it: KIWI 11.1.31 in SOURCE_DATE_EPOCH mode crashes
