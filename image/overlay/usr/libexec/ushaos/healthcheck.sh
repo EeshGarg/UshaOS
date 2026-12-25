@@ -87,6 +87,10 @@ integrity() { local out rc start=$SECONDS; out=$(timeout 300 ushaos verify --qui
 	printf '%s\n' "$out" | logger -t ushaos-verify  # the whole list, for the boot test's evidence
 	echo "$out" | sed -n '1p;/^unexpected:/{p;q}'; echo "($((SECONDS - start)) s)"; true; }
 check integrity integrity
+# Each unexpected path on its own line (up to 10), so every test's evidence,
+# including the installed-disk test, has the whole list. Reported only.
+journalctl -b -t ushaos-verify -o cat --no-pager 2>/dev/null | grep '^unexpected:' | head -10 \
+	| while read -r line; do say "integrity-detail $line"; done
 check lexe-runtime sh -c 'test -x /usr/bin/lexe && test -x /usr/bin/lexe-ui && echo /usr/bin/lexe'
 session lexe-integration wait_for 120 as_user lexe integrate --verify
 if [ "$live" = yes ]; then
