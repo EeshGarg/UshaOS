@@ -1,11 +1,11 @@
 name: iso-arm64
 # Backlog 40: a native aarch64 build of the same image on the free arm64
 # runner (no KVM there, so no boot test yet). Evidence only, never the ISO
-# (release gate, ADR 0005). Runs when this file changes, or by hand.
+# (release gate, ADR 0005). Runs when this file or the build script changes.
 on:
   push:
     branches: ["rapid-fire/**"]
-    paths: [.github/workflows/iso-arm64.yml]
+    paths: [.github/workflows/iso-arm64.yml, tools/build-iso.sh]
   workflow_dispatch:
 permissions:
   contents: read
