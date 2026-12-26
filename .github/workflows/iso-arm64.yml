@@ -1,18 +1,19 @@
 name: iso-arm64
 # Backlog 40: a native aarch64 build of the same image on the free arm64
-# runner (no KVM there, so no boot test yet). Evidence only, never the ISO
-# (release gate, ADR 0005). Runs when this file or the build script changes.
+# runner, then a report-only boot test under TCG emulation (no KVM there)
+# that measures how long the boot takes. Evidence only, never the ISO
+# (release gate, ADR 0005). Runs when this file or its scripts change.
 on:
   push:
     branches: ["rapid-fire/**"]
-    paths: [.github/workflows/iso-arm64.yml, tools/build-iso.sh]
+    paths: [.github/workflows/iso-arm64.yml, tools/build-iso.sh, tools/boot-test-arm64.sh]
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
   build:
     runs-on: ubuntu-24.04-arm
-    timeout-minutes: 180
+    timeout-minutes: 330
     steps:
       - uses: actions/checkout@v4
       - name: Build ISO (disposable privileged Fedora 45 aarch64 container)
@@ -26,6 +27,15 @@ jobs:
           ls -la out/iso && cat out/iso/SHA256SUMS
       - name: SBOM (SPDX 2.3), validated
         run: tools/sbom-check.sh out/iso/packages.txt out/iso/ushaos-commit.txt out/sbom
+      - name: Boot test under emulation (report-only, backlog 40)
+        continue-on-error: true
+        timeout-minutes: 160
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq qemu-system-arm qemu-efi-aarch64 socat netpbm >/dev/null
+          bash tools/boot-test-arm64.sh out/iso/UshaOS-desktop-live-aarch64.iso out/boot 150
+      - name: Screenshot
+        if: always()
+        run: for f in out/boot/*.ppm; do [ -e "$f" ] && pnmtopng "$f" >"${f%.ppm}.png" && rm "$f"; done; true
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -38,3 +48,5 @@ jobs:
             out/iso/upstream.lock.json
             out/iso/ushaos-commit.txt
             out/sbom/
+            out/boot/*.log
+            out/boot/*.png

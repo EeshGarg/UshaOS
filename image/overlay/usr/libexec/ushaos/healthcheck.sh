@@ -2,11 +2,16 @@
 # UshaOS boot health check. Read the results with:
 #   journalctl -b -u ushaos-healthcheck
 # Each check prints "USHAOS-HEALTH: <name> ok|FAIL ..."; the last line is the
-# verdict. Copies go to the first serial port when present (VM boot tests).
+# verdict. Copies go to the first working serial port (VM boot tests).
 set -u
 say() {
 	echo "USHAOS-HEALTH: $*"
-	{ [ -w /dev/ttyS0 ] && echo "USHAOS-HEALTH: $*" >/dev/ttyS0; } 2>/dev/null || true
+	# ttyS0 on x86_64 (and other PCs); ttyAMA0 on ARM virtual machines.
+	local t
+	for t in /dev/ttyS0 /dev/ttyAMA0; do
+		{ [ -w "$t" ] && echo "USHAOS-HEALTH: $*" >"$t"; } 2>/dev/null && break
+	done
+	return 0
 }
 fails=0
 # Output is captured in a variable, not a temp file: a confined service
