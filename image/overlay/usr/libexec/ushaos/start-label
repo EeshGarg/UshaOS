@@ -6,11 +6,16 @@
 set -u
 marker=${XDG_CONFIG_HOME:-$HOME/.config}/ushaos/start-label-done
 [ -e "$marker" ] && exit 0
-js='panels().forEach(function (p) { p.widgets().forEach(function (w) {
+# The script prints how many launchers it labelled. plasmashell accepts it
+# before the panel exists (the suspected cause of the ISO 51989199030
+# failure), so a run that labelled nothing is retried, never marked done.
+js='var n = 0; panels().forEach(function (p) { p.widgets().forEach(function (w) {
 	if (w.type == "org.kde.plasma.kickoff") {
-		w.currentConfigGroup = ["General"]; w.writeConfig("menuLabel", "Start"); w.reloadConfig(); } }); });'
+		w.currentConfigGroup = ["General"]; w.writeConfig("menuLabel", "Start"); w.reloadConfig(); n++; } }); });
+print("labelled=" + n);'
 i=0
-until busctl --user call org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell evaluateScript s "$js" >/dev/null 2>&1; do
+until busctl --user call org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell evaluateScript s "$js" 2>/dev/null |
+	grep -q 'labelled=[1-9]'; do
 	i=$((i + 1)); [ "$i" -ge 30 ] && exit 1  # plasmashell not up within a minute: try again next login
 	sleep 2
 done
