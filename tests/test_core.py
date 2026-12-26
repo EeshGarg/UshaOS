@@ -1,4 +1,5 @@
 import json
+import os
 import shutil
 import tempfile
 import unittest
@@ -512,6 +513,45 @@ class DependencyRollbackTests(Sandbox):
             DepBackend.PROTECTED = set()
         self.assertIn("kept by dnf libshared", out)
         self.assertEqual(self.probe().installed_packages(), before | {"libshared"})
+
+
+class IdentityTests(Sandbox):
+    """Text-only branding (ADR 0012): NAME says UshaOS, the ID stays Fedora's."""
+
+    def test_rebrand_keeps_fedora_ids_and_drops_the_logo(self):
+        base = (self.root / "usr/lib/os-release").read_text()
+        out = planner.parse_os_release(planner.rebrand(base, "UshaOS"))
+        self.assertEqual(out["NAME"], "UshaOS")
+        self.assertEqual(out["PRETTY_NAME"], "UshaOS on Fedora Linux 41 (KDE Plasma)")
+        self.assertEqual((out["ID"], out["VERSION_ID"], out["VARIANT_ID"]), ("fedora", "41", "kde"))
+        self.assertNotIn("LOGO", out)
+
+    def test_name_is_validated(self):
+        for bad in ('Usha"OS', "Usha$OS", "", "x" * 41, "Usha\nOS"):
+            m = self.write_manifest("p", f"[identity]\nname = {json.dumps(bad)}\n")
+            with self.assertRaises(ManifestError, msg=bad):
+                load_profile(m, "p")
+
+    def test_follows_a_fedora_upgrade(self):
+        self.apply()
+        base = self.root / "usr/lib/os-release"
+        base.write_text(base.read_text().replace("41", "42"))
+        (a,) = self.plan().actions
+        self.assertEqual(a["path"], "/etc/os-release")
+        self.assertIn("UshaOS on Fedora Linux 42", a["content"])
+
+    @unittest.skipUnless(hasattr(os, "symlink") and os.name == "posix", "Fedora's link: POSIX only")
+    def test_replaces_fedoras_link_and_rollback_restores_the_link(self):
+        link = self.root / "etc/os-release"
+        os.symlink("../usr/lib/os-release", link)
+        t = self.apply()
+        self.assertFalse(link.is_symlink())
+        self.assertIn('NAME="UshaOS"', link.read_text())
+        self.assertEqual(self.plan().actions, [], "second plan must be empty")
+        tx.rollback(t, self.probe(), tx.FixtureBackend(self.probe(), self.state))
+        self.assertTrue(link.is_symlink())
+        self.assertEqual(os.readlink(link), "../usr/lib/os-release")
+        self.assertFalse((self.root / "etc/.os-release.ushaos-tmp").exists())
 
 
 class FeatureTests(Sandbox):

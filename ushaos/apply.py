@@ -150,6 +150,8 @@ def apply(plan: Plan, probe: Probe, backend) -> Path:
 
     def backup(path: str) -> dict:
         cur = probe.path(path)
+        if cur.is_symlink():  # only the identity replaces one (/etc/os-release); restore the link itself
+            return {"existed": True, "link": os.readlink(cur)}
         if not cur.is_file():
             # Directories apply creates for a new file go again on rollback.
             created = []
@@ -306,7 +308,12 @@ def rollback(tx: Path, probe: Probe, backend, log=lambda line: None) -> list[str
             installed = probe.installed_packages()
         elif op in ("file", "kde"):
             target = probe.path(step["path"])
-            if step["existed"]:
+            if "link" in step:
+                tmp = tmp_path(target)
+                tmp.unlink(missing_ok=True)
+                os.symlink(step["link"], tmp)
+                os.replace(tmp, target)
+            elif step["existed"]:
                 atomic_write(target, (tx / "backup" / step["backup"]).read_bytes(), step["mode"])
             elif target.exists():
                 target.unlink()

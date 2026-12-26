@@ -18,11 +18,14 @@ profile="${1:-desktop}"
 read -r -a extra <<< "${USHAOS_PLAN_ARGS:-}"  # e.g. "--enable lexe"
 u() { python3 -m ushaos "$@"; }
 snap() { rpm -qa --queryformat '%{NAME}.%{ARCH}\n' | sort; sha256sum /etc/xdg/kdeglobals 2>/dev/null || echo "kdeglobals absent"
+  stat -c '%F %N' /etc/os-release; sha256sum /etc/os-release  # Fedora's link must come back, not a copy
   { find /var/lib/flatpak/app /var/lib/flatpak/runtime -mindepth 1 -maxdepth 1 2>/dev/null || true; } | sort; }
 before="$(snap)"
 
 u plan --profile "$profile" "${extra[@]}"
 u apply --profile "$profile" "${extra[@]}" --yes
+grep -qx 'NAME="UshaOS"' /etc/os-release && grep -qx 'ID=fedora' /etc/os-release \
+  || { echo "FAIL: identity not applied" >&2; cat /etc/os-release >&2; exit 1; }
 u plan --profile "$profile" | tee /tmp/ushaos-replan.txt
 not_idempotent() {  # name the owner of every file the re-plan wants to change again
   sed -n 's/^file *\(\/[^ ]*\).*/\1/p' /tmp/ushaos-replan.txt | while read -r f; do

@@ -23,6 +23,8 @@ PACKAGE_NAME = re.compile(r"^[A-Za-z0-9_+][A-Za-z0-9_.+-]*$")
 MODE = re.compile(r"^[0-7]{3,4}$")
 # KDE config names: kdeglobals, kwinrc, plasma-org.kde.plasma.desktop-appletsrc.
 KDE_FILE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.+-]*$")
+# os-release NAME: plain text that needs no escaping inside a double-quoted value.
+IDENTITY_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9 ._+-]{0,39}$")
 # UshaOS's own state and journals: a manifest must never be able to overwrite them.
 RESERVED_DIR = "/var/lib/ushaos"
 
@@ -67,6 +69,7 @@ class Profile:
     kde: dict[tuple[str, str, str], KdeSetting] = field(default_factory=dict)
     conditionals: list[Conditional] = field(default_factory=list)
     features: set[str] = field(default_factory=set)  # opt-in, exposed as "feature.<name>"
+    identity: str | None = None  # text name shown as the OS name (ADR 0012); ID stays Fedora's
 
 
 # Reverse-DNS with at least three elements, as Flatpak requires; never an option.
@@ -129,7 +132,8 @@ def _parse_mode(raw, where: str) -> int:
 def _apply_layer(profile: Profile, data: dict, name: str) -> None:
     if data.get("schema") != SCHEMA_VERSION:
         raise ManifestError(f"{name}: unsupported schema {data.get('schema')!r}, expected {SCHEMA_VERSION}")
-    known = {"schema", "id", "description", "extends", "target", "packages", "files", "kde", "conditional", "features"}
+    known = {"schema", "id", "description", "extends", "target", "packages", "files", "kde", "conditional", "features",
+             "identity"}
     unknown = set(data) - known
     if unknown:
         raise ManifestError(f"{name}: unknown keys {sorted(unknown)}")
@@ -192,6 +196,14 @@ def _apply_layer(profile: Profile, data: dict, name: str) -> None:
             if not FLATPAK_ID.match(app):
                 raise ManifestError(f"{where}.flatpak: {app!r} is not a Flatpak application ID")
         profile.conditionals.append(Conditional(cap, tuple(_pkg_list(c.get("install", []), where)), files, apps))
+
+    ident = _table(data.get("identity", {}), f"{name}.identity")
+    if unknown := set(ident) - {"name"}:
+        raise ManifestError(f"{name}.identity: unknown keys {sorted(unknown)}")
+    if "name" in ident:
+        if not isinstance(ident["name"], str) or not IDENTITY_NAME.match(ident["name"]):
+            raise ManifestError(f"{name}.identity.name: expected 1-40 letters, digits, spaces or ._+-")
+        profile.identity = ident["name"]
 
     feats = _table(data.get("features", {}), f"{name}.features")
     if unknown := set(feats) - {"enable", "disable"}:

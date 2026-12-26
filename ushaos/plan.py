@@ -14,7 +14,7 @@ from dataclasses import dataclass, field
 from . import kconfig
 from .hardware import capabilities
 from .manifest import Profile
-from .probe import Probe
+from .probe import Probe, parse_os_release
 
 STATE_PATH = "/var/lib/ushaos/state.json"
 XDG_DIR = "/etc/xdg"
@@ -70,6 +70,39 @@ def compatibility(profile: Profile, probe: Probe) -> list[str]:
     if probe.is_ostree():
         errors.append("image-based (ostree) system detected; UshaOS transforms traditional mutable installs only")
     return errors
+
+
+# Text identity (ADR 0012): /etc/os-release overrides /usr/lib/os-release, which
+# Fedora's release package owns and keeps current. Fedora ships /etc/os-release
+# as a symbolic link to it; UshaOS replaces the link with a rebranded copy, and
+# rollback restores the link itself.
+OS_RELEASE, OS_RELEASE_BASE = "/etc/os-release", "/usr/lib/os-release"
+
+
+def _quote(value: str) -> str:
+    return '"' + "".join("\\" + c if c in '\\"$`' else c for c in value) + '"'
+
+
+def rebrand(base: str, name: str) -> str:
+    """Fedora's os-release with NAME and PRETTY_NAME naming UshaOS. ID,
+    VERSION_ID and VARIANT_ID stay Fedora's, so tools, upgrades and this
+    planner still recognise the system. LOGO goes: the branding is text only."""
+    fields = parse_os_release(base)
+    pretty = fields.get("PRETTY_NAME")
+    out = [f"# {name} identity over {OS_RELEASE_BASE}, written by ushaos; `ushaos revert` restores Fedora's."]
+    seen_pretty = False
+    for line in base.splitlines():
+        key = line.split("=", 1)[0].strip()
+        if key == "NAME":
+            out.append(f"NAME={_quote(name)}")
+        elif key == "PRETTY_NAME":
+            out.append(f"PRETTY_NAME={_quote(f'{name} on {pretty}' if pretty else name)}")
+            seen_pretty = True
+        elif key != "LOGO":
+            out.append(line)
+    if not seen_pretty:
+        out.append(f"PRETTY_NAME={_quote(name)}")
+    return "\n".join(out) + "\n"
 
 
 # Opt-in features and the system capabilities they cannot work without.
@@ -158,6 +191,20 @@ def build(profile: Profile, probe: Probe, enable: set[str] = frozenset(),
                 "op": "file", "path": path, "mode": f"{spec.mode:04o}", "sha256": _sha(new),
                 "exists": current is not None, "content": spec.content,
             })
+
+    if profile.identity:
+        base = probe.read_file(OS_RELEASE_BASE)
+        if OS_RELEASE in files:
+            plan.errors.append(f"{OS_RELEASE}: written by the identity; declare it in [identity], not [[files]]")
+        elif base is not None:  # every Fedora has it; a bare test root may not
+            new = rebrand(base.decode("utf-8", "replace"), profile.identity).encode()
+            target = probe.path(OS_RELEASE)
+            if probe.read_file(OS_RELEASE) != new or (POSIX and not target.is_symlink() and target.exists()
+                                                      and (target.stat().st_mode & 0o777) != 0o644):
+                plan.actions.append({
+                    "op": "file", "path": OS_RELEASE, "mode": "0644", "sha256": _sha(new),
+                    "exists": target.exists() or target.is_symlink(), "content": new.decode(),
+                })
 
     # Repository definitions and their signing keys must exist before dnf runs;
     # every other file is written after the packages (it may configure them).

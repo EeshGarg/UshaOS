@@ -16,3 +16,8 @@ install = ["fwupd", "flatpak"]
 path = "/etc/ushaos/release"
 mode = "0644"
 content = "UshaOS transformation layer on Fedora KDE\n"
+
+# Text-only branding (ADR 0012): the system names itself UshaOS. ID, VERSION_ID
+# and VARIANT_ID stay Fedora's; `ushaos revert` restores Fedora's os-release.
+[identity]
+name = "UshaOS"

@@ -24,11 +24,25 @@ The owner decided (2026-12-26):
     artifact for 14 days. The owner chose this option knowing that.
   - It is not a release: no tag, no release page, no announcement.
 
+- The text identity (added 2026-12-26, backlog 41): the base profile's
+  `[identity] name = "UshaOS"` makes the planner write `/etc/os-release` as
+  Fedora's `/usr/lib/os-release` with `NAME="UshaOS"` and
+  `PRETTY_NAME="UshaOS on Fedora Linux <version> (<edition>)"`. `LOGO` is
+  dropped, because the branding is text only.
+  - `ID`, `VERSION_ID` and `VARIANT_ID` stay Fedora's. Tools, `dnf
+    system-upgrade` and the planner's own compatibility check keep working.
+  - Fedora ships `/etc/os-release` as a symbolic link. The journal records
+    the link, and rollback or `ushaos revert` puts the link back rather than
+    a copy. The live CI job compares the link before and after.
+  - The override is computed from `/usr/lib/os-release`, so after a Fedora
+    upgrade the next plan rewrites it with the new version.
+  - This also names the system "UshaOS" on any Fedora where `ushaos apply`
+    runs, not only in the image. That is the point of the identity, and
+    `revert` undoes it.
+  - It says "on Fedora Linux": that is a factual statement of the base, not
+    a use of Fedora's logo.
+
 ## Still open
-- **Release identity.** os-release, the Welcome Center and the installer still
-  say Fedora, because `fedora-release-identity-kde` supplies that text.
-  Text-only branding means UshaOS should name itself there. This is backlog
-  41. `ushaos` reads os-release to recognise Fedora, so the change has to
-  keep `ID=fedora` (or teach the planner a new identity) and pass the live CI
-  job.
+- **The installer** may still say Fedora wherever it reads its own product
+  configuration instead of os-release. To be measured on the next ISO run.
 - **Public release** still needs the full release gate (ADR 0005).

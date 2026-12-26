@@ -1,0 +1,7 @@
+NAME="Fedora Linux"
+VERSION="41 (KDE Plasma)"
+ID=fedora
+VERSION_ID=41
+PRETTY_NAME="Fedora Linux 41 (KDE Plasma)"
+LOGO=fedora-logo-icon
+VARIANT_ID=kde
