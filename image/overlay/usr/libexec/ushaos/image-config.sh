@@ -38,6 +38,17 @@ if command -v kwriteconfig6 >/dev/null; then
 else
 	printf '\n[services][ushaos-ai.desktop]\n_launch=Meta+A, I\n' >>/etc/xdg/kglobalshortcutsrc
 fi
+# Text-only branding (ADR 0012): Breeze itself ships the installer's icon as
+# Fedora's logo (org.fedoraproject.AnacondaInstaller). /usr/local/share comes
+# first in XDG_DATA_DIRS, so a same-named link there shows Breeze's generic
+# install icon instead. No artwork is added and no packaged file changes.
+for theme in breeze breeze-dark; do
+	icons=/usr/local/share/icons/$theme/apps/48
+	mkdir -p "$icons"
+	ln -sfn /usr/share/icons/breeze/apps/48/system-software-install.svg \
+		"$icons/org.fedoraproject.AnacondaInstaller.svg"
+done
+test -e /usr/local/share/icons/breeze/apps/48/org.fedoraproject.AnacondaInstaller.svg
 # Presets (/usr/lib/systemd/*-preset/80-ushaos.preset) keep these enabled
 # even if presets are re-applied later; enable now as well, and prove it.
 systemctl enable ushaos-healthcheck.service
