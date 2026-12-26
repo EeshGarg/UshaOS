@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=UshaOS Start menu label
+Exec=/usr/libexec/ushaos/start-label
+NoDisplay=true
+OnlyShowIn=KDE;
+X-KDE-autostart-phase=2

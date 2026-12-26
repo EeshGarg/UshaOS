@@ -3,8 +3,9 @@ name: iso
 # privileged Fedora container, then boots it in QEMU under UEFI and under
 # Secure Boot and waits for the in-image health check verdict, then installs
 # it to a virtual disk and checks the installed system the same way.
-# The ISO itself is not uploaded until the release gate (remix branding and
-# owner approval) is met: only checksums, manifests, logs and screenshots.
+# Public releases wait for the release gate (ADR 0005). The owner approved a
+# demo copy on 2026-12-26 (ADR 0012): a run that passes every boot and install
+# test also uploads its ISO as a 14-day artifact, for the owner's USHA VM.
 on:
   push:
     branches: [main, "rapid-fire/**"]
@@ -64,6 +65,15 @@ jobs:
         run: tools/boot-test.sh out/iso/UshaOS-desktop-live-x86_64.iso out/boot secureboot
       - name: Install-to-disk and update test under Secure Boot (kickstart, boot the disk, dnf upgrade, reboot)
         run: USHAOS_UPDATE_TEST=1 tools/install-test.sh out/iso/UshaOS-desktop-live-x86_64.iso out/install
+      - name: Demo ISO (owner-approved demo copy, ADR 0012; only after every test passed)
+        uses: actions/upload-artifact@v4
+        with:
+          name: ushaos-demo-iso
+          retention-days: 14
+          compression-level: 0  # already compressed
+          path: |
+            out/iso/UshaOS-desktop-live-x86_64.iso
+            out/iso/SHA256SUMS
       - name: Screenshots
         if: always()
         run: for f in out/boot/*.ppm; do [ -f "$f" ] && convert "$f" "${f%.ppm}.png"; done; true

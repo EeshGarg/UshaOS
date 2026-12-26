@@ -153,6 +153,10 @@ check setup-dialog setup_ready
 setup_live_skip() { local home; home=$(getent passwd "$(session_user)" | cut -d: -f6)
 	as_user env HOME="$home" ushaos-setup --first-run && test ! -e "$home/.config/ushaos/setup-done" && echo "skipped, no marker"; }
 session setup-live-skip setup_live_skip
+# ADR 0012: the launcher reads "Start". The label is in the user's Plasma layout.
+start_label() { local f; f="$(getent passwd "$(session_user)" | cut -d: -f6)/.config/plasma-org.kde.plasma.desktop-appletsrc"
+	grep -m1 '^menuLabel=Start$' "$f"; }
+session start-label wait_for 90 start_label
 session lexe-sample-install as_user lexe install /usr/share/ushaos/samples/cli-hello.lexe --yes --trust
 sample_run() { as_user lexe run org.lexe.examples.cli-tool -- 16 | grep -F "sqrt(16) = 4.000000"; }
 session lexe-doctor as_user lexe doctor

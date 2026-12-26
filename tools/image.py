@@ -128,7 +128,8 @@ def assemble(desc: Path, lexe_stage: Path) -> None:
     shutil.copytree(lexe_stage, root, dirs_exist_ok=True)
     # Helper executables live in /usr/libexec (SELinux bin_t), so services
     # running them get Fedora's unconfined service domain, as intended.
-    for exe in ("usr/bin/ushaos", "usr/libexec/ushaos/image-config.sh", "usr/libexec/ushaos/healthcheck.sh"):
+    for exe in ("usr/bin/ushaos", "usr/libexec/ushaos/image-config.sh", "usr/libexec/ushaos/healthcheck.sh",
+                "usr/libexec/ushaos/start-label"):
         (root / exe).chmod(0o755)
     for line in match_dir_modes(root):
         print(f"overlay directory mode set from the build host: {line}")

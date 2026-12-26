@@ -36,6 +36,9 @@ descriptions have release branches up to `f45`.
   so a VM can be verified headless. The local display stays the primary console.
 
 ## Release gate (not yet met)
+Owner decisions of 2026-12-26 (ADR 0012): branding is text only, and a demo
+ISO may be uploaded as a 14-day CI artifact from fully passing runs. The gate
+below still applies to public releases.
 - Remix branding: Fedora's trademark guidelines require a remix to replace
   `fedora-logos` (e.g. with `generic-logos`) and not to present itself as
   Fedora. Logos: done; the image package list has `generic-logos` and no

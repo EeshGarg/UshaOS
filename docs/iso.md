@@ -32,6 +32,15 @@ license Fedora declares for it. Fedora tags that are not SPDX identifiers
 Fedora's tag, so nothing is guessed. The CI run checks it with the reference
 validator (spdx-tools).
 
+## Demo ISO
+An `iso` run that passes every test also uploads the ISO as the artifact
+`ushaos-demo-iso`, kept for 14 days (owner-approved demo, ADR 0012). It is not
+a release. To run it in USHA VM on Fedora, see `README.txt` in the demo folder,
+or:
+
+    virt-install --name ushaos-demo --memory 4096 --vcpus 2 --boot uefi \
+      --cdrom UshaOS-desktop-live-x86_64.iso --disk none --osinfo fedora-unknown
+
 ## Live session
 - **Check it**: `journalctl -b -u ushaos-healthcheck` lists every check and a
   final `result PASS` or `FAIL`. On an installed system the checks that need

@@ -6,6 +6,8 @@ ADR 0007 (owner directive 2026-12-24) and `docs/roadmap.md` (Party Time 2).
 
 | # | Item | State | Verified by |
 |---|------|-------|-------------|
+| 41 | Release identity, text only (ADR 0012): os-release NAME/PRETTY_NAME say UshaOS (keeping `ID=fedora`, or teaching the planner), so the Welcome Center and the installer say UshaOS | ready | live CI apply/re-plan/rollback green; boot screenshot of the Welcome Center naming UshaOS |
+| 42 | Start menu labelled "Start" (ADR 0012) | in progress (CI) | `iso` health `start-label` and the desktop screenshot |
 | 37 | OS restore points (ADR 0011): wait for Fedora's snapm/boom (F46). Interim opt-in `restore-points` (snapper + dnf5 actions hook) needs a journaled, reversible subvolume action in apply.py first | idle: research done, re-check snapm at F46 scheduling | installed-disk test: pre/post pair on update, `snapper undochange` restores, rollback re-plans empty |
 | 38 | Snap layouts: KWin's tile editor (Usha+T) has presets upstream; the Linux failure is discoverability (KDE bug 509225). Verified open by screenshot (ISO 51724047178, UEFI); the KWin readback now uses `activeEffects` | in progress (CI) | `iso` `usha-t test: tile editor active (1 = yes) = 1` in all boots |
 | 39 | `ushaos run`: priority, memory and CPU-time limits verified in all three boots (ISO 51724047178: `67108864 50000 100000 20 nice=10`). `--cpu-set` was ignored (the cpuset controller is not delegated to user managers) and now uses `taskset` | in progress (CI) | `iso` health `run-cpuset` inside=0 |

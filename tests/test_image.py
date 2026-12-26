@@ -111,7 +111,9 @@ class OverlayLauncherTests(unittest.TestCase):
         for app in apps:
             exec_ = next(l for l in app.read_text(encoding="utf-8").splitlines()
                          if l.startswith("Exec="))[5:].split()[0]
-            self.assertTrue((self.OVERLAY / "usr" / "bin" / exec_).is_file(), app.name)
+            target = (self.OVERLAY / exec_.lstrip("/") if exec_.startswith("/")
+                      else self.OVERLAY / "usr" / "bin" / exec_)
+            self.assertTrue(target.is_file(), app.name)
 
     def test_usha_key_shortcut_names_a_shipped_launcher(self):
         config = (self.OVERLAY / "usr" / "libexec" / "ushaos" / "image-config.sh").read_text(encoding="utf-8")
@@ -186,3 +188,15 @@ class OverlayModeTests(unittest.TestCase):
             self.assertEqual(stat.S_IMODE((overlay / "usr" / "bin").stat().st_mode), 0o555)
             self.assertEqual(image.match_dir_modes(overlay, host), [], "idempotent")
             (host / "usr" / "bin").chmod(0o755)  # let the temp dir be removed
+
+
+class StartLabelTests(unittest.TestCase):
+    def test_start_label_autostart(self):
+        overlay = Path(__file__).resolve().parent.parent / "image" / "overlay"
+        script = (overlay / "usr/libexec/ushaos/start-label").read_text(encoding="utf-8")
+        self.assertIn('writeConfig("menuLabel", "Start")', script)
+        self.assertIn("org.kde.plasma.kickoff", script)
+        self.assertIn("start-label-done", script, "once per user: a later rename is kept")
+        entry = (overlay / "etc/xdg/autostart/ushaos-start-label.desktop").read_text(encoding="utf-8")
+        self.assertIn("Exec=/usr/libexec/ushaos/start-label", entry)
+        self.assertIn('"usr/libexec/ushaos/start-label"', (overlay.parent.parent / "tools/image.py").read_text(encoding="utf-8"))

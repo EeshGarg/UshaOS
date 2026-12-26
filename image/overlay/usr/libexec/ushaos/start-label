@@ -1,0 +1,17 @@
+#!/bin/sh
+# The application launcher reads "Start" (owner decision 2026-12-26, ADR 0012).
+# Plasma has no system-wide default for the launcher's label, so this asks the
+# running shell, through its own scripting interface, once per user. A user
+# who changes the label afterwards keeps their choice.
+set -u
+marker=${XDG_CONFIG_HOME:-$HOME/.config}/ushaos/start-label-done
+[ -e "$marker" ] && exit 0
+js='panels().forEach(function (p) { p.widgets().forEach(function (w) {
+	if (w.type == "org.kde.plasma.kickoff") {
+		w.currentConfigGroup = ["General"]; w.writeConfig("menuLabel", "Start"); w.reloadConfig(); } }); });'
+i=0
+until busctl --user call org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell evaluateScript s "$js" >/dev/null 2>&1; do
+	i=$((i + 1)); [ "$i" -ge 30 ] && exit 1  # plasmashell not up within a minute: try again next login
+	sleep 2
+done
+mkdir -p "${marker%/*}" && : >"$marker"
