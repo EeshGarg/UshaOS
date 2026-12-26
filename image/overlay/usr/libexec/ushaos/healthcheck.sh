@@ -164,10 +164,17 @@ session setup-live-skip setup_live_skip
 start_label() { local f; f="$(getent passwd "$(session_user)" | cut -d: -f6)/.config/plasma-org.kde.plasma.desktop-appletsrc"
 	grep -m1 '^menuLabel=Start$' "$f"; }
 session start-label wait_for 90 start_label
-session lexe-sample-install as_user lexe install /usr/share/ushaos/samples/cli-hello.lexe --yes --trust
+# The sample is built for x86_64 only (build-iso.sh leaves it out elsewhere).
+sample=/usr/share/ushaos/samples/cli-hello.lexe
+if [ -e "$sample" ] || [ "$(uname -m)" = x86_64 ]; then
+	session lexe-sample-install as_user lexe install "$sample" --yes --trust
+else
+	say "lexe-sample-install skip (the sample targets x86_64; this is $(uname -m))"
+fi
 sample_run() { as_user lexe run org.lexe.examples.cli-tool -- 16 | grep -F "sqrt(16) = 4.000000"; }
 session lexe-doctor as_user lexe doctor
-session lexe-sample-run sample_run
+if [ -e "$sample" ] || [ "$(uname -m)" = x86_64 ]; then session lexe-sample-run sample_run
+else say "lexe-sample-run skip (no sample on $(uname -m))"; fi
 if [ "$fails" -ne 0 ]; then  # enough context to diagnose from the serial log alone
 	say "default target: $(systemctl get-default)"
 	systemctl --failed --no-legend --plain 2>&1 | while read -r line; do say "failed unit: $line"; done
