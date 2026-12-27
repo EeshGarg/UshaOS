@@ -23,3 +23,26 @@ on them. Add to these notes often.
 - **Fedora 44 facts to track:** Plasma Login Manager by default, Plasma Setup
   first-boot wizard. UshaOS's profile selector should hook in after Plasma
   Setup, not compete with it.
+
+## Edition takeaways
+- **Network / Server: commit-confirm.** VyOS reverts a change unless you
+  confirm within a time limit (default 10 minutes). Add `ushaos apply
+  --confirm <minutes>` backed by the journal (docs.vyos.io CLI page).
+- **Embedded: health-check rollback.** greenboot's required/wanted check split
+  and boot-attempt limit are the model. Ship one health-check unit that calls
+  journal rollback, without requiring rpm-ostree (github.com/fedora-iot/greenboot).
+- **Server: first-boot provisioning and update windows.** Ignition applies a
+  config once; Zincati offers weekly maintenance windows. Offer an idempotent
+  re-appliable profile and a reboot-window policy (coreos.github.io pages).
+- **Minima: footprint targets.** Alpine states a minimal install of about
+  130 MB and an 8 MB container. Publish our own measured size and idle RAM
+  beside it; do not move to musl.
+- **Network: GUI over one config store.** LuCI/UCI show the value of a single
+  staged-then-committed config. Build a KDE module over the profile file.
+- **Absolute: generations.** NixOS makes every state a selectable generation.
+  Expose journal states as browsable generations with diffs and pruning.
+- **Not adoptable:** rpm-ostree notes its focus is shifting to bootc and dnf5,
+  and image-based updates conflict with the mutable dnf model. Revisit only if
+  an owner decision records it.
+- **Gaps in this research:** Fedora docs and openwrt.org blocked automated
+  fetches; claims from those sites are marked UNVERIFIED in each file.
