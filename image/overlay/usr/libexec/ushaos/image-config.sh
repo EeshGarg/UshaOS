@@ -3,17 +3,19 @@
 # The image is the Chameleon desktop profile applied through the normal,
 # journaled path, so a booted system's first `ushaos plan` is empty.
 set -euo pipefail
-echo "UshaOS: applying the desktop profile (hardware-neutral, .LEXE enabled)"
+echo "UshaOS: applying the desktop profile (hardware-neutral, .LEXE and USHA VM enabled)"
 args=(--no-hardware)
-ushaos "${args[@]}" plan --enable lexe
+# Keep in step with FEATURES in tools/image.py, which puts their packages in the image.
+feat=(--enable lexe --enable vm)
+ushaos "${args[@]}" plan "${feat[@]}"
 # Every package must already come from the image definition: no network dnf
 # from inside the build chroot.
-ushaos "${args[@]}" plan --enable lexe --json | python3 -c '
+ushaos "${args[@]}" plan "${feat[@]}" --json | python3 -c '
 import json, sys
 acts = json.load(sys.stdin)["actions"]
 pk = [a for a in acts if a["op"] in ("install", "remove")]
 sys.exit(f"image definition is missing packages: {pk}" if pk else 0)'
-ushaos "${args[@]}" apply --enable lexe --yes
+ushaos "${args[@]}" apply "${feat[@]}" --yes
 ushaos "${args[@]}" plan | grep -q "no changes"
 # Bytecode that validates by source hash, not mtime, so rebuilds match.
 python3 -m compileall -q -f --invalidation-mode checked-hash /usr/lib/ushaos

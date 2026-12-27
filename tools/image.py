@@ -33,7 +33,7 @@ LOCK = REPO / "image" / "upstream.lock.json"
 # upstream config.sh configures the live session by matching profile names
 # ("KDE", "Live", "Desktop"), and the ISO label generator knows this name.
 PROFILE = "KDE-Desktop-Live"
-FEATURES = ("lexe",)
+FEATURES = ("lexe", "vm")  # USHA VM ships in the image (owner, 2026-12-27; ADR 0010)
 # Image-only packages: the tool's own runtime, and .LEXE's runtime libraries
 # (the .LEXE binaries themselves come from the pinned build, not from RPMs).
 IMAGE_PACKAGES = ("python3", "gtk3", "libsodium", "bubblewrap", "mokutil", "generic-logos")

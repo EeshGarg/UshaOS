@@ -164,6 +164,10 @@ session setup-live-skip setup_live_skip
 start_label() { local f; f="$(getent passwd "$(session_user)" | cut -d: -f6)/.config/plasma-org.kde.plasma.desktop-appletsrc"
 	grep -m1 '^menuLabel=Start$' "$f"; }
 session start-label wait_for 90 start_label
+# USHA VM ships in the image (ADR 0010). Hardware virtualization is reported,
+# not required: without /dev/kvm, guests still run, emulated.
+check usha-vm sh -c 'command -v virt-manager >/dev/null && virsh --version >/dev/null &&
+	ushaos features | grep -qx "vm on" && { [ -c /dev/kvm ] && echo "vm on, kvm" || echo "vm on, no /dev/kvm: guests run emulated"; }'
 # The sample is built for x86_64 only (build-iso.sh leaves it out elsewhere).
 sample=/usr/share/ushaos/samples/cli-hello.lexe
 if [ -e "$sample" ] || [ "$(uname -m)" = x86_64 ]; then

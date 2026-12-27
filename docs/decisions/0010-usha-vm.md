@@ -44,3 +44,14 @@ Front ends, checked 2026-12-24:
 - Guest boot verified in live CI: after the `vm` feature is applied, the
   installed QEMU boots a guest under KVM (`tools/vm-guest-check.sh`, CI
   df5fe40).
+
+## In the image (owner decision, 2026-12-27)
+USHA VM now ships in the live ISO and in installs made from it. The image
+build turns on the `vm` feature through the normal journaled apply, and
+`tools/image.py` puts its packages in the image. Before this it was opt-in
+only.
+- `ushaos switch` or `ushaos revert` removes it like any feature.
+- First seen on screen in ISO 52054373109: virt-manager showed a guest
+  running under KVM inside the test VM.
+- The health check `usha-vm` reports whether `/dev/kvm` is present. Without
+  it, guests still run, emulated, so it is not a failure.
