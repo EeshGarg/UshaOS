@@ -1,0 +1,11 @@
+# Usha OS Embedded (ADR 0013): Minima plus the tools for working with boards,
+# serial consoles, device trees, GPIO and I2C. Images for the boards themselves
+# (aarch64, U-Boot) come later; today this is an x86_64 live workstation for
+# embedded work.
+schema = 1
+id = "embedded"
+description = "Embedded development: serial, device-tree, GPIO and I2C tools"
+extends = ["minima"]
+
+[packages]
+install = ["dtc", "picocom", "minicom", "uboot-tools", "i2c-tools", "libgpiod-utils", "openocd"]

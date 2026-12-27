@@ -34,6 +34,29 @@ LOCK = REPO / "image" / "upstream.lock.json"
 # ("KDE", "Live", "Desktop"), and the ISO label generator knows this name.
 PROFILE = "KDE-Desktop-Live"
 FEATURES = ("lexe", "vm")  # USHA VM ships in the image (owner, 2026-12-27; ADR 0010)
+# Editions (ADR 0013) are profiles. Each builds its own live ISO on the same
+# Fedora live base; USHAOS_EDITION picks one (default: the flagship desktop).
+EDITIONS = ("desktop", "server", "network", "absolute", "minima", "embedded")
+EDITION_FILE = "usr/lib/ushaos/image-edition"
+
+
+def edition() -> str:
+    e = os.environ.get("USHAOS_EDITION", "desktop")
+    if e not in EDITIONS:
+        raise SystemExit(f"USHAOS_EDITION={e!r}: choose one of {', '.join(EDITIONS)}")
+    return e
+
+
+def offered(profile) -> set[str]:
+    from ushaos.plan import FEATURE_REQUIRES
+    return set(FEATURE_REQUIRES) | {c.capability[len("feature."):] for c in profile.conditionals
+                                    if c.capability.startswith("feature.")}
+
+
+def image_features(profile) -> tuple[str, ...]:
+    """The image's enabled features: FEATURES where the edition offers them,
+    plus the edition's own defaults."""
+    return tuple(sorted((set(FEATURES) & offered(profile)) | set(profile.features)))
 # Image-only packages: the tool's own runtime, and .LEXE's runtime libraries
 # (the .LEXE binaries themselves come from the pinned build, not from RPMs).
 IMAGE_PACKAGES = ("python3", "gtk3", "libsodium", "bubblewrap", "mokutil", "generic-logos")
@@ -48,11 +71,13 @@ def lock() -> dict:
     return json.loads(LOCK.read_text(encoding="utf-8"))
 
 
-def packages(features=FEATURES) -> list[str]:
-    """What the image must contain for the desktop profile to plan empty:
+def packages(features=None, profile_id=None) -> list[str]:
+    """What the image must contain for the edition's profile to plan empty:
     unconditional packages plus those of enabled features. Hardware
     conditionals are left to the real machine."""
-    profile = load_profile(REPO / "manifests", "desktop")
+    profile = load_profile(REPO / "manifests", profile_id or edition())
+    if features is None:
+        features = image_features(profile)
     caps = {f"feature.{f}" for f in set(features) | profile.features}
     want = set(profile.install) | set(IMAGE_PACKAGES)
     for c in profile.conditionals:
@@ -61,7 +86,7 @@ def packages(features=FEATURES) -> list[str]:
     return sorted(want - profile.remove)
 
 
-def profile_xml(features=FEATURES) -> str:
+def profile_xml(features=None) -> str:
     if lock()["base_profile"] != PROFILE:
         raise SystemExit("upstream.lock.json base_profile must match tools/image.py PROFILE")
     pkgs = "".join(f"\t\t<package name={quoteattr(p)}/>\n" for p in packages(features))
@@ -125,6 +150,11 @@ def assemble(desc: Path, lexe_stage: Path) -> None:
     shutil.copytree(REPO / "ushaos", lib / "ushaos", dirs_exist_ok=True,
                     ignore=shutil.ignore_patterns("__pycache__"))
     shutil.copytree(REPO / "manifests", lib / "manifests", dirs_exist_ok=True)
+    # image-config.sh and the health check read the edition from here.
+    prof = load_profile(REPO / "manifests", edition())
+    (root / EDITION_FILE).write_text(
+        f"profile={prof.id}\nfeatures={' '.join(image_features(prof))}\n"
+        f"offered={' '.join(sorted(offered(prof)))}\n", encoding="utf-8")
     shutil.copytree(lexe_stage, root, dirs_exist_ok=True)
     # Helper executables live in /usr/libexec (SELinux bin_t), so services
     # running them get Fedora's unconfined service domain, as intended.

@@ -52,6 +52,14 @@ class CliTests(unittest.TestCase):
                          sorted(json.loads(before)["packages"]))
         self.assertIn("nothing to revert", run(*self.fx, "revert")[1])
 
+    def test_bare_plan_follows_the_applied_profile(self):
+        """An edition keeps planning against itself: a bare `plan` after
+        applying server must not plan the desktop."""
+        self.assertEqual(run(*self.fx, "apply", "--profile", "server")[0], 0)
+        code, out = run(*self.fx, "plan", "--json")
+        self.assertEqual((code, json.loads(out)["actions"]), (0, []), out)
+        self.assertIn("vm on", run(*self.fx, "features")[1])
+
     def test_switch_changes_profile_keeps_features_and_reverts_clean(self):
         before = (self.tmp / "fx" / "state.json").read_bytes()
         self.assertEqual(run(*self.fx, "apply", "--enable", "lexe")[0], 0)

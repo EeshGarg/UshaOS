@@ -1,0 +1,16 @@
+# Usha OS Server (ADR 0013): the flagship desktop plus browser administration
+# (Cockpit), containers (Podman) and USHA VM on by default. GUI-first: every
+# server task has a Cockpit page, and the terminal stays available.
+schema = 1
+id = "server"
+description = "Server: Cockpit administration, Podman containers, USHA VM"
+extends = ["desktop"]
+
+[packages]
+install = [
+  "cockpit", "cockpit-machines", "cockpit-podman", "cockpit-storaged",
+  "cockpit-networkmanager", "podman", "firewalld", "tuned",
+]
+
+[features]
+enable = ["vm"]

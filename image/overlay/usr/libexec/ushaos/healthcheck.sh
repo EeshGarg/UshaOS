@@ -154,7 +154,8 @@ session run-cpuset run_cpuset
 setup_ready() { local f n
 	grep -qx 'Exec=ushaos-setup --first-run' /etc/xdg/autostart/ushaos-setup.desktop && test -x /usr/bin/ushaos-setup || return 1
 	f=$(ushaos features) || return 1
-	for n in brave onlyoffice handbrake vscodium vm; do echo "$f" | grep -q "^$n " || { echo "missing feature $n"; return 1; }; done
+	for n in $(sed -n 's/^offered=//p' /usr/lib/ushaos/image-edition); do
+		echo "$f" | grep -q "^$n " || { echo "missing feature $n"; return 1; }; done
 	echo "$f" | tr '\n' ' '; }
 check setup-dialog setup_ready
 setup_live_skip() { local home; home=$(getent passwd "$(session_user)" | cut -d: -f6)
@@ -166,8 +167,14 @@ start_label() { local f; f="$(getent passwd "$(session_user)" | cut -d: -f6)/.co
 session start-label wait_for 90 start_label
 # USHA VM ships in the image (ADR 0010). Hardware virtualization is reported,
 # not required: without /dev/kvm, guests still run, emulated.
+# Editions without USHA VM (Minima, Embedded) report that instead.
+if grep -q '^features=.*\bvm\b' /usr/lib/ushaos/image-edition; then
 check usha-vm sh -c 'command -v virt-manager >/dev/null && virsh --version >/dev/null &&
 	ushaos features | grep -qx "vm on" && { [ -c /dev/kvm ] && echo "vm on, kvm" || echo "vm on, no /dev/kvm: guests run emulated"; }'
+else
+check usha-vm sh -c 'echo "not in the $(sed -n "s/^profile=//p" /usr/lib/ushaos/image-edition) edition"'
+fi
+check edition sh -c 'p=$(sed -n "s/^profile=//p" /usr/lib/ushaos/image-edition) && ushaos plan --profile "$p" | grep -q "no changes" && echo "$p, plans empty"'
 # The sample is built for x86_64 only (build-iso.sh leaves it out elsewhere).
 sample=/usr/share/ushaos/samples/cli-hello.lexe
 if [ -e "$sample" ] || [ "$(uname -m)" = x86_64 ]; then

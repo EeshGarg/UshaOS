@@ -3,7 +3,7 @@
 # Runs as root inside a disposable, privileged Fedora container (CI). Never on
 # a workstation: it installs build tooling and needs loop/mount privileges.
 #
-#   USHAOS_DISPOSABLE_BUILD=1 tools/build-iso.sh <output-dir>
+#   USHAOS_DISPOSABLE_BUILD=1 [USHAOS_EDITION=server] tools/build-iso.sh <output-dir>
 set -euo pipefail
 [ "${USHAOS_DISPOSABLE_BUILD:-}" = 1 ] || { echo "refusing: set USHAOS_DISPOSABLE_BUILD=1 in a disposable build container" >&2; exit 2; }
 [ -f /run/.containerenv ] || [ -f /.dockerenv ] || { echo "refusing: not inside a container" >&2; exit 2; }
@@ -66,7 +66,8 @@ kiwi-ng --type=iso --profile=KDE-Desktop-Live --kiwi-file=UshaOS.kiwi system bui
 
 iso=$(find "$out/kiwi-build" -maxdepth 1 -name '*.iso' | head -1)
 [ -n "$iso" ] || { echo "no ISO produced" >&2; exit 1; }
-name=UshaOS-desktop-live-$(uname -m).iso  # x86_64 or aarch64: the build is native
+edition=${USHAOS_EDITION:-desktop}  # ADR 0013; tools/image.py validates it
+name=UshaOS-$edition-live-$(uname -m).iso  # x86_64 or aarch64: the build is native
 mv "$iso" "$out/$name"
 find "$out/kiwi-build" -maxdepth 1 -name '*.packages' -exec cp {} "$out/packages.txt" \;
 (cd "$out" && sha256sum "$name" >SHA256SUMS)

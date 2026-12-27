@@ -1,12 +1,18 @@
 #!/bin/bash
 # Runs inside the image chroot from the Fedora descriptions' config.sh.
-# The image is the Chameleon desktop profile applied through the normal,
+# The image is the edition's Chameleon profile applied through the normal,
 # journaled path, so a booted system's first `ushaos plan` is empty.
 set -euo pipefail
-echo "UshaOS: applying the desktop profile (hardware-neutral, .LEXE and USHA VM enabled)"
+# The edition (ADR 0013) and its features come from tools/image.py, which
+# also put their packages into the image definition.
+edition=/usr/lib/ushaos/image-edition
+profile=$(sed -n 's/^profile=//p' "$edition")
+read -r -a names <<<"$(sed -n 's/^features=//p' "$edition")"
+[ -n "$profile" ] || { echo "UshaOS: no edition in $edition" >&2; exit 1; }
+echo "UshaOS: applying the $profile profile (hardware-neutral; features: ${names[*]:-none})"
 args=(--no-hardware)
-# Keep in step with FEATURES in tools/image.py, which puts their packages in the image.
-feat=(--enable lexe --enable vm)
+feat=(--profile "$profile")
+for f in "${names[@]}"; do feat+=(--enable "$f"); done
 ushaos "${args[@]}" plan "${feat[@]}"
 # Every package must already come from the image definition: no network dnf
 # from inside the build chroot.
@@ -16,7 +22,7 @@ acts = json.load(sys.stdin)["actions"]
 pk = [a for a in acts if a["op"] in ("install", "remove")]
 sys.exit(f"image definition is missing packages: {pk}" if pk else 0)'
 ushaos "${args[@]}" apply "${feat[@]}" --yes
-ushaos "${args[@]}" plan | grep -q "no changes"
+ushaos "${args[@]}" plan | grep -q "no changes"  # bare plan: the applied profile
 # Bytecode that validates by source hash, not mtime, so rebuilds match.
 python3 -m compileall -q -f --invalidation-mode checked-hash /usr/lib/ushaos
 # Usha+A, I opens the AI launcher. kglobalaccel registers application shortcuts

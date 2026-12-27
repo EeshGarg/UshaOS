@@ -1,0 +1,10 @@
+# Usha OS Network (ADR 0013): Server plus routing, VPN and diagnostics tools.
+# The mandate keeps Network to architecture work; this profile only gathers the
+# Fedora tools such an appliance starts from.
+schema = 1
+id = "network"
+description = "Network: Server plus routing (FRR), WireGuard and diagnostics"
+extends = ["server"]
+
+[packages]
+install = ["frr", "wireguard-tools", "nftables", "tcpdump", "iperf3", "mtr", "ethtool", "nmap", "wireshark"]

@@ -1,0 +1,8 @@
+# Usha OS Minima (ADR 0013): the smallest UshaOS layer. The shared base only,
+# with no added applications. Its image is still Fedora's KDE live base, so the
+# footprint is that base plus the UshaOS tool; a smaller base is an owner
+# question (questions/), not something this profile can change.
+schema = 1
+id = "minima"
+description = "Minimal: the shared UshaOS base and nothing else"
+extends = ["base"]

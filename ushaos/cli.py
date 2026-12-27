@@ -41,6 +41,15 @@ def _guard_live(args, live: bool) -> None:
         sys.exit("refusing: pass --yes to change this system (run 'plan' first to review)")
 
 
+def _applied_profile(probe) -> str | None:
+    try:
+        state = json.loads(probe.read_file(planner.STATE_PATH) or "{}")
+    except (ValueError, OSError):
+        return None
+    prof = state.get("profile") if isinstance(state, dict) else None
+    return prof if isinstance(prof, str) and prof else None
+
+
 def main(argv=None) -> int:
     try:
         return _main(argv)
@@ -76,10 +85,10 @@ def _main(argv) -> int:
     vf.add_argument("--quick", action="store_true",
                     help="skip file digests: size, mode, owner and missing files only (minutes faster)")
     fe = sub.add_parser("features", help="opt-in features of a profile: NAME on|off")
-    fe.add_argument("--profile", default="desktop")
+    fe.add_argument("--profile", default=None, help="default: the applied profile, else desktop")
     for name in ("plan", "apply"):
         p = sub.add_parser(name, help=f"{name} a profile" + (" (dry run)" if name == "plan" else ""))
-        p.add_argument("--profile", default="desktop")
+        p.add_argument("--profile", default=None, help="default: the applied profile, else desktop")
         p.add_argument("--json", action="store_true")
         p.add_argument("--enable", action="append", default=[], metavar="FEATURE",
                        help="enable an opt-in feature (e.g. lexe); remembered once applied")
@@ -120,6 +129,10 @@ def _main(argv) -> int:
         os.execvp(argv[0], argv)
 
     probe, backend, live = _context(args)
+    if getattr(args, "profile", "") is None:
+        # An edition's system keeps planning against its own profile: a bare
+        # `ushaos plan` on a server must not plan the desktop.
+        args.profile = _applied_profile(probe) or "desktop"
 
     if args.cmd == "mcp":
         from . import mcp

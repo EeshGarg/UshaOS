@@ -1,0 +1,11 @@
+# Usha OS Absolute (ADR 0013): every edition's packages and every capability
+# that works offline. Flathub and third-party apps stay one click away in
+# UshaOS Setup, because the image build has no network and installs nothing
+# from outside Fedora.
+schema = 1
+id = "absolute"
+description = "Absolute: every edition and every offline capability"
+extends = ["network", "embedded"]
+
+[features]
+enable = ["vm", "lexe"]

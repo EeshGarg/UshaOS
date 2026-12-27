@@ -47,6 +47,16 @@ class ImageTests(unittest.TestCase):
         self.assertNotIn("powertop", pkgs, "hardware conditionals belong to the real machine")
         self.assertEqual(image.packages(), sorted(pkgs), "deterministic order")
 
+    def test_every_edition_image_holds_its_profile(self):
+        """ADR 0013: each edition's image carries its profile's packages and
+        those of its enabled features, so its first plan is empty."""
+        for e in image.EDITIONS:
+            p = load_profile(REPO / "manifests", e)
+            pkgs = set(image.packages(profile_id=e))
+            self.assertLessEqual(p.install - p.remove, pkgs, e)
+            self.assertLessEqual(p.features, set(image.image_features(p)), e)
+        self.assertNotIn("qemu-kvm", image.packages(profile_id="minima"), "Minima has no USHA VM")
+
     def test_remix_replaces_fedora_branding(self):
         xml = image.profile_xml()
         self.assertIn('<package name="generic-logos"/>', xml)
