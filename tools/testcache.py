@@ -11,9 +11,14 @@ with the other repos):
   * the test file itself;
   * every repo-local Python module it imports, transitively (found with ast);
   * the data roots the suite reads: manifests/, image/, tools/, tests/fixtures/;
+  * repo paths named by string literals in those files (a literal whose
+    full path is missing pulls in its whole top-level entry);
+  * config files (pyproject.toml, setup.cfg, tox.ini) and environment
+    variables the suite reads (USHAOS_*, SOURCE_DATE_EPOCH, PYTHON*);
   * the interpreter (implementation and full version);
   * a lockfile, if the repo has one (UshaOS has none: stdlib only).
-A module listed in WIDE hashes every tracked file instead.
+A module listed in WIDE hashes every tracked file instead. If any input
+cannot be read or parsed, there is no hash and the module runs (fail closed).
 
 A cached pass is only a skip on this machine. It never counts as release
 verification: the full suite still runs on the workers before a release.
@@ -42,6 +47,8 @@ CACHE = REPO / ".testcache"
 DATA_ROOTS = ("manifests", "image", "tools", "tests/fixtures")
 LOCKFILES = ("package-lock.json", "requirements.lock", "poetry.lock")
 WIDE = {"tests.test_hygiene"}  # reads every tracked file
+CONFIGS = ("pyproject.toml", "setup.cfg", "tox.ini")
+ENV_PREFIXES = ("USHAOS_", "SOURCE_DATE_EPOCH", "PYTHON")
 
 
 def sha256(path: Path) -> str:
@@ -110,22 +117,54 @@ def inputs(test_id: str) -> list[Path]:
             if p and p not in seen:
                 seen.add(p)
                 todo.append(p)
-    for root in DATA_ROOTS:
+    roots = list(DATA_ROOTS) + [s for f in list(seen) for s in literal_paths(f)]
+    for root in roots:
         d = REPO / root
-        if d.is_dir():
+        if d.is_file():
+            seen.add(d)
+        elif d.is_dir():
             seen.update(p for p in d.rglob("*") if p.is_file()
                         and "__pycache__" not in p.parts)
+    seen.update(REPO / n for n in CONFIGS if (REPO / n).is_file())
     return sorted(seen)
 
 
-def recipe(test_id: str) -> dict:
-    files = {p.relative_to(REPO).as_posix(): sha256(p) for p in inputs(test_id)}
-    lock = next((n for n in LOCKFILES if (REPO / n).is_file()), None)
-    return {"files": files, "interpreter": interpreter(),
-            "lockfile": {lock: sha256(REPO / lock)} if lock else None}
+def literal_paths(path: Path) -> set[str]:
+    """Repo paths named by string literals in a file, e.g. "docs/x.json".
+
+    Fail closed: a literal whose first component is a top-level repo entry
+    pulls in that whole entry when the full path does not exist as written.
+    """
+    tops = {p.name for p in REPO.iterdir()} - {".git", ".testcache"}
+    out = set()
+    for node in ast.walk(ast.parse(path.read_bytes(), str(path))):
+        if isinstance(node, ast.Constant) and isinstance(node.value, str):
+            v = node.value.strip("/")
+            first = v.split("/")[0]
+            if "/" in v and first in tops:
+                out.add(v if (REPO / v).exists() else first)
+    return out
 
 
-def input_hash(rec: dict) -> str:
+def recipe(test_id: str) -> dict | None:
+    """The inputs of one module, or None when any cannot be determined.
+
+    None never matches a record, so the module runs (fail closed).
+    """
+    try:
+        files = {p.relative_to(REPO).as_posix(): sha256(p) for p in inputs(test_id)}
+        lock = next((n for n in LOCKFILES if (REPO / n).is_file()), None)
+        return {"files": files, "interpreter": interpreter(),
+                "env": {k: v for k, v in sorted(os.environ.items())
+                        if k.startswith(ENV_PREFIXES)},
+                "lockfile": {lock: sha256(REPO / lock)} if lock else None}
+    except (OSError, SyntaxError, ValueError, UnicodeDecodeError):
+        return None
+
+
+def input_hash(rec: dict | None) -> str | None:
+    if rec is None:
+        return None
     return hashlib.sha256(json.dumps(rec, sort_keys=True).encode()).hexdigest()
 
 
@@ -184,7 +223,7 @@ def run(args) -> int:
         rec = recipe(m)
         h = input_hash(rec)
         old = load(m)
-        if not args.force and old and old.get("input_hash") == h and old.get("result") == "pass":
+        if not args.force and h and old and old.get("input_hash") == h and old.get("result") == "pass":
             print(f"cached   {m} (passed {old['timestamp']}, {old['duration_s']}s saved)")
             continue
         free = free_gib()
