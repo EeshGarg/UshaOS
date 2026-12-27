@@ -22,6 +22,25 @@
 Untested work is never reported as verified. A VM boot is not
 physical-hardware verification.
 
+### Scarce compute (owner directive 2026-12-27, bill 2026-12-27T07:00Z/major#1)
+GitHub is for commits only (`[skip ci]`); Bessie and Precision run full
+suites and ISO builds when they are reachable again. Locally, run tests
+through the result cache:
+
+    python tools/testcache.py run [tests.test_x ...]   # skips unchanged passes
+    python tools/testcache.py status
+
+A module runs again only when its input hash changes (test file,
+the repo modules it imports, `manifests/`, `image/`, `tools/`,
+`tests/fixtures/`, interpreter version). Bytecode stays on disk. A module
+does not start below 1.5 GiB free RAM. Lanes deferred with `--defer
+MODULE=REASON` are reported as deferred, never as passed. Always run the
+changed code's tests and the guards (`test_knowledge_policy`, `test_hygiene`,
+`test_verify`). The soak lane (`USHAOS_PROP_SCALE`) is deferred until the
+workers return. A cached pass is local evidence only: release still needs a
+full suite on a worker, and unverified pushes are marked "unverified,
+awaiting worker".
+
 ## Compute placement
 - Development workstation (coordinator): coordination and single test files
   being changed. RAM at most 70% while workers have room; full suites run in
