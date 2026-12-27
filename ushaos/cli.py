@@ -95,10 +95,16 @@ def _main(argv) -> int:
         p.add_argument("--disable", action="append", default=[], metavar="FEATURE")
         if name == "apply":
             p.add_argument("--yes", action="store_true")
+            p.add_argument("--confirm", type=int, metavar="MINUTES",
+                           help="roll back automatically unless `ushaos confirm` runs within MINUTES")
     sub.add_parser("history", help="list transactions")
     rb = sub.add_parser("rollback", help="undo a transaction (default: latest)")
     rb.add_argument("transaction", nargs="?")
     rb.add_argument("--yes", action="store_true")
+    rb.add_argument("--if-unconfirmed", action="store_true",
+                    help="only if the transaction still awaits `ushaos confirm` (the apply --confirm timer)")
+    cf = sub.add_parser("confirm", help="keep a transaction applied with --confirm (default: latest)")
+    cf.add_argument("transaction", nargs="?")
     rv = sub.add_parser("revert", help="undo every UshaOS transaction: back to plain Fedora")
     rv.add_argument("--yes", action="store_true")
     sw = sub.add_parser("switch", help="change profile: revert to plain Fedora, then apply PROFILE")
@@ -188,6 +194,10 @@ def _main(argv) -> int:
             print(f"{name} {'on' if name in enabled else 'off'}")
         return 0
 
+    if args.cmd == "apply" and args.confirm is not None and not 1 <= args.confirm <= 1440:
+        print("--confirm: 1 to 1440 minutes", file=sys.stderr)
+        return 2
+
     if args.cmd in ("plan", "apply"):
         try:
             profile = load_profile(args.manifests, args.profile)
@@ -205,7 +215,16 @@ def _main(argv) -> int:
             _guard_live(args, live)
             with tx.exclusive(probe):
                 path = tx.apply(p, probe, backend)
+                if args.confirm is not None:
+                    try:
+                        cmd = tx.require_confirmation(path, args.confirm, live)
+                    except tx.ApplyError as e:
+                        print(f"{e}; rolling back now", file=sys.stderr)
+                        tx.rollback(path, probe, backend, log=lambda line: print(line, flush=True))
+                        return 1
             print(f"applied; transaction {path.name}")
+            if args.confirm is not None:
+                print(f"run `ushaos confirm` within {args.confirm} min to keep it; otherwise: {cmd}")
         return 0
 
     if args.cmd == "history":
@@ -214,12 +233,20 @@ def _main(argv) -> int:
             print(f"{t.name}  {j['status']:12} profile={j['profile']} steps={len(j['steps'])}")
         return 0
 
-    if args.cmd == "rollback":
+    if args.cmd in ("rollback", "confirm"):
         txs = tx.list_transactions(probe)
         target = next((t for t in txs if t.name == args.transaction), None) if args.transaction else (txs[-1] if txs else None)
         if target is None:
             print("no such transaction", file=sys.stderr)
             return 1
+        if args.cmd == "confirm":
+            if live and (sys.platform != "linux" or os.geteuid() != 0):
+                sys.exit("refusing: confirming a transaction needs root on the Fedora target")
+            print(f"kept {target.name}" if tx.confirm(target, live) else f"{target.name} needs no confirmation")
+            return 0
+        if args.if_unconfirmed and not tx.unconfirmed(target):
+            print(f"{target.name} was confirmed; nothing to roll back")
+            return 0
         _guard_live(args, live)
         with tx.exclusive(probe):
             tx.rollback(target, probe, backend, log=lambda line: print(line, flush=True))

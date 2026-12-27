@@ -242,6 +242,41 @@ def _recover_delta(step: dict, installed: set[str]) -> None:
     step["added"], step["removed"] = sorted(installed - before), sorted(before - installed)
 
 
+UNCONFIRMED = "unconfirmed"  # marker in a transaction directory (apply --confirm)
+
+
+def require_confirmation(tx: Path, minutes: int, live: bool) -> str:
+    """Commit-confirm (after VyOS's `commit-confirm`): unless `ushaos confirm`
+    runs within `minutes`, a transient systemd timer rolls the transaction
+    back. Returns the command that undoes it, for the user to see."""
+    deadline = datetime.now(timezone.utc).timestamp() + minutes * 60
+    atomic_write(tx / UNCONFIRMED, f"{int(deadline)}\n".encode())
+    cmd = ["systemd-run", f"--unit=ushaos-confirm-{tx.name}", f"--on-active={minutes}min",
+           "/usr/bin/ushaos", "rollback", "--if-unconfirmed", tx.name, "--yes"]
+    if live:
+        r = subprocess.run(cmd, capture_output=True, text=True)
+        if r.returncode != 0:
+            # No timer means no safety net: undo now rather than leave a change
+            # the user was promised would be reverted.
+            raise ApplyError(f"could not schedule the automatic rollback: {r.stderr.strip()}")
+    return " ".join(cmd)
+
+
+def confirm(tx: Path, live: bool) -> bool:
+    """Keep the transaction: drop the marker and the pending timer."""
+    marker = tx / UNCONFIRMED
+    if not marker.exists():
+        return False
+    if live:
+        subprocess.run(["systemctl", "stop", f"ushaos-confirm-{tx.name}.timer"], capture_output=True)
+    marker.unlink()
+    return True
+
+
+def unconfirmed(tx: Path) -> bool:
+    return (tx / UNCONFIRMED).exists()
+
+
 def rollback(tx: Path, probe: Probe, backend, log=lambda line: None) -> list[str]:
     journal = json.loads((tx / "journal.json").read_text(encoding="utf-8"))
     if journal["status"] == "rolled-back":
@@ -328,4 +363,5 @@ def rollback(tx: Path, probe: Probe, backend, log=lambda line: None) -> list[str
         log(done[-1])
     journal["status"] = "rolled-back"
     save()
+    (tx / UNCONFIRMED).unlink(missing_ok=True)
     return done

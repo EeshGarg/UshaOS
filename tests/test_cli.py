@@ -52,6 +52,23 @@ class CliTests(unittest.TestCase):
                          sorted(json.loads(before)["packages"]))
         self.assertIn("nothing to revert", run(*self.fx, "revert")[1])
 
+    def test_apply_confirm_rolls_back_unless_confirmed(self):
+        """Commit-confirm (backlog 44): the timer's rollback restores the
+        original bytes when nobody confirmed, and does nothing after confirm."""
+        before = (self.tmp / "fx" / "state.json").read_bytes()
+        code, out = run(*self.fx, "apply", "--confirm", "10")
+        self.assertEqual(code, 0, out)
+        self.assertIn("rollback --if-unconfirmed", out)
+        code, out = run(*self.fx, "rollback", "--if-unconfirmed")
+        self.assertEqual(code, 0, out)
+        self.assertEqual(sorted(json.loads((self.tmp / "fx" / "state.json").read_bytes())["packages"]),
+                         sorted(json.loads(before)["packages"]))
+        self.assertEqual(run(*self.fx, "apply", "--confirm", "10")[0], 0)
+        self.assertIn("kept", run(*self.fx, "confirm")[1])
+        self.assertIn("nothing to roll back", run(*self.fx, "rollback", "--if-unconfirmed")[1])
+        self.assertEqual(json.loads(run(*self.fx, "plan", "--json")[1])["actions"], [], "confirmed stays applied")
+        self.assertEqual(run(*self.fx, "apply", "--confirm", "0")[0], 2)
+
     def test_bare_plan_follows_the_applied_profile(self):
         """An edition keeps planning against itself: a bare `plan` after
         applying server must not plan the desktop."""
