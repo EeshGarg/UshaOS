@@ -9,7 +9,7 @@ name: iso
 on:
   push:
     branches: [main, "rapid-fire/**"]
-    paths: [image/**, tools/build-iso.sh, tools/boot-test.sh, tools/install-test.sh, tools/image.py, tools/sbom.py, tools/sbom-check.sh, ushaos/**, manifests/**, .github/workflows/iso.yml]
+    paths: [image/**, tools/build-iso.sh, tools/boot-test.sh, tools/usha-vm-demo.sh, tools/install-test.sh, tools/image.py, tools/sbom.py, tools/sbom-check.sh, ushaos/**, manifests/**, .github/workflows/iso.yml]
   workflow_dispatch:
 permissions:
   contents: read

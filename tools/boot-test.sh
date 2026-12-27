@@ -111,6 +111,28 @@ sleep 1; echo "sendkey ctrl-shift-esc" | socat - UNIX-CONNECT:"$dir/mon.sock" >/
 echo "screendump $dir/screen-$mode-taskmgr.ppm" | socat - UNIX-CONNECT:"$dir/mon.sock" >/dev/null 2>&1 || true
 type_serial "echo TASKTEST-\$(pgrep -fc '^(/usr/bin/)?plasma-systemmonitor')" 4
 echo "task-manager test: $( { grep -ao 'TASKTEST-[0-9]*' "$serial" || true; } | tail -1 | cut -d- -f2) system monitor(s) running (screen-$mode-taskmgr.png)"
+# Companion apps for the demo folder (UEFI boot only; report-only, never the
+# verdict): the setup dialog, then USHA VM turned on in this disposable VM
+# with a tiny guest, shown in virt-manager. The demo script comes from this
+# runner over QEMU's user network (10.0.2.2); nothing is added to the image.
+if [ "$mode" = uefi ]; then
+	shot() { echo "screendump $dir/screen-$mode-$1.ppm" | socat - UNIX-CONNECT:"$dir/mon.sock" >/dev/null 2>&1 || true; sleep 2; }
+	key() { echo "sendkey $1" | socat - UNIX-CONNECT:"$dir/mon.sock" >/dev/null 2>&1 || true; sleep 1; }
+	key esc; type_serial "pkill -f plasma-systemmonitor" 2
+	type_serial "systemd-run --user --collect ushaos-setup" 8
+	shot setup; key esc
+	python3 -m http.server 8000 --bind 127.0.0.1 --directory "$(cd "$(dirname "$0")" && pwd)" >/dev/null 2>&1 &
+	http=$!
+	type_serial "curl -fsS http://10.0.2.2:8000/usha-vm-demo.sh -o /tmp/usha-vm-demo.sh && bash /tmp/usha-vm-demo.sh" 5
+	for _ in $(seq 1 120); do grep -aqE 'VMDEMO-(READY|FAIL)' "$serial" && break; sleep 5; done  # dnf: up to 10 min
+	kill "$http" 2>/dev/null || true
+	echo "usha-vm demo: $( { grep -aoE 'VMDEMO-(APPLY|INSTALL)-[0-9]+|VMDEMO-(READY|FAIL)[ a-z]*' "$serial" || true; } | tr '\n' ' ')"
+	if grep -aq VMDEMO-READY "$serial"; then
+		sleep 15; shot vm
+		type_serial "systemd-run --user --collect virt-manager --connect qemu:///session --show-domain-console usha-demo" 15
+		shot vm-console
+	fi
+fi
 # ushaos verify's whole list from the health check (backlog 34 baseline). Reported.
 type_serial "sudo journalctl -b -t ushaos-verify -o cat --no-pager | sed 's/^/VERIFY: /'" 4
 { grep -a '^VERIFY: ' "$serial" | tr -d '\r' | head -30; } || true
