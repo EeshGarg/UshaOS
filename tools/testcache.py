@@ -20,6 +20,9 @@ with the other repos):
 A module listed in WIDE hashes every tracked file instead. If any input
 cannot be read or parsed, there is no hash and the module runs (fail closed).
 
+A cached pass expires after --max-age-h hours (default 24, at most 168);
+an unparsable or future timestamp is never reused.
+
 A cached pass is only a skip on this machine. It never counts as release
 verification: the full suite still runs on the workers before a release.
 Nothing here deletes, skips in source or weakens a test.
@@ -204,11 +207,26 @@ def free_gib() -> float | None:
     return None
 
 
+def fresh_enough(stamp, max_age_h: float, now: float | None = None) -> bool:
+    """A pass expires: a hash cannot see the wall clock (MrsKnowledge R47).
+
+    An unparsable or future timestamp is never reusable.
+    """
+    try:
+        t = time.mktime(time.strptime(stamp, "%Y-%m-%dT%H:%M:%SZ")) - time.timezone
+    except (TypeError, ValueError, OverflowError):
+        return False
+    age = (time.time() if now is None else now) - t
+    return 0 <= age <= max_age_h * 3600
+
+
 def discover() -> list[str]:
     return sorted(f"tests.{p.stem}" for p in (REPO / "tests").glob("test_*.py"))
 
 
 def run(args) -> int:
+    if not 0 < args.max_age_h <= 168:
+        raise SystemExit("--max-age-h must be in (0, 168]")
     mods = args.modules or discover()
     deferred = dict(d.split("=", 1) if "=" in d else (d, "") for d in args.defer)
     for d, why in deferred.items():
@@ -223,7 +241,9 @@ def run(args) -> int:
         rec = recipe(m)
         h = input_hash(rec)
         old = load(m)
-        if not args.force and h and old and old.get("input_hash") == h and old.get("result") == "pass":
+        if (not args.force and h and old and old.get("input_hash") == h
+                and old.get("result") == "pass"
+                and fresh_enough(old.get("timestamp"), args.max_age_h)):
             print(f"cached   {m} (passed {old['timestamp']}, {old['duration_s']}s saved)")
             continue
         free = free_gib()
@@ -255,7 +275,8 @@ def status(_args) -> int:
         if not old:
             print(f"never    {m}")
             continue
-        fresh = old.get("input_hash") == input_hash(recipe(m))
+        fresh = (old.get("input_hash") == input_hash(recipe(m))
+                 and fresh_enough(old.get("timestamp"), 24.0))
         print(f"{old['result'] if fresh else 'stale':<8} {m} ({old['timestamp']})")
     return 0
 
@@ -268,6 +289,8 @@ def main(argv=None) -> int:
     r.add_argument("--force", action="store_true", help="ignore cached passes")
     r.add_argument("--defer", action="append", default=[], metavar="MODULE=REASON")
     r.add_argument("--min-free-gib", type=float, default=1.5)
+    r.add_argument("--max-age-h", type=float, default=24.0,
+                   help="cached passes expire after this many hours (at most 168)")
     r.set_defaults(fn=run)
     sub.add_parser("status").set_defaults(fn=status)
     a = ap.parse_args(argv)
