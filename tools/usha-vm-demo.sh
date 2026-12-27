@@ -12,7 +12,7 @@ img=$HOME/usha-guest.img
 # A 512-byte guest: prints a line on its own screen through the BIOS, then halts.
 python3 - "$img" <<'PY'
 import sys
-msg = b"USHA VM guest running under KVM/libvirt (ADR 0010)\0"
+msg = b"USHA VM guest running on libvirt (ADR 0010)\0"
 code = bytes([0x31, 0xC0, 0x8E, 0xD8, 0x31, 0xDB, 0xFC,  # xor ax,ax; mov ds,ax; xor bx,bx; cld
               0xBE, 0, 0,                                # mov si, msg (patched)
               0xAC, 0x84, 0xC0, 0x74, 0x06,              # next: lodsb; test al,al; jz done
@@ -23,9 +23,26 @@ addr = 0x7C00 + len(code)
 code = code[:8] + addr.to_bytes(2, "little") + code[10:]
 open(sys.argv[1], "wb").write((code + msg).ljust(510, b"\0") + b"\x55\xAA")
 PY
-virt-install --connect qemu:///session --name usha-demo --memory 128 --vcpus 1 --import \
-	--disk "$img",format=raw --osinfo detect=on,require=off --noautoconsole >/tmp/vm-install.log 2>&1; rc=$?
-echo "VMDEMO-INSTALL-$rc"; tail -3 /tmp/vm-install.log
+# virsh comes with libvirt; virt-install is not part of the vm feature
+# (measured: exit 127 in ISO 52046689195), and a virt-manager user never needs it.
+type=qemu; [ -w /dev/kvm ] && type=kvm
+cat >/tmp/usha-demo.xml <<XML
+<domain type='$type'>
+  <name>usha-demo</name>
+  <memory unit='MiB'>128</memory>
+  <vcpu>1</vcpu>
+  <os><type arch='x86_64' machine='pc'>hvm</type><boot dev='hd'/></os>
+  <devices>
+    <disk type='file' device='disk'><driver name='qemu' type='raw'/>
+      <source file='$img'/><target dev='hda' bus='ide'/></disk>
+    <graphics type='vnc' autoport='yes'/>
+    <video><model type='vga'/></video>
+  </devices>
+</domain>
+XML
+{ virsh --connect qemu:///session define /tmp/usha-demo.xml &&
+  virsh --connect qemu:///session start usha-demo; } >/tmp/vm-install.log 2>&1; rc=$?
+echo "VMDEMO-INSTALL-$rc ($type)"; tail -3 /tmp/vm-install.log
 [ "$rc" = 0 ] || { echo "VMDEMO-FAIL install"; exit 1; }
 virsh --connect qemu:///session domstate usha-demo
 systemd-run --user --collect virt-manager --connect qemu:///session
