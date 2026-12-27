@@ -33,7 +33,12 @@ jobs:
         timeout-minutes: 100
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq qemu-system-arm qemu-efi-aarch64 socat netpbm >/dev/null
-          bash tools/boot-test-arm64.sh out/iso/UshaOS-desktop-live-aarch64.iso out/boot 75
+          ls /usr/share/AAVMF/
+          bash tools/boot-test-arm64.sh out/iso/UshaOS-desktop-live-aarch64.iso out/boot 75 uefi
+      - name: Secure Boot under emulation (report-only until it passes, backlog 40)
+        continue-on-error: true
+        timeout-minutes: 100
+        run: bash tools/boot-test-arm64.sh out/iso/UshaOS-desktop-live-aarch64.iso out/boot 75 secureboot
       - name: Screenshot
         if: always()
         run: for f in out/boot/*.ppm; do [ -e "$f" ] && pnmtopng "$f" >"${f%.ppm}.png" && rm "$f"; done; true
