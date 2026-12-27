@@ -4,6 +4,7 @@
 # beyond its working directory.
 #
 #   tools/boot-test.sh <iso> <workdir> [uefi|secureboot|basicgfx]
+# USHAOS_BOOT_MEM (MiB, default 6144) sizes the guest, e.g. 3072 in a 4 GiB VM.
 # basicgfx boots the ISO's own kernel and initrd with the boot menu's
 # "basic graphics mode" command line (nomodeset): the fallback for GPUs whose
 # default driver fails. It must reach the same health-check PASS.
@@ -27,7 +28,7 @@ esac
 cp "$vars" "$dir/vars.fd"
 serial=$dir/serial-$mode.log; : >"$serial"
 accel=tcg; [ -w /dev/kvm ] && accel=kvm
-qemu-system-x86_64 -machine q35,accel=$accel,smm=on -cpu max -smp 4 -m 6144 \
+qemu-system-x86_64 -machine q35,accel=$accel,smm=on -cpu max -smp 4 -m "${USHAOS_BOOT_MEM:-6144}" \
 	-global driver=cfi.pflash01,property=secure,value=on \
 	-drive if=pflash,format=raw,unit=0,readonly=on,file="$code" \
 	-drive if=pflash,format=raw,unit=1,file="$dir/vars.fd" \
