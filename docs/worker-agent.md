@@ -31,11 +31,10 @@ build after the protocol spec.
 1. **Register** with MrManager's registry. It reports capabilities taken
    from `ushaos hardware` (CPU, RAM, KVM, arch) and the edition. It never
    reports what it cannot measure; unknown stays unknown.
-2. **Lease, not push.** The agent asks for work only while it has free
-   capacity:
-   - free RAM must stay above max(2 GiB, 10%);
-   - its own load must stay under a set ceiling.
-   This is the rule the coordinator follows tonight.
+2. **Leases come from the coordinator** (protocol v1 is push: MrManager's
+   spec, org-research section 4). The agent still refuses a start that
+   would break its budget: free RAM above max(2 GiB, 10%) and load under
+   its ceiling.
 3. **Run one job at a time per slice.** Each job:
    - starts from a pinned image digest;
    - mounts only its declared inputs;
@@ -58,6 +57,17 @@ build after the protocol spec.
   keys never leave their owners (the .LEXE rule applies here too).
 - No job reaches the owner's network except through the WireGuard link.
 - Every privileged class is opt-in per worker and is journaled.
+
+## Review notes sent to MrManager (2026-12-27)
+- `admin` on Linux is true for euid 0, a working `sudo -n`, or membership
+  in wheel, docker or libvirt, with the reasons listed.
+- Privileged builds run only inside a disposable per-job VM, never on the
+  host. This needs a `sandbox` capability and a `privileged-in-sandbox`
+  job class.
+- Archive extraction uses `python3 -I` tarfile `filter='data'`. The spec
+  also needs rules for hardlinks and for setuid/ownership stripping.
+- `gpu.vram_mb` and `gpu.driver` may be unknown (null).
+- The SSH key uses a `command=` forced command for the agent verbs.
 
 ## Open questions for the protocol review
 - Lease renewal interval and how to recover a crashed job.
