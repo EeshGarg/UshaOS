@@ -123,7 +123,9 @@ if [ "$mode" = uefi ]; then
 	shot setup; key esc
 	python3 -m http.server 8000 --bind 127.0.0.1 --directory "$(cd "$(dirname "$0")" && pwd)" >/dev/null 2>&1 &
 	http=$!
-	type_serial "curl -fsS http://10.0.2.2:8000/usha-vm-demo.sh -o /tmp/usha-vm-demo.sh && bash /tmp/usha-vm-demo.sh" 5
+	# The guest must not ask before the server listens (ISO 52037051225 was refused).
+	for _ in $(seq 1 20); do curl -fsS -o /dev/null http://127.0.0.1:8000/usha-vm-demo.sh && break; sleep 0.5; done
+	type_serial "curl -fsS --retry 5 --retry-connrefused http://10.0.2.2:8000/usha-vm-demo.sh -o /tmp/usha-vm-demo.sh && bash /tmp/usha-vm-demo.sh" 5
 	for _ in $(seq 1 120); do grep -aqE 'VMDEMO-(READY|FAIL)' "$serial" && break; sleep 5; done  # dnf: up to 10 min
 	kill "$http" 2>/dev/null || true
 	echo "usha-vm demo: $( { grep -aoE 'VMDEMO-(APPLY|INSTALL)-[0-9]+|VMDEMO-(READY|FAIL)[ a-z]*' "$serial" || true; } | tr '\n' ' ')"

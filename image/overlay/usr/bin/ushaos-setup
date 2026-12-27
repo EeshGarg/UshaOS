@@ -29,7 +29,9 @@ $(tail -20 "$log")"
 	fi
 	rm -f "$log"
 }
-action=$(kdialog --title "$title" --menu "What would you like to do?" \
+# Wide enough for the longest entry: the default menu cut the revert entry
+# short (screenshot, ISO 52037051225).
+action=$(kdialog --title "$title" --geometry 620x240 --menu "What would you like to do?" \
 	apps "Choose extra apps and features" \
 	revert "Return to plain Fedora (undo every UshaOS change)") || exit 0
 if [ "$action" = revert ]; then
@@ -42,7 +44,7 @@ set --
 for f in $(printf '%s\n' "$features" | cut -d' ' -f1); do
 	set -- "$@" "$f" "$(label "$f")" "$(printf '%s\n' "$features" | sed -n "s/^$f //p")"
 done
-chosen=$(kdialog --title "$title" --separate-output --checklist \
+chosen=$(kdialog --title "$title" --geometry 620x360 --separate-output --checklist \
 	"Ticked items are installed; unticking removes them again." "$@") || exit 0
 enable= disable=
 for f in $(printf '%s\n' "$features" | cut -d' ' -f1); do
