@@ -52,7 +52,12 @@ fi
 # Reproducible-builds convention: timestamps UshaOS writes come from its commit.
 # Only UshaOS's own step gets it: KIWI 11.1.31 in SOURCE_DATE_EPOCH mode crashes
 # seeding the erofs UUID from Fedora's empty live-root label (backlog 18).
-epoch=$(git -c safe.directory="$repo" -C "$repo" log -1 --format=%ct)
+# A worker snapshot has no history (its job makes a local commit), so the job
+# passes the real commit and its commit time; a git checkout needs neither.
+src_commit=${USHAOS_SOURCE_COMMIT:-$(git -c safe.directory="$repo" -C "$repo" rev-parse HEAD)}
+epoch=${USHAOS_SOURCE_EPOCH:-$(git -c safe.directory="$repo" -C "$repo" log -1 --format=%ct)}
+[[ $src_commit =~ ^[0-9a-f]{40}$ ]] || { echo "UshaOS commit must be 40 hex digits: $src_commit" >&2; exit 1; }
+[[ $epoch =~ ^[0-9]+$ ]] || { echo "UshaOS commit time must be an integer: $epoch" >&2; exit 1; }
 echo "== assemble UshaOS description"
 SOURCE_DATE_EPOCH=$epoch python3 "$repo/tools/image.py" assemble "$work/desc" "$stage"
 
@@ -74,7 +79,7 @@ find "$out/kiwi-build" -maxdepth 1 -name '*.packages' -exec cp {} "$out/packages
 cp "$repo/image/upstream.lock.json" "$out/"
 # Provenance is a release deliverable: the checkout is mounted read-only and
 # owned by another user, which git refuses unless that directory is allowed.
-git -c safe.directory="$repo" -C "$repo" rev-parse HEAD >"$out/ushaos-commit.txt"
+echo "$src_commit" >"$out/ushaos-commit.txt"
 [ -s "$out/ushaos-commit.txt" ] || { echo "could not record the UshaOS commit" >&2; exit 1; }
 # Evidence for reproducibility work: compare two builds with `image.py rootfs-diff`.
 root="$out/kiwi-build/build/image-root"

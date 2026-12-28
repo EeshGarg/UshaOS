@@ -14,7 +14,9 @@ set -uo pipefail
 src=$(cd "$1" && pwd); out=$(mkdir -p "$2" && cd "$2" && pwd); shift 2
 editions=("$@")
 [ ${#editions[@]} -gt 0 ] || editions=(server minima absolute network embedded desktop)
-commit=$(git -c safe.directory="$src" -C "$src" rev-parse --short HEAD)
+# A worker snapshot passes its real commit (see build-iso.sh); else ask git.
+if [ -n "${USHAOS_SOURCE_COMMIT:-}" ]; then commit=${USHAOS_SOURCE_COMMIT:0:7}
+else commit=$(git -c safe.directory="$src" -C "$src" rev-parse --short HEAD); fi
 status=0
 for e in "${editions[@]}"; do
 	dir=$out/$commit/$e
@@ -24,7 +26,7 @@ for e in "${editions[@]}"; do
 	echo "== $e: building $commit ($(date -u +%H:%MZ))"
 	start=$(date +%s)
 	podman run --rm --network host --privileged -v /dev:/dev -v "$src:/src:ro" -v "$dir:/out" \
-		-e USHAOS_DISPOSABLE_BUILD=1 -e USHAOS_EDITION="$e" \
+		-e USHAOS_DISPOSABLE_BUILD=1 -e USHAOS_EDITION="$e" -e USHAOS_SOURCE_COMMIT -e USHAOS_SOURCE_EPOCH \
 		-e CMAKE_BUILD_PARALLEL_LEVEL="${CMAKE_BUILD_PARALLEL_LEVEL:-3}" \
 		registry.fedoraproject.org/fedora:45 bash /src/tools/build-iso.sh /out >"$dir/build.log" 2>&1
 	rc=$?
