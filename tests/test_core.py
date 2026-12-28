@@ -509,6 +509,26 @@ class MutationGapTests(Sandbox):
         out = planner.parse_os_release(planner.rebrand('NAME="Fedora Linux"\nID=fedora\n', "UshaOS"))
         self.assertEqual((out["NAME"], out["PRETTY_NAME"], out["ID"]), ("UshaOS", "UshaOS", "fedora"))
 
+    def test_files_only_rollback_ignores_later_package_changes(self):
+        """apply.py:301: the "packages changed since" guard protects package
+        steps only; undoing file changes never depends on unrelated software."""
+        m = self.files_profile("/etc/ushaos-gap3/new.conf")
+        path = self.apply(self.plan("f", m))
+        tx.FixtureBackend(self.probe(), self.state).install(["user-app"])
+        tx.rollback(path, self.probe(), tx.FixtureBackend(self.probe(), self.state))
+        self.assertFalse((self.root / "etc" / "ushaos-gap3" / "new.conf").exists())
+        self.assertIn("user-app", self.probe().installed_packages())
+
+    def test_confirm_with_nothing_pending_says_so(self):
+        """apply.py:284: confirm reports False when no rollback is pending."""
+        path = self.apply()
+        self.assertFalse(tx.confirm(path, live=False))
+        from ushaos import cli
+        import io, contextlib
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            cli.main(["--fixture", str(self.state), "--root", str(self.root), "confirm"])
+        self.assertIn("needs no confirmation", out.getvalue())
 
 
 class CrashBackend(tx.FixtureBackend):
