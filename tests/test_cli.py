@@ -178,6 +178,26 @@ class CliTests(unittest.TestCase):
         self.assertRegex(doc["plan_id"], r"^[0-9a-f]{16}$")
         self.assertEqual({a["op"] for a in doc["actions"]}, {"install", "file", "kde"})
 
+    def test_no_hardware_plans_for_no_particular_machine(self):
+        # The hardware command reports what the probe found; --no-hardware (used
+        # by image builds) must ignore it, so hardware-gated packages drop out.
+        code, out = run(*self.fx, "hardware")
+        self.assertEqual(code, 0)
+        self.assertIn("power.battery", out.split())
+        with_hw = json.loads(run(*self.fx, "plan", "--json")[1])
+        code, out = run(*self.fx, "--no-hardware", "plan", "--json")
+        self.assertEqual(code, 0)
+        without = json.loads(out)
+        self.assertIn("power.battery", with_hw["capabilities"])
+        self.assertEqual(without["capabilities"], [])
+        pkgs = lambda doc: {p for a in doc["actions"] if a["op"] == "install" for p in a["packages"]}
+        self.assertIn("powertop", pkgs(with_hw) - pkgs(without))
+
+    def test_a_command_is_required(self):
+        code, out = run(*self.fx)
+        self.assertEqual(code, 2)
+        self.assertIn("required", out)
+
     def test_fixture_requires_root(self):
         self.assertNotEqual(run("--fixture", "x.json", "plan")[0], 0)
 
