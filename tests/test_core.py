@@ -392,6 +392,44 @@ class SourceDateEpochTests(Sandbox):
         self.assertEqual((first / "journal.json").read_bytes(), journal)
 
 
+class ReplaceTests(unittest.TestCase):
+    """A transient Windows lock on the target is retried; elsewhere it is an error."""
+
+    def flaky(self, failures):
+        calls = []
+        real = os.replace
+
+        def fake(src, dst):
+            calls.append(1)
+            if len(calls) <= failures:
+                raise PermissionError(13, "Access is denied")
+            real(src, dst)
+        return calls, fake
+
+    def setUp(self):
+        self.d = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.d)
+        self.src, self.dst = self.d / "a", self.d / "b"
+        self.src.write_bytes(b"new")
+        self.dst.write_bytes(b"old")
+
+    def test_windows_retries_a_transient_lock(self):
+        calls, fake = self.flaky(2)
+        with mock.patch.object(tx.os, "name", "nt"), mock.patch.object(tx.os, "replace", fake), \
+                mock.patch.object(tx.time, "sleep"):
+            tx.replace(self.src, self.dst)
+        self.assertEqual((len(calls), self.dst.read_bytes()), (3, b"new"))
+
+    def test_windows_gives_up_and_other_systems_never_retry(self):
+        for name, failures, expect in (("nt", 99, 8), ("posix", 1, 1)):
+            calls, fake = self.flaky(failures)
+            with mock.patch.object(tx.os, "name", name), mock.patch.object(tx.os, "replace", fake), \
+                    mock.patch.object(tx.time, "sleep"), self.assertRaises(PermissionError):
+                tx.replace(self.src, self.dst)
+            self.assertEqual(len(calls), expect, name)
+        self.assertEqual(self.dst.read_bytes(), b"old")
+
+
 if __name__ == "__main__":
     unittest.main()
 

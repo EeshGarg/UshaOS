@@ -12,6 +12,7 @@ import contextlib
 import json
 import os
 import subprocess
+import time
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -40,7 +41,21 @@ def atomic_write(path: Path, data: bytes, mode: int | None = None) -> None:
         os.fsync(fh.fileno())
     if mode is not None:
         os.chmod(tmp, mode)
-    os.replace(tmp, path)
+    replace(tmp, path)
+
+
+def replace(src: Path, dst: Path, tries: int = 8) -> None:
+    """os.replace. On Windows only, retry briefly: a scanner or indexer holding
+    the target open makes the rename fail with "Access is denied" for a moment
+    (soak run 8ecccdd on a worker). Elsewhere a failure is raised at once."""
+    for i in range(tries):
+        try:
+            os.replace(src, dst)
+            return
+        except PermissionError:
+            if os.name != "nt" or i == tries - 1:
+                raise
+            time.sleep(0.05 * 2 ** i)  # at most about 6 s in all
 
 
 class DnfBackend:
@@ -347,7 +362,7 @@ def rollback(tx: Path, probe: Probe, backend, log=lambda line: None) -> list[str
                 tmp = tmp_path(target)
                 tmp.unlink(missing_ok=True)
                 os.symlink(step["link"], tmp)
-                os.replace(tmp, target)
+                replace(tmp, target)
             elif step["existed"]:
                 atomic_write(target, (tx / "backup" / step["backup"]).read_bytes(), step["mode"])
             elif target.exists():
