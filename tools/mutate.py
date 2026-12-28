@@ -118,7 +118,7 @@ def main(argv: list[str]) -> int:
     mine = [m for m in all_m if (m[0] in only if only else m[0] % n == i)]
     with tempfile.TemporaryDirectory(prefix="ushaos-mutate-") as tmp:
         work = Path(tmp) / "repo"
-        shutil.copytree(REPO, work, ignore=shutil.ignore_patterns(".git", "__pycache__", ".testcache", "*.iso", "NUL"))
+        shutil.copytree(REPO, work, ignore=shutil.ignore_patterns(".git", "__pycache__", ".testcache", "*.iso", "NUL", ".mrlan-*"))
         base, secs = suite(work)
         print(f"mutate: shard {i}/{n}, {len(mine)} of {len(all_m)} mutants; unmutated suite "
               f"{'passes' if base == 'survived' else 'FAILS'} in {secs:.1f}s")
