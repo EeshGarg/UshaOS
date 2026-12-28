@@ -482,9 +482,33 @@ class MutationGapTests(Sandbox):
             tx.require_confirmation(path, 5, live=False)
             run.assert_not_called()
 
+    def test_a_file_under_a_regular_file_is_refused_at_any_depth(self):
+        """plan.py:126: every parent up to the root is checked, not only the first."""
+        (self.root / "etc" / "ushaos-afile").write_text("x", encoding="utf-8")
+        m = self.files_profile("/etc/ushaos-afile/a/new.conf")
+        errors = self.plan("f", m).errors
+        self.assertTrue(any("not a directory" in e for e in errors), errors)
 
-if __name__ == "__main__":
-    unittest.main()
+    def test_plan_marks_new_and_existing_files(self):
+        (self.root / "etc" / "ushaos-old.conf").write_text("old\n", encoding="utf-8")
+        m = self.write_manifest("f", '[[files]]\npath = "/etc/ushaos-old.conf"\ncontent = "x\\n"\n'
+                                     '[[files]]\npath = "/etc/ushaos-new.conf"\ncontent = "x\\n"\n')
+        p = self.plan("f", m)
+        exists = {a["path"]: a["exists"] for a in p.actions if a["op"] == "file"}
+        self.assertEqual(exists, {"/etc/ushaos-old.conf": True, "/etc/ushaos-new.conf": False})
+        text = planner.summary(p)
+        self.assertIn("file     /etc/ushaos-old.conf (update", text)
+        self.assertIn("file     /etc/ushaos-new.conf (create", text)
+
+    def test_summary_shows_kde_changes(self):
+        text = planner.summary(self.plan())
+        self.assertRegex(text, r"(?m)^kde      /etc/xdg/kdeglobals \[KDE\] SingleClick: ")
+        self.assertRegex(text, r"(?m)^install  ")
+
+    def test_rebrand_adds_a_pretty_name_when_fedora_has_none(self):
+        out = planner.parse_os_release(planner.rebrand('NAME="Fedora Linux"\nID=fedora\n', "UshaOS"))
+        self.assertEqual((out["NAME"], out["PRETTY_NAME"], out["ID"]), ("UshaOS", "UshaOS", "fedora"))
+
 
 
 class CrashBackend(tx.FixtureBackend):
@@ -684,3 +708,6 @@ class FeatureTests(Sandbox):
         probe = self.probe()
         tx.apply(off, probe, tx.FixtureBackend(probe, self.state))
         self.assertEqual(planner.build(prof, self.probe()).actions, [])
+
+if __name__ == "__main__":
+    unittest.main()
