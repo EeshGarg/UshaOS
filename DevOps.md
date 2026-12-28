@@ -36,8 +36,10 @@ the repo modules it imports, `manifests/`, `image/`, `tools/`,
 does not start below 1.5 GiB free RAM. Lanes deferred with `--defer
 MODULE=REASON` are reported as deferred, never as passed. Always run the
 changed code's tests and the guards (`test_knowledge_policy`, `test_hygiene`,
-`test_verify`). The soak lane (`USHAOS_PROP_SCALE`) is deferred until the
-workers return. A cached pass is local evidence only: release still needs a
+`test_verify`). Full suite and soak run on a MrLAN worker from PowerShell:
+`offload-test.ps1 -Repo <repo> -Worker <worker>` runs `npm test` (the
+package.json shim runs the unit suite), and `-Job check` runs the soak
+(`tests.test_properties` at `USHAOS_PROP_SCALE=20`). A cached pass is local evidence only: release still needs a
 full suite on a worker, and unverified pushes are marked "unverified,
 awaiting worker".
 
