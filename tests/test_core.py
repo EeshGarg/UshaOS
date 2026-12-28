@@ -430,6 +430,59 @@ class ReplaceTests(unittest.TestCase):
         self.assertEqual(self.dst.read_bytes(), b"old")
 
 
+class MutationGapTests(Sandbox):
+    """Behaviour mutation testing found unchecked (tools/mutate.py, 9ccc695)."""
+
+    def files_profile(self, path):
+        return self.write_manifest("f", f'[[files]]\npath = "{path}"\ncontent = "x\\n"\n')
+
+    def test_rollback_removes_only_the_directories_apply_created(self):
+        keep = self.root / "etc" / "ushaos-gap"
+        keep.mkdir(parents=True)
+        m = self.files_profile("/etc/ushaos-gap/a/b/new.conf")
+        path = self.apply(self.plan("f", m))
+        self.assertTrue((keep / "a" / "b" / "new.conf").is_file())
+        tx.rollback(path, self.probe(), tx.FixtureBackend(self.probe(), self.state))
+        self.assertEqual((keep.is_dir(), (keep / "a").exists()), (True, False),
+                         "created a/ and a/b/ go; the existing parent stays")
+
+    def test_rollback_keeps_a_created_directory_the_user_filled(self):
+        m = self.files_profile("/etc/ushaos-gap2/a/new.conf")
+        path = self.apply(self.plan("f", m))
+        (self.root / "etc" / "ushaos-gap2" / "mine.txt").write_text("user data", encoding="utf-8")
+        tx.rollback(path, self.probe(), tx.FixtureBackend(self.probe(), self.state))
+        self.assertFalse((self.root / "etc" / "ushaos-gap2" / "a").exists())
+        self.assertEqual((self.root / "etc" / "ushaos-gap2" / "mine.txt").read_text(encoding="utf-8"), "user data")
+
+    def test_dnf_failure_is_an_apply_error(self):
+        b = tx.DnfBackend()
+        with mock.patch.object(tx.subprocess, "run", return_value=mock.Mock(returncode=1)) as run:
+            with self.assertRaises(tx.ApplyError):
+                b.install(["htop"])
+            self.assertEqual(run.call_args.args[0][:2], ["dnf", "install"])
+        with mock.patch.object(tx.subprocess, "run", return_value=mock.Mock(returncode=0)):
+            b.install(["htop"])  # success raises nothing
+
+    def test_unschedulable_confirm_timer_is_an_error_and_cli_rolls_back(self):
+        """apply --confirm without its timer would be a change nobody reverts."""
+        from ushaos import cli
+        before = self.state.read_bytes()
+        err = tx.ApplyError("could not schedule")
+        with mock.patch.object(cli.tx, "require_confirmation", side_effect=err), \
+                mock.patch("sys.stdout"), mock.patch("sys.stderr"):
+            code = cli.main(["--fixture", str(self.state), "--root", str(self.root), "apply", "--confirm", "5"])
+        self.assertEqual(code, 1)
+        self.assertEqual(sorted(json.loads(self.state.read_bytes())["packages"]),
+                         sorted(json.loads(before)["packages"]), "rolled back at once")
+        path = self.apply()
+        with mock.patch.object(tx.subprocess, "run", return_value=mock.Mock(returncode=1, stderr="no systemd")):
+            with self.assertRaises(tx.ApplyError):
+                tx.require_confirmation(path, 5, live=True)
+        with mock.patch.object(tx.subprocess, "run") as run:
+            tx.require_confirmation(path, 5, live=False)
+            run.assert_not_called()
+
+
 if __name__ == "__main__":
     unittest.main()
 
