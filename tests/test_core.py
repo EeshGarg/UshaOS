@@ -430,6 +430,30 @@ class ReplaceTests(unittest.TestCase):
         self.assertEqual(self.dst.read_bytes(), b"old")
 
 
+class ValidationGapTests(Sandbox):
+    """Input checks mutation testing found unchecked (docs/mutation-2026-12-28.md)."""
+
+    def test_empty_strings_are_rejected(self):
+        for body in ('[packages]\ninstall = [""]\n',
+                     '[target]\nos_id = ""\n',
+                     '[target]\nos_id = "fedora"\nvariant_id = [""]\n',
+                     '[[conditional]]\nif = ""\n'):
+            m = self.write_manifest("p", body)
+            with self.assertRaises(ManifestError, msg=body):
+                load_profile(m, "p")
+
+    def test_a_battery_alone_makes_a_machine_portable(self):
+        caps = capabilities({"power_supplies": ["BAT0"], "chassis_type": "3"})
+        self.assertIn("chassis.portable", caps)
+        self.assertNotIn("chassis.portable", capabilities({"power_supplies": ["AC"], "chassis_type": "3"}))
+
+    def test_live_probe_falls_back_to_usr_lib_os_release(self):
+        from ushaos.probe import LiveProbe
+        (self.tmp / "live" / "usr" / "lib").mkdir(parents=True)
+        (self.tmp / "live" / "usr" / "lib" / "os-release").write_text('ID=fedora\nVERSION_ID=41\n')
+        self.assertEqual(LiveProbe(self.tmp / "live").os_release()["ID"], "fedora")
+
+
 class MutationGapTests(Sandbox):
     """Behaviour mutation testing found unchecked (tools/mutate.py, 9ccc695)."""
 

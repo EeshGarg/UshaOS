@@ -51,6 +51,14 @@ class ClassifyTests(unittest.TestCase):
         self.assertIn("unexpected: missing /usr/lib64/libgone.so.1", text)
         self.assertIn("dnf reinstall", text)
 
+    def test_malformed_lines_are_not_changes(self):
+        # Only a 9-character rpm flag field (or "missing") starts a file change.
+        got = parse("abcdefghi    /etc/a\nS.5....T    /etc/b\nS.5....T.\nS.5....T.  c /etc/ok\n")
+        self.assertEqual([c.path for c in got], ["/etc/ok"])
+        # mountinfo lines without the " - " separator or a type are skipped, not fatal.
+        mi = "1 2 3 4 /x rw\n5 6 7 8 /y rw -\n1 2 - btrfs /dev/vda3 rw\n22 1 0:21 / / rw shared:1 - btrfs /dev/vda3 rw\n"
+        self.assertEqual(parse_mountinfo(mi), [("/", "btrfs")])
+
     def test_runtime_and_filesystems_without_permissions(self):
         # Seen on a fresh UshaOS image (ISO 51744506449).
         va = (".M.......    /boot/efi/EFI/BOOT\n......G..    /run/plasmalogin\n"

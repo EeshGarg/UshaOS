@@ -33,6 +33,16 @@ class McpTests(unittest.TestCase):
             input=lines, capture_output=True, text=True, cwd=REPO, timeout=60, check=True)
         return [json.loads(line) for line in out.stdout.splitlines()]
 
+    def test_enable_must_be_a_list_of_names(self):
+        replies = self.session([
+            {"jsonrpc": "2.0", "id": i, "method": "tools/call",
+             "params": {"name": "plan", "arguments": {"enable": bad}}}
+            for i, bad in enumerate(["lexe", ["lexe", 1], {"lexe": True}])])
+        self.assertEqual(len(replies), 3)
+        for r in replies:
+            self.assertTrue(r["result"]["isError"], r)
+            self.assertIn("enable must be a list", r["result"]["content"][0]["text"])
+
     def test_scripted_session_answers_and_changes_nothing(self):
         before = tree_bytes(self.tmp / "fx")
         replies = self.session([
@@ -57,6 +67,8 @@ class McpTests(unittest.TestCase):
         self.assertTrue(plan["actions"], "the fixture is not yet configured")
         self.assertEqual(by_id[4]["result"]["structuredContent"], {"transactions": []})
         self.assertTrue(by_id[5]["result"]["isError"], "no tool can apply")
+        for tool in by_id[2]["result"]["tools"]:  # clients may not invent arguments
+            self.assertIs(tool["inputSchema"]["additionalProperties"], False, tool["name"])
         self.assertTrue(by_id[6]["result"]["isError"])
         self.assertEqual(by_id[7]["error"]["code"], -32601)
         self.assertEqual(by_id[None]["error"]["code"], -32700)
