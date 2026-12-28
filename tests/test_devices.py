@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from ushaos.devices import parse_pci_ids, report, scan
+from ushaos.devices import Device, parse_pci_ids, report, scan
 
 IDS = """# pci.ids excerpt
 10de  NVIDIA Corporation
@@ -26,6 +26,32 @@ class PciIdsTests(unittest.TestCase):
         self.assertEqual(devices[("10de", "2504")], "GA106 [GeForce RTX 3060 Lite Hash Rate]")
         self.assertNotIn(("10de", "1462"), devices)  # subsystem line
         self.assertNotIn("c", vendors)  # class section
+
+
+class ReportTests(unittest.TestCase):
+    """needs_attention and report() need no sysfs, so they run on every platform."""
+
+    def dev(self, slot, cls, driver, **kw):
+        kind = "display" if cls.startswith("03") else "network" if cls.startswith("02") else "bridge"
+        return Device(slot, kind, "Vendor", "Thing", driver, cls, **kw)
+
+    def test_attention_follows_driver_transport_and_quiet_classes(self):
+        bound = self.dev("a", "020000", "e1000e")
+        self.assertFalse(bound.transport_only)
+        cases = [(bound, False),
+                 (self.dev("b", "020000", None), True),
+                 (self.dev("c", "060400", None), False),  # bridge: quiet class
+                 (self.dev("d", "030000", "virtio-pci", transport_only=True), True),
+                 (self.dev("e", "060400", "virtio-pci", transport_only=True), False)]
+        self.assertEqual([d.needs_attention for d, _ in cases], [want for _, want in cases])
+
+    def test_report_lines_hints_and_empty_tree(self):
+        self.assertIn("is /sys mounted", report([]))
+        text = report([self.dev("a", "020000", None), self.dev("b", "030000", "virtio-pci", transport_only=True)])
+        self.assertIn("a  network       Vendor Thing  driver=none", text)
+        self.assertIn("no driver: a network Vendor Thing\n", text + "\n")  # no GPU hint on a NIC
+        self.assertIn("no function driver: b display Vendor Thing (no GPU driver", text)
+        self.assertIn("every device that needs a driver has one", report([self.dev("a", "020000", "e1000e")]))
 
 
 @unittest.skipIf(os.name == "nt", "PCI slot names contain colons, which Windows paths refuse")
