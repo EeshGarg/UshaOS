@@ -1,301 +1,301 @@
 # 01. Editions and shared architecture (Q0001–Q0100)
 
 Q0001. Should all six editions stay on Fedora as the base, or do you want any edition (Minima especially) on a different base such as Alpine or Void?
-A:
+A: Keep all six editions on a common Fedora foundation. UshaOS should differentiate through capabilities, reversible rebase/debase, recovery and graphical control rather than six unrelated forks. Minima can use a deliberately reduced Fedora package set and Embedded can use a supported image mechanism when justified. Measure upstream compatibility and actual footprint per edition, preserving a documented path back to Fedora. Study Alpine and Void for techniques without changing the base absent a separately approved compelling architecture decision.
 
 Q0002. If Minima stays on Fedora, is "the smallest practical Fedora" acceptable, even though it will use more RAM and disk than Alpine or Tiny Core?
-A:
+A: Proposed decision: Yes; prioritize a measurable minimal Fedora over a smaller but incompatible distribution. Use a measured baseline and post-change results on comparable hardware rather than an unverified performance promise. Bound concurrency, memory, storage and thermal impact so foreground user work remains responsive. Measure the intended workload plus a representative stressed workload and record failures and variance. Treat the target as an engineering budget subject to evidence, not permission to override device safeguards.
 
 Q0003. Which edition should ship second, after the flagship desktop: Server, Minima, Absolute, Embedded or Network?
-A:
+A: Proposed decision: Server, then Minima, with Absolute, Embedded and Network following readiness. Prefer local-only or explicitly scoped authenticated access; avoid unexpected listeners and public exposure. Document data flow, trusted endpoints and service dependencies, including how the user disables the feature. Test legitimate connection, denied connection and recovery after loss of connectivity. Any broader exposure or new external service requires a separate security and scope review.
 
 Q0004. Should each edition have its own ISO, or one ISO that asks which edition to install?
-A:
+A: Proposed decision: Separate edition ISOs and a shared installer/profile engine; a universal network installer may follow. Prefer local-only or explicitly scoped authenticated access; avoid unexpected listeners and public exposure. Document data flow, trusted endpoints and service dependencies, including how the user disables the feature. Test legitimate connection, denied connection and recovery after loss of connectivity. Any broader exposure or new external service requires a separate security and scope review.
 
 Q0005. Should edition names appear in os-release (for example "UshaOS Server"), or should every edition just say "UshaOS"?
-A:
+A: Proposed decision: Use edition-specific PRETTY_NAME while keeping stable UshaOS identification in ID fields. Separate a locally prepared demonstration or candidate from an externally published release. Pin the exact version and artifacts, review release contents and include any known limitations. Verify applicable acceptance gates and preserve hashes, test results and a rollback or withdrawal plan. Do not publish, sign with owner credentials or call a build stable until actual release authority and evidence exist.
 
 Q0006. Is "Usha OS" (with a space) or "UshaOS" (one word) the official spelling in text?
-A:
+A: Proposed decision: Use Usha OS in prose and UshaOS for identifiers, filenames and package names. Keep the decision within the stated product and repository scope. Implement the smallest maintainable change consistent with this choice, preserving existing useful behavior. Record expected behavior and verify one normal case plus a meaningful failure or edge case. If implementation reveals a conflict with a standing directive, retain safer behavior and raise the specific conflict.
 
 Q0007. Should the flagship's formal name be plain "Usha OS", or should it also have an edition word (for example "Usha OS Desktop") for clarity next to the others?
-A:
+A: Proposed decision: Use Usha OS Desktop as the formal edition name. Expose the requested action through a discoverable, visually distinct interface without removing access to advanced controls. Keep settings reversible, use a sensible initial default and preserve user overrides across updates. Test first-run, normal operation, keyboard navigation and the relevant failure or cancellation case. Link presentation to an existing tested backend so visual changes do not fork system behavior.
 
 Q0008. Should Absolute install every capability at first boot, or install them all but leave each disabled until first use?
-A:
+A: Proposed decision: Install supported capabilities but leave unnecessary services disabled until explicitly activated. Make this a scoped deliverable or research item rather than an unlimited expansion of the product. Prefer maintainable components, keep dependencies explicit and document what is out of scope. Define the representative workflow and acceptance evidence before implementation or adoption. If work is blocked or unproven, continue the approved backlog and report the precise dependency.
 
 Q0009. How large may an Absolute install be on disk before it counts as bloated? Give a number, or "no limit".
-A:
+A: Proposed decision: Target at most 50 GB for base Absolute without user data or AI models; document exceptions. Collect or expose only what the described capability genuinely needs, with private behavior as the default. Make consent, scope, retention and revocation visible and separate from unrelated features. Test denied or expired permission and disabled collection as well as the normal workflow. Do not upload identifying data or widen permissions merely to make a test pass.
 
 Q0010. What is the minimum hardware Absolute must run on (RAM, disk, CPU)?
-A:
+A: Proposed decision: Target 8 GB RAM, 64 GB free disk and a 64-bit four-thread CPU; recommend 16 GB RAM. Use a measured baseline and post-change results on comparable hardware rather than an unverified performance promise. Bound concurrency, memory, storage and thermal impact so foreground user work remains responsive. Measure the intended workload plus a representative stressed workload and record failures and variance. Treat the target as an engineering budget subject to evidence, not permission to override device safeguards.
 
 Q0011. What is the minimum hardware Minima must run on?
-A:
+A: Proposed decision: Target 1 GB RAM, 4 GB disk and a supported 64-bit CPU for headless Minima. Use a measured baseline and post-change results on comparable hardware rather than an unverified performance promise. Bound concurrency, memory, storage and thermal impact so foreground user work remains responsive. Measure the intended workload plus a representative stressed workload and record failures and variance. Treat the target as an engineering budget subject to evidence, not permission to override device safeguards.
 
 Q0012. Should Minima support 32-bit x86, given that Fedora dropped it?
-A:
+A: Proposed decision: No; keep 32-bit application compatibility separate from a 32-bit OS. Preserve a supported baseline and distinguish experimentally plausible support from a verified user workflow. Use the existing upstream-compatible interface or maintained backend before creating a permanent fork. Test installation, operation, failure behavior and removal or recovery on the applicable platform. Publish a versioned compatibility result with relevant hardware or software versions and mark untested cases.
 
 Q0013. Is ARM64 required for every edition, or only for some? If only some, which?
-A:
+A: Proposed decision: Prioritize ARM64 for Server, Minima and Embedded, then Desktop, Network and Absolute as tests permit. Preserve a supported baseline and distinguish experimentally plausible support from a verified user workflow. Use the existing upstream-compatible interface or maintained backend before creating a permanent fork. Test installation, operation, failure behavior and removal or recovery on the applicable platform. Publish a versioned compatibility result with relevant hardware or software versions and mark untested cases.
 
 Q0014. Is RISC-V a requirement now, or research only?
-A:
+A: Proposed decision: Research only until upstream and test hardware are mature. Make this a scoped deliverable or research item rather than an unlimited expansion of the product. Prefer maintainable components, keep dependencies explicit and document what is out of scope. Define the representative workflow and acceptance evidence before implementation or adoption. If work is blocked or unproven, continue the approved backlog and report the precise dependency.
 
 Q0015. When a user switches edition (for example desktop to server), should their installed apps be kept or removed?
-A:
+A: Proposed decision: Preserve user-installed apps and data unless explicitly approved for removal. Expose the requested action through a discoverable, visually distinct interface without removing access to advanced controls. Keep settings reversible, use a sensible initial default and preserve user overrides across updates. Test first-run, normal operation, keyboard navigation and the relevant failure or cancellation case. Link presentation to an existing tested backend so visual changes do not fork system behavior.
 
 Q0016. Should switching edition be possible from the GUI without a reboot when no kernel change is needed?
-A:
+A: Proposed decision: Yes, for changes proven safe without reboot; preview any required restart. Preserve a supported baseline and distinguish experimentally plausible support from a verified user workflow. Use the existing upstream-compatible interface or maintained backend before creating a permanent fork. Test installation, operation, failure behavior and removal or recovery on the applicable platform. Publish a versioned compatibility result with relevant hardware or software versions and mark untested cases.
 
 Q0017. Should editions be allowed to remove packages that plain Fedora ships by default (for example to make Minima smaller)?
-A:
+A: Proposed decision: Yes, only through a reversible, documented package delta. Separate a locally prepared demonstration or candidate from an externally published release. Pin the exact version and artifacts, review release contents and include any known limitations. Verify applicable acceptance gates and preserve hashes, test results and a rollback or withdrawal plan. Do not publish, sign with owner credentials or call a build stable until actual release authority and evidence exist.
 
 Q0018. Is it acceptable that `ushaos revert` from Minima back to plain Fedora reinstalls packages Minima removed?
-A:
+A: Proposed decision: Yes; restore the exact Fedora baseline from the recorded transaction, not guessed package lists. Preserve user data and the last known-good state; successful conversion or verification does not authorize erasing a source. For any state-changing operation, produce an affected-item preview and recovery method before execution. Verify by exercising the restore or rollback path, including interruption and partial-failure cases. Stop at a non-destructive staged result if recovery or separate destructive-action approval is missing.
 
 Q0019. Should a user be able to combine two editions (for example Server capabilities on the desktop) as a supported setup?
-A:
+A: Proposed decision: Yes; support composable capabilities with explicit conflict detection. Expose the requested action through a discoverable, visually distinct interface without removing access to advanced controls. Keep settings reversible, use a sensible initial default and preserve user overrides across updates. Test first-run, normal operation, keyboard navigation and the relevant failure or cancellation case. Link presentation to an existing tested backend so visual changes do not fork system behavior.
 
 Q0020. Should capabilities that belong to one edition be visible but locked in other editions, or simply available everywhere?
-A:
+A: Proposed decision: Expose available compatible capabilities rather than artificial edition locks. Preserve a supported baseline and distinguish experimentally plausible support from a verified user workflow. Use the existing upstream-compatible interface or maintained backend before creating a permanent fork. Test installation, operation, failure behavior and removal or recovery on the applicable platform. Publish a versioned compatibility result with relevant hardware or software versions and mark untested cases.
 
 Q0021. Is "Modern Perfection" (MP) a release name for a mid-cycle update, a branch, or a project codename?
-A:
+A: Proposed decision: Treat Modern Perfection as a continuous engineering initiative, not a separate fork. Separate a locally prepared demonstration or candidate from an externally published release. Pin the exact version and artifacts, review release contents and include any known limitations. Verify applicable acceptance gates and preserve hashes, test results and a rollback or withdrawal plan. Do not publish, sign with owner credentials or call a build stable until actual release authority and evidence exist.
 
 Q0022. When MP happens, should it change version numbers (for example 1.5), or be a separate label?
-A:
+A: Proposed decision: Keep MP as a project label; change product versions only for shipped releases. Separate a locally prepared demonstration or candidate from an externally published release. Pin the exact version and artifacts, review release contents and include any known limitations. Verify applicable acceptance gates and preserve hashes, test results and a rollback or withdrawal plan. Do not publish, sign with owner credentials or call a build stable until actual release authority and evidence exist.
 
 Q0023. What version number should the first public release of the flagship carry?
-A:
+A: Proposed decision: Start public preview at 0.1.0 and reserve 1.0 for a proven stable product. Separate a locally prepared demonstration or candidate from an externally published release. Pin the exact version and artifacts, review release contents and include any known limitations. Verify applicable acceptance gates and preserve hashes, test results and a rollback or withdrawal plan. Do not publish, sign with owner credentials or call a build stable until actual release authority and evidence exist.
 
 Q0024. Should UshaOS version numbers follow Fedora's (45, 46), be independent (1.0, 2.0), or be calendar-based (26.12)?
-A:
+A: Proposed decision: Independent semantic versions with the Fedora base recorded explicitly. Keep the decision within the stated product and repository scope. Implement the smallest maintainable change consistent with this choice, preserving existing useful behavior. Record expected behavior and verify one normal case plus a meaningful failure or edge case. If implementation reveals a conflict with a standing directive, retain safer behavior and raise the specific conflict.
 
 Q0025. Should all editions release together, or each on its own schedule?
-A:
+A: Proposed decision: Independent readiness-based edition releases with shared component versions. Separate a locally prepared demonstration or candidate from an externally published release. Pin the exact version and artifacts, review release contents and include any known limitations. Verify applicable acceptance gates and preserve hashes, test results and a rollback or withdrawal plan. Do not publish, sign with owner credentials or call a build stable until actual release authority and evidence exist.
 
 Q0026. Should Usha OS follow every Fedora release, or skip some (for example only odd or only even)?
-A:
+A: Proposed decision: Follow supported Fedora releases; never rely on an unsupported base. Separate a locally prepared demonstration or candidate from an externally published release. Pin the exact version and artifacts, review release contents and include any known limitations. Verify applicable acceptance gates and preserve hashes, test results and a rollback or withdrawal plan. Do not publish, sign with owner credentials or call a build stable until actual release authority and evidence exist.
 
 Q0027. How long after a new Fedora release should UshaOS move to it?
-A:
+A: Proposed decision: Target within 30 days after Fedora release, conditional on validation. Separate a locally prepared demonstration or candidate from an externally published release. Pin the exact version and artifacts, review release contents and include any known limitations. Verify applicable acceptance gates and preserve hashes, test results and a rollback or withdrawal plan. Do not publish, sign with owner credentials or call a build stable until actual release authority and evidence exist.
 
 Q0028. Should there be a long-term-support line for Server and Embedded, given that Fedora's own support is about 13 months?
-A:
+A: Proposed decision: Design an LTS lane but do not promise years beyond the supported upstream until funded and staffed. Make this a scoped deliverable or research item rather than an unlimited expansion of the product. Prefer maintainable components, keep dependencies explicit and document what is out of scope. Define the representative workflow and acceptance evidence before implementation or adoption. If work is blocked or unproven, continue the approved backlog and report the precise dependency.
 
 Q0029. If LTS is needed, should Server be based on CentOS Stream or RHEL-compatible rebuilds (Rocky, Alma) instead of Fedora?
-A:
+A: Proposed decision: Keep Fedora initially; evaluate a separate enterprise-compatible LTS base only by a new architecture decision. Preserve a supported baseline and distinguish experimentally plausible support from a verified user workflow. Use the existing upstream-compatible interface or maintained backend before creating a permanent fork. Test installation, operation, failure behavior and removal or recovery on the applicable platform. Publish a versioned compatibility result with relevant hardware or software versions and mark untested cases.
 
 Q0030. Should the atomic (image-based) Fedora variants (Kinoite, CoreOS, IoT) be supported targets, or stay unsupported as they are today?
-A:
+A: Proposed decision: Prototype atomic targets independently without abandoning reversible traditional Fedora installs. Make this a scoped deliverable or research item rather than an unlimited expansion of the product. Prefer maintainable components, keep dependencies explicit and document what is out of scope. Define the representative workflow and acceptance evidence before implementation or adoption. If work is blocked or unproven, continue the approved backlog and report the precise dependency.
 
 Q0031. Should Embedded be built on Fedora IoT, which is already image-based with rollback?
-A:
+A: Proposed decision: Evaluate Fedora IoT for Embedded first, with signed rollback and an actual hardware gate. Preserve user data and the last known-good state; successful conversion or verification does not authorize erasing a source. For any state-changing operation, produce an affected-item preview and recovery method before execution. Verify by exercising the restore or rollback path, including interruption and partial-failure cases. Stop at a non-destructive staged result if recovery or separate destructive-action approval is missing.
 
 Q0032. Should Server be built on Fedora Server or on Fedora CoreOS?
-A:
+A: Proposed decision: Fedora Server initially; evaluate CoreOS for container-centric roles. Make this a scoped deliverable or research item rather than an unlimited expansion of the product. Prefer maintainable components, keep dependencies explicit and document what is out of scope. Define the representative workflow and acceptance evidence before implementation or adoption. If work is blocked or unproven, continue the approved backlog and report the precise dependency.
 
 Q0033. Is it acceptable for different editions to use different update mechanisms (dnf on desktop, image updates on Embedded)?
-A:
+A: Proposed decision: Yes; unify user-facing semantics, not necessarily the underlying technology. Expose the requested action through a discoverable, visually distinct interface without removing access to advanced controls. Keep settings reversible, use a sensible initial default and preserve user overrides across updates. Test first-run, normal operation, keyboard navigation and the relevant failure or cancellation case. Link presentation to an existing tested backend so visual changes do not fork system behavior.
 
 Q0034. Should UshaOS converge on one update mechanism for all editions eventually? If so, which?
-A:
+A: Proposed decision: Converge on shared plan, apply, confirm and rollback API over edition-specific backends. Preserve user data and the last known-good state; successful conversion or verification does not authorize erasing a source. For any state-changing operation, produce an affected-item preview and recovery method before execution. Verify by exercising the restore or rollback path, including interruption and partial-failure cases. Stop at a non-destructive staged result if recovery or separate destructive-action approval is missing.
 
 Q0035. Should the `ushaos` tool remain Python-only, or may parts be written in another language (Rust, Go, C++) when that helps?
-A:
+A: Proposed decision: Keep the core bootstrap Python-compatible; use Rust, Go or C++ only for measured gains. Prefer local-only or explicitly scoped authenticated access; avoid unexpected listeners and public exposure. Document data flow, trusted endpoints and service dependencies, including how the user disables the feature. Test legitimate connection, denied connection and recovery after loss of connectivity. Any broader exposure or new external service requires a separate security and scope review.
 
 Q0036. Must `ushaos` keep running on a stock Fedora with nothing extra installed, as today?
-A:
+A: Proposed decision: Yes, keep a dependency-light stock Fedora bootstrap. Keep the decision within the stated product and repository scope. Implement the smallest maintainable change consistent with this choice, preserving existing useful behavior. Record expected behavior and verify one normal case plus a meaningful failure or edge case. If implementation reveals a conflict with a standing directive, retain safer behavior and raise the specific conflict.
 
 Q0037. Should edition profiles live in this repository, or in a separate "editions" repository?
-A:
+A: Proposed decision: Keep profiles in the same repository with schema and version tests. Use the exact candidate revision and reproducible environment, and keep useful approved preparation work moving while a test waits. Run heavy jobs on approved isolated workers where available, respecting the preferred 70 percent coordinator limit and hard 90 percent scheduling ceiling. Record lane-level results, the environment, skipped cases and genuine failure evidence; a partial run is not a full pass. Do not disable an existing gate, browser hold or required owner review to obtain a green result.
 
 Q0038. Should third parties be able to publish their own profiles (community editions)?
-A:
+A: Proposed decision: Yes, as explicitly untrusted community profiles. Separate a locally prepared demonstration or candidate from an externally published release. Pin the exact version and artifacts, review release contents and include any known limitations. Verify applicable acceptance gates and preserve hashes, test results and a rollback or withdrawal plan. Do not publish, sign with owner credentials or call a build stable until actual release authority and evidence exist.
 
 Q0039. If community profiles exist, should UshaOS review and sign them?
-A:
+A: Proposed decision: Review and sign official catalogue entries only; never silently trust third parties. Keep the decision within the stated product and repository scope. Implement the smallest maintainable change consistent with this choice, preserving existing useful behavior. Record expected behavior and verify one normal case plus a meaningful failure or edge case. If implementation reveals a conflict with a standing directive, retain safer behavior and raise the specific conflict.
 
 Q0040. Should there be a public catalogue of capabilities that users browse in the GUI?
-A:
+A: Proposed decision: Yes, a searchable capability catalogue with cost, trust and compatibility details. Separate a locally prepared demonstration or candidate from an externally published release. Pin the exact version and artifacts, review release contents and include any known limitations. Verify applicable acceptance gates and preserve hashes, test results and a rollback or withdrawal plan. Do not publish, sign with owner credentials or call a build stable until actual release authority and evidence exist.
 
 Q0041. Should capabilities be allowed to come from outside Fedora's repositories (for example Brave, Flathub) in every edition, or only on the desktop?
-A:
+A: Proposed decision: Allow opt-in approved sources in compatible editions; never add them automatically to headless systems. Expose the requested action through a discoverable, visually distinct interface without removing access to advanced controls. Keep settings reversible, use a sensible initial default and preserve user overrides across updates. Test first-run, normal operation, keyboard navigation and the relevant failure or cancellation case. Link presentation to an existing tested backend so visual changes do not fork system behavior.
 
 Q0042. Should Absolute include third-party repositories by default, or only Fedora plus Flathub?
-A:
+A: Proposed decision: Fedora only by default; offer verified third-party sources through consent. Keep the decision within the stated product and repository scope. Implement the smallest maintainable change consistent with this choice, preserving existing useful behavior. Record expected behavior and verify one normal case plus a meaningful failure or edge case. If implementation reveals a conflict with a standing directive, retain safer behavior and raise the specific conflict.
 
 Q0043. Should any edition ship proprietary drivers (for example NVIDIA) by default?
-A:
+A: Proposed decision: No; provide guided installation for supported hardware and applicable licenses. Preserve a supported baseline and distinguish experimentally plausible support from a verified user workflow. Use the existing upstream-compatible interface or maintained backend before creating a permanent fork. Test installation, operation, failure behavior and removal or recovery on the applicable platform. Publish a versioned compatibility result with relevant hardware or software versions and mark untested cases.
 
 Q0044. Should any edition enable RPM Fusion by default?
-A:
+A: Proposed decision: No; explicit opt-in with a source and license explanation. Keep existing rights and restrictions intact while the proposed position is reviewed. Inventory the affected components, terms, attribution and distribution or contribution route. Require an explicit approval record and qualified review where obligations are unclear. Do not describe a proposal, source-visible code or preliminary search as legal clearance.
 
 Q0045. Should UshaOS run its own package repository, or never (and only use upstream ones)?
-A:
+A: Proposed decision: Use upstream repositories first; ship a small signed UshaOS repository only for UshaOS-owned packages. Separate a locally prepared demonstration or candidate from an externally published release. Pin the exact version and artifacts, review release contents and include any known limitations. Verify applicable acceptance gates and preserve hashes, test results and a rollback or withdrawal plan. Do not publish, sign with owner credentials or call a build stable until actual release authority and evidence exist.
 
 Q0046. If UshaOS needs to ship its own packages (for example `ushaos` itself as an RPM), where should that repository be hosted?
-A:
+A: Proposed decision: Use existing authorized infrastructure and free hosting first, with signed metadata. Separate a locally prepared demonstration or candidate from an externally published release. Pin the exact version and artifacts, review release contents and include any known limitations. Verify applicable acceptance gates and preserve hashes, test results and a rollback or withdrawal plan. Do not publish, sign with owner credentials or call a build stable until actual release authority and evidence exist.
 
 Q0047. Should `ushaos` be packaged as an RPM for Fedora users who don't use the ISO?
-A:
+A: Proposed decision: Yes, publish a tested RPM that leaves stock Fedora usable. Separate a locally prepared demonstration or candidate from an externally published release. Pin the exact version and artifacts, review release contents and include any known limitations. Verify applicable acceptance gates and preserve hashes, test results and a rollback or withdrawal plan. Do not publish, sign with owner credentials or call a build stable until actual release authority and evidence exist.
 
 Q0048. Should `ushaos` be submitted to Fedora's official repositories eventually?
-A:
+A: Proposed decision: Yes, pursue upstream inclusion after stability and licensing review. Keep existing rights and restrictions intact while the proposed position is reviewed. Inventory the affected components, terms, attribution and distribution or contribution route. Require an explicit approval record and qualified review where obligations are unclear. Do not describe a proposal, source-visible code or preliminary search as legal clearance.
 
 Q0049. Should UshaOS try to become an official Fedora Spin or Remix with Fedora's approval?
-A:
+A: Proposed decision: Explore Remix first; do not claim official Fedora status without approval. Keep the decision within the stated product and repository scope. Implement the smallest maintainable change consistent with this choice, preserving existing useful behavior. Record expected behavior and verify one normal case plus a meaningful failure or edge case. If implementation reveals a conflict with a standing directive, retain safer behavior and raise the specific conflict.
 
 Q0050. What should happen when Fedora deprecates something an edition depends on (for example X11)?
-A:
+A: Proposed decision: Replace deprecated dependencies through upstream-supported alternatives, with migration notes. Preserve user data and the last known-good state; successful conversion or verification does not authorize erasing a source. For any state-changing operation, produce an affected-item preview and recovery method before execution. Verify by exercising the restore or rollback path, including interruption and partial-failure cases. Stop at a non-destructive staged result if recovery or separate destructive-action approval is missing.
 
 Q0051. Should any edition keep an X11 session available, or Wayland only?
-A:
+A: Proposed decision: Wayland default; maintain X11 fallback only while upstream supports it and a real use case exists. Make this a scoped deliverable or research item rather than an unlimited expansion of the product. Prefer maintainable components, keep dependencies explicit and document what is out of scope. Define the representative workflow and acceptance evidence before implementation or adoption. If work is blocked or unproven, continue the approved backlog and report the precise dependency.
 
 Q0052. Should the flagship stay on KDE Plasma permanently, or might another desktop be offered as an option?
-A:
+A: Proposed decision: KDE Plasma flagship; other desktops optional profiles, not separate mandatory ports. Expose the requested action through a discoverable, visually distinct interface without removing access to advanced controls. Keep settings reversible, use a sensible initial default and preserve user overrides across updates. Test first-run, normal operation, keyboard navigation and the relevant failure or cancellation case. Link presentation to an existing tested backend so visual changes do not fork system behavior.
 
 Q0053. Should Minima's optional lightweight GUI be a specific environment (LXQt, Xfce, a window manager only)? Which?
-A:
+A: Proposed decision: LXQt first; keep it optional and benchmark against Xfce. Expose the requested action through a discoverable, visually distinct interface without removing access to advanced controls. Keep settings reversible, use a sensible initial default and preserve user overrides across updates. Test first-run, normal operation, keyboard navigation and the relevant failure or cancellation case. Link presentation to an existing tested backend so visual changes do not fork system behavior.
 
 Q0054. Should Embedded's optional GUI be a kiosk compositor (for example cage) or a full desktop?
-A:
+A: Proposed decision: Kiosk compositor for single-purpose devices; full desktop optional. Expose the requested action through a discoverable, visually distinct interface without removing access to advanced controls. Keep settings reversible, use a sensible initial default and preserve user overrides across updates. Test first-run, normal operation, keyboard navigation and the relevant failure or cancellation case. Link presentation to an existing tested backend so visual changes do not fork system behavior.
 
 Q0055. Should Server's browser administration be Cockpit, or should UshaOS build its own web UI on top of `ushaos`?
-A:
+A: Proposed decision: Cockpit as administration base; extend it instead of reinventing it. Use the exact candidate revision and reproducible environment, and keep useful approved preparation work moving while a test waits. Run heavy jobs on approved isolated workers where available, respecting the preferred 70 percent coordinator limit and hard 90 percent scheduling ceiling. Record lane-level results, the environment, skipped cases and genuine failure evidence; a partial run is not a full pass. Do not disable an existing gate, browser hold or required owner review to obtain a green result.
 
 Q0056. If Cockpit, may UshaOS write Cockpit plugins for its own features (editions, capabilities, revert)?
-A:
+A: Proposed decision: Yes, thin Cockpit plugins backed by the shared API. Preserve user data and the last known-good state; successful conversion or verification does not authorize erasing a source. For any state-changing operation, produce an affected-item preview and recovery method before execution. Verify by exercising the restore or rollback path, including interruption and partial-failure cases. Stop at a non-destructive staged result if recovery or separate destructive-action approval is missing.
 
 Q0057. Should the desktop GUIs be KDE/Qt apps, or web apps that also work in Cockpit?
-A:
+A: Proposed decision: Qt/QML desktop applications with reusable backend; web interfaces for remote administration. Expose the requested action through a discoverable, visually distinct interface without removing access to advanced controls. Keep settings reversible, use a sensible initial default and preserve user overrides across updates. Test first-run, normal operation, keyboard navigation and the relevant failure or cancellation case. Link presentation to an existing tested backend so visual changes do not fork system behavior.
 
 Q0058. Should there be one "UshaOS Control Center" app on the desktop, or separate small apps per area?
-A:
+A: Proposed decision: One Control Center with modular pages and standalone launchers. Expose the requested action through a discoverable, visually distinct interface without removing access to advanced controls. Keep settings reversible, use a sensible initial default and preserve user overrides across updates. Test first-run, normal operation, keyboard navigation and the relevant failure or cancellation case. Link presentation to an existing tested backend so visual changes do not fork system behavior.
 
 Q0059. Should UshaOS's own settings live inside KDE System Settings as modules, or in a separate app?
-A:
+A: Proposed decision: Use separate UshaOS Control Center, integrate links in KDE settings. Expose the requested action through a discoverable, visually distinct interface without removing access to advanced controls. Keep settings reversible, use a sensible initial default and preserve user overrides across updates. Test first-run, normal operation, keyboard navigation and the relevant failure or cancellation case. Link presentation to an existing tested backend so visual changes do not fork system behavior.
 
 Q0060. Should the programmatic API be D-Bus, a REST API, a CLI with JSON output, or several of these?
-A:
+A: Proposed decision: Versioned JSON CLI first, D-Bus for local GUI, authenticated remote API later. Use least privilege and fail closed when authorization or validation cannot be established. Keep secret values, personal identifiers and signing material out of logs and shared artifacts. Verify both the authorized path and an explicitly rejected unauthorized path before marking the change complete. Any privilege expansion or new trust relationship requires separately confirmed scope.
 
 Q0061. Should the API be usable remotely (over the network) for managing several machines?
-A:
+A: Proposed decision: Yes, through restricted authenticated administration, local only by default. Prefer local-only or explicitly scoped authenticated access; avoid unexpected listeners and public exposure. Document data flow, trusted endpoints and service dependencies, including how the user disables the feature. Test legitimate connection, denied connection and recovery after loss of connectivity. Any broader exposure or new external service requires a separate security and scope review.
 
 Q0062. If remote, should remote management require SSH, or may it use its own authenticated protocol?
-A:
+A: Proposed decision: SSH first; no new network protocol before threat modeling. Use least privilege and fail closed when authorization or validation cannot be established. Keep secret values, personal identifiers and signing material out of logs and shared artifacts. Verify both the authorized path and an explicitly rejected unauthorized path before marking the change complete. Any privilege expansion or new trust relationship requires separately confirmed scope.
 
 Q0063. Should UshaOS manage fleets of machines (many desktops or servers) from one console?
-A:
+A: Proposed decision: Yes as a future Server feature, with per-host approval and audit logs. Expose the requested action through a discoverable, visually distinct interface without removing access to advanced controls. Keep settings reversible, use a sensible initial default and preserve user overrides across updates. Test first-run, normal operation, keyboard navigation and the relevant failure or cancellation case. Link presentation to an existing tested backend so visual changes do not fork system behavior.
 
 Q0064. Should every API operation be logged for audit, including read-only ones?
-A:
+A: Proposed decision: Log changes and security-relevant reads; do not log sensitive data on routine reads. Keep the decision within the stated product and repository scope. Implement the smallest maintainable change consistent with this choice, preserving existing useful behavior. Record expected behavior and verify one normal case plus a meaningful failure or edge case. If implementation reveals a conflict with a standing directive, retain safer behavior and raise the specific conflict.
 
 Q0065. Should the journal of transactions (`/var/lib/ushaos/transactions`) be kept forever, or pruned?
-A:
+A: Proposed decision: Prune routine journals while preserving rollback-critical records. Preserve user data and the last known-good state; successful conversion or verification does not authorize erasing a source. For any state-changing operation, produce an affected-item preview and recovery method before execution. Verify by exercising the restore or rollback path, including interruption and partial-failure cases. Stop at a non-destructive staged result if recovery or separate destructive-action approval is missing.
 
 Q0066. If pruned, after how long or how many transactions?
-A:
+A: Proposed decision: Retain 90 days or 100 transactions, whichever protects required rollback evidence longer. Preserve user data and the last known-good state; successful conversion or verification does not authorize erasing a source. For any state-changing operation, produce an affected-item preview and recovery method before execution. Verify by exercising the restore or rollback path, including interruption and partial-failure cases. Stop at a non-destructive staged result if recovery or separate destructive-action approval is missing.
 
 Q0067. Should UshaOS support undoing a single old transaction while keeping newer ones, where possible?
-A:
+A: Proposed decision: Yes when dependency analysis proves it safe; refuse conflicting undo. Make this a scoped deliverable or research item rather than an unlimited expansion of the product. Prefer maintainable components, keep dependencies explicit and document what is out of scope. Define the representative workflow and acceptance evidence before implementation or adoption. If work is blocked or unproven, continue the approved backlog and report the precise dependency.
 
 Q0068. Should `ushaos revert` also remove user data that UshaOS-installed apps created (for example VM images)?
-A:
+A: Proposed decision: No; preserve user-created data by default. Preserve user data and the last known-good state; successful conversion or verification does not authorize erasing a source. For any state-changing operation, produce an affected-item preview and recovery method before execution. Verify by exercising the restore or rollback path, including interruption and partial-failure cases. Stop at a non-destructive staged result if recovery or separate destructive-action approval is missing.
 
 Q0069. Should revert ask before removing apps the user may have come to depend on?
-A:
+A: Proposed decision: Yes; preview removal, dependencies and recovery before confirmation. Preserve user data and the last known-good state; successful conversion or verification does not authorize erasing a source. For any state-changing operation, produce an affected-item preview and recovery method before execution. Verify by exercising the restore or rollback path, including interruption and partial-failure cases. Stop at a non-destructive staged result if recovery or separate destructive-action approval is missing.
 
 Q0070. After `revert`, should the `ushaos` tool itself remain installed, or remove itself too?
-A:
+A: Proposed decision: Keep the tool unless the user explicitly requests complete removal. Preserve user data and the last known-good state; successful conversion or verification does not authorize erasing a source. For any state-changing operation, produce an affected-item preview and recovery method before execution. Verify by exercising the restore or rollback path, including interruption and partial-failure cases. Stop at a non-destructive staged result if recovery or separate destructive-action approval is missing.
 
 Q0071. Should UshaOS support converting an existing Windows machine to UshaOS in place (keeping files)?
-A:
+A: Proposed decision: No in-place destructive conversion; offer verified backup and migration workflow. Preserve user data and the last known-good state; successful conversion or verification does not authorize erasing a source. For any state-changing operation, produce an affected-item preview and recovery method before execution. Verify by exercising the restore or rollback path, including interruption and partial-failure cases. Stop at a non-destructive staged result if recovery or separate destructive-action approval is missing.
 
 Q0072. Should UshaOS support dual boot with Windows as a first-class, tested setup?
-A:
+A: Proposed decision: Yes, dual boot is first-class after tested install and recovery cases. Use the exact candidate revision and reproducible environment, and keep useful approved preparation work moving while a test waits. Run heavy jobs on approved isolated workers where available, respecting the preferred 70 percent coordinator limit and hard 90 percent scheduling ceiling. Record lane-level results, the environment, skipped cases and genuine failure evidence; a partial run is not a full pass. Do not disable an existing gate, browser hold or required owner review to obtain a green result.
 
 Q0073. Should UshaOS support dual boot with macOS on Intel Macs?
-A:
+A: Proposed decision: Research only; support Intel Macs when independently verified. Make this a scoped deliverable or research item rather than an unlimited expansion of the product. Prefer maintainable components, keep dependencies explicit and document what is out of scope. Define the representative workflow and acceptance evidence before implementation or adoption. If work is blocked or unproven, continue the approved backlog and report the precise dependency.
 
 Q0074. Should Apple Silicon Macs be a target (via Asahi Linux)?
-A:
+A: Proposed decision: Research Asahi, no official claim until hardware and upstream support are proven. Make this a scoped deliverable or research item rather than an unlimited expansion of the product. Prefer maintainable components, keep dependencies explicit and document what is out of scope. Define the representative workflow and acceptance evidence before implementation or adoption. If work is blocked or unproven, continue the approved backlog and report the precise dependency.
 
 Q0075. Should Chromebooks be a target?
-A:
+A: Proposed decision: Research only, prioritize standard PCs and ARM64 boards. Make this a scoped deliverable or research item rather than an unlimited expansion of the product. Prefer maintainable components, keep dependencies explicit and document what is out of scope. Define the representative workflow and acceptance evidence before implementation or adoption. If work is blocked or unproven, continue the approved backlog and report the precise dependency.
 
 Q0076. Should Raspberry Pi be a target for Embedded? Which models?
-A:
+A: Proposed decision: Raspberry Pi 5 first, Pi 4 second if resources permit. Use an authorized configured interface and bounded scope, with no assumption that a particular account or model is currently available. Keep sensitive files and credentials local unless the user explicitly selects and authorizes a transfer. Measure on representative synthetic or permitted inputs and distinguish model suggestions from verified results. Do not automatically execute generated actions, acquire paid usage or claim provider approval.
 
 Q0077. Should other single-board computers be targets (Orange Pi, Rock Pi, Pine64)? Which ones matter to you?
-A:
+A: Proposed decision: Evaluate one supported ARM board at a time; Pine64 and Rock Pi are candidates, not promises. Make this a scoped deliverable or research item rather than an unlimited expansion of the product. Prefer maintainable components, keep dependencies explicit and document what is out of scope. Define the representative workflow and acceptance evidence before implementation or adoption. If work is blocked or unproven, continue the approved backlog and report the precise dependency.
 
 Q0078. Should UshaOS run in WSL (Windows Subsystem for Linux) as a distribution?
-A:
+A: Proposed decision: Yes, an optional WSL image for developers when tested. Separate a locally prepared demonstration or candidate from an externally published release. Pin the exact version and artifacts, review release contents and include any known limitations. Verify applicable acceptance gates and preserve hashes, test results and a rollback or withdrawal plan. Do not publish, sign with owner credentials or call a build stable until actual release authority and evidence exist.
 
 Q0079. Should UshaOS publish container images (for example for Server workloads or CI)?
-A:
+A: Proposed decision: Yes, signed minimal OCI images for builds and server workflows. Use the exact candidate revision and reproducible environment, and keep useful approved preparation work moving while a test waits. Run heavy jobs on approved isolated workers where available, respecting the preferred 70 percent coordinator limit and hard 90 percent scheduling ceiling. Record lane-level results, the environment, skipped cases and genuine failure evidence; a partial run is not a full pass. Do not disable an existing gate, browser hold or required owner review to obtain a green result.
 
 Q0080. Should UshaOS publish cloud images (AWS, Azure, GCP, DigitalOcean)?
-A:
+A: Proposed decision: Yes, begin with a generic verified cloud image and test authorized free infrastructure. Separate a locally prepared demonstration or candidate from an externally published release. Pin the exact version and artifacts, review release contents and include any known limitations. Verify applicable acceptance gates and preserve hashes, test results and a rollback or withdrawal plan. Do not publish, sign with owner credentials or call a build stable until actual release authority and evidence exist.
 
 Q0081. Should UshaOS publish virtual machine images (qcow2, VMDK, VHDX) for each edition?
-A:
+A: Proposed decision: Yes, start qcow2 and add VMDK and VHDX only after compatibility tests. Separate a locally prepared demonstration or candidate from an externally published release. Pin the exact version and artifacts, review release contents and include any known limitations. Verify applicable acceptance gates and preserve hashes, test results and a rollback or withdrawal plan. Do not publish, sign with owner credentials or call a build stable until actual release authority and evidence exist.
 
 Q0082. Should the edition model be documented as a public specification others can implement?
-A:
+A: Proposed decision: Yes, publish a versioned schema and compatibility contract. Separate a locally prepared demonstration or candidate from an externally published release. Pin the exact version and artifacts, review release contents and include any known limitations. Verify applicable acceptance gates and preserve hashes, test results and a rollback or withdrawal plan. Do not publish, sign with owner credentials or call a build stable until actual release authority and evidence exist.
 
 Q0083. Should profiles support "inheritance" beyond `extends` (for example mixins for gaming, development, media)?
-A:
+A: Proposed decision: Yes, deterministic mixins with dependency and conflict rules. Make this a scoped deliverable or research item rather than an unlimited expansion of the product. Prefer maintainable components, keep dependencies explicit and document what is out of scope. Define the representative workflow and acceptance evidence before implementation or adoption. If work is blocked or unproven, continue the approved backlog and report the precise dependency.
 
 Q0084. Should there be role profiles such as "developer", "gamer", "creator", "student" on top of editions?
-A:
+A: Proposed decision: Yes, optional developer, gamer, creator and student roles. Make this a scoped deliverable or research item rather than an unlimited expansion of the product. Prefer maintainable components, keep dependencies explicit and document what is out of scope. Define the representative workflow and acceptance evidence before implementation or adoption. If work is blocked or unproven, continue the approved backlog and report the precise dependency.
 
 Q0085. If role profiles exist, should they be chosen at install, at first boot, or anytime in Setup?
-A:
+A: Proposed decision: Anytime in Setup, with installer and first-run suggestions. Make this a scoped deliverable or research item rather than an unlimited expansion of the product. Prefer maintainable components, keep dependencies explicit and document what is out of scope. Define the representative workflow and acceptance evidence before implementation or adoption. If work is blocked or unproven, continue the approved backlog and report the precise dependency.
 
 Q0086. Should hardware-specific profiles exist (for example "gaming laptop with NVIDIA", "Framework laptop")?
-A:
+A: Proposed decision: Yes, hardware-aware optional profiles with documented changes. Preserve a supported baseline and distinguish experimentally plausible support from a verified user workflow. Use the existing upstream-compatible interface or maintained backend before creating a permanent fork. Test installation, operation, failure behavior and removal or recovery on the applicable platform. Publish a versioned compatibility result with relevant hardware or software versions and mark untested cases.
 
 Q0087. Should UshaOS detect the machine and suggest a profile automatically?
-A:
+A: Proposed decision: Yes, recommend without taking action. Keep the decision within the stated product and repository scope. Implement the smallest maintainable change consistent with this choice, preserving existing useful behavior. Record expected behavior and verify one normal case plus a meaningful failure or edge case. If implementation reveals a conflict with a standing directive, retain safer behavior and raise the specific conflict.
 
 Q0088. Should automatic hardware conditionals (like powertop on laptops) ever install without asking?
-A:
+A: Proposed decision: No, unless the user previously consented to that clearly defined class of configuration. Use a measured baseline and post-change results on comparable hardware rather than an unverified performance promise. Bound concurrency, memory, storage and thermal impact so foreground user work remains responsive. Measure the intended workload plus a representative stressed workload and record failures and variance. Treat the target as an engineering budget subject to evidence, not permission to override device safeguards.
 
 Q0089. Should the edition chooser in the installer be Anaconda (Fedora's installer) customised, or a separate first-boot app?
-A:
+A: Proposed decision: Use upstream Anaconda plus a first-boot edition/capability selector. Keep the decision within the stated product and repository scope. Implement the smallest maintainable change consistent with this choice, preserving existing useful behavior. Record expected behavior and verify one normal case plus a meaningful failure or edge case. If implementation reveals a conflict with a standing directive, retain safer behavior and raise the specific conflict.
 
 Q0090. Should UshaOS replace Anaconda with another installer (for example Calamares)?
-A:
+A: Proposed decision: No; stay upstream unless a proven blocking limitation requires change. Keep the decision within the stated product and repository scope. Implement the smallest maintainable change consistent with this choice, preserving existing useful behavior. Record expected behavior and verify one normal case plus a meaningful failure or edge case. If implementation reveals a conflict with a standing directive, retain safer behavior and raise the specific conflict.
 
 Q0091. Should the installer offer disk encryption by default?
-A:
+A: Proposed decision: Yes, recommend encryption and explain recovery before it is enabled. Use a measured baseline and post-change results on comparable hardware rather than an unverified performance promise. Bound concurrency, memory, storage and thermal impact so foreground user work remains responsive. Measure the intended workload plus a representative stressed workload and record failures and variance. Treat the target as an engineering budget subject to evidence, not permission to override device safeguards.
 
 Q0092. Which filesystem should be the default for each edition: Btrfs (Fedora's default), ext4, XFS or ZFS?
-A:
+A: Proposed decision: Btrfs desktop/Absolute, XFS or Btrfs Server based on use case, ext4 headless Minima/Embedded where appropriate. Expose the requested action through a discoverable, visually distinct interface without removing access to advanced controls. Keep settings reversible, use a sensible initial default and preserve user overrides across updates. Test first-run, normal operation, keyboard navigation and the relevant failure or cancellation case. Link presentation to an existing tested backend so visual changes do not fork system behavior.
 
 Q0093. Should ZFS be supported at all, given its licence situation with the kernel?
-A:
+A: Proposed decision: Optional documented research/support only after compatibility and license review. Keep existing rights and restrictions intact while the proposed position is reviewed. Inventory the affected components, terms, attribution and distribution or contribution route. Require an explicit approval record and qualified review where obligations are unclear. Do not describe a proposal, source-visible code or preliminary search as legal clearance.
 
 Q0094. Should Server default to a different partition layout from the desktop?
-A:
+A: Proposed decision: Yes, offer workload-specific layout while preserving safe defaults. Expose the requested action through a discoverable, visually distinct interface without removing access to advanced controls. Keep settings reversible, use a sensible initial default and preserve user overrides across updates. Test first-run, normal operation, keyboard navigation and the relevant failure or cancellation case. Link presentation to an existing tested backend so visual changes do not fork system behavior.
 
 Q0095. Should every edition use Btrfs snapshots for rollback, once restore points land (ADR 0011)?
-A:
+A: Proposed decision: Use supported snapshot mechanisms where available; provide equivalent recovery elsewhere. Preserve user data and the last known-good state; successful conversion or verification does not authorize erasing a source. For any state-changing operation, produce an affected-item preview and recovery method before execution. Verify by exercising the restore or rollback path, including interruption and partial-failure cases. Stop at a non-destructive staged result if recovery or separate destructive-action approval is missing.
 
 Q0096. Should edition switches create a snapshot first automatically?
-A:
+A: Proposed decision: Yes, create and verify a recovery point before switching. Preserve user data and the last known-good state; successful conversion or verification does not authorize erasing a source. For any state-changing operation, produce an affected-item preview and recovery method before execution. Verify by exercising the restore or rollback path, including interruption and partial-failure cases. Stop at a non-destructive staged result if recovery or separate destructive-action approval is missing.
 
 Q0097. Should UshaOS keep supporting traditional (non-atomic) installs if it later adds image-based editions?
-A:
+A: Proposed decision: Yes, preserve traditional installations as a first-class option. Make this a scoped deliverable or research item rather than an unlimited expansion of the product. Prefer maintainable components, keep dependencies explicit and document what is out of scope. Define the representative workflow and acceptance evidence before implementation or adoption. If work is blocked or unproven, continue the approved backlog and report the precise dependency.
 
 Q0098. Are there capabilities that must never be in any edition (for example telemetry, ads, crypto miners)? List them.
-A:
+A: Proposed decision: No mandatory telemetry, ads, miners, hidden remote access or account requirements. Collect or expose only what the described capability genuinely needs, with private behavior as the default. Make consent, scope, retention and revocation visible and separate from unrelated features. Test denied or expired permission and disabled collection as well as the normal workflow. Do not upload identifying data or widen permissions merely to make a test pass.
 
 Q0099. Are there capabilities that must always be in every edition, including Minima? List them.
-A:
+A: Proposed decision: Signed package trust, basic networking, recovery, security enforcement, accessibility fundamentals and the UshaOS transaction tool. Prefer local-only or explicitly scoped authenticated access; avoid unexpected listeners and public exposure. Document data flow, trusted endpoints and service dependencies, including how the user disables the feature. Test legitimate connection, denied connection and recovery after loss of connectivity. Any broader exposure or new external service requires a separate security and scope review.
 
 Q0100. Should "the user owns the computer" mean no feature may ever be locked behind an account, payment or online check?
-A:
+A: The installed core UshaOS should remain usable without mandatory accounts, payments or online checks. Optional third-party services can have legitimate requirements but cannot become mandatory gates for core OS capabilities. Keep local administration, recovery, accessibility, installed apps and settings functional offline. Test login, setup, update deferral and rollback with outbound connectivity disabled. Document external dependencies honestly and provide local alternatives for core functions where technically possible.

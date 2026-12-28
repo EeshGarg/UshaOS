@@ -1,6 +1,6 @@
 # Questions for the owner
 
-1,000 questions, Q0001–Q1000, in ten files by topic. Each is a decision that
+1,010 questions, Q0001–Q1010, in eleven files. The owner ratified the answers on 2026-12-28 (the master register is the shared "1000 questions" folder). Each is a decision that
 belongs to the owner and changes what gets built. Questions already answered
 are not repeated, for example text-only branding, the "Start" label, the
 demo ISO and USHA VM in the ISO.
@@ -17,6 +17,7 @@ demo ISO and USHA VM in the ISO.
 | [08-release-legal-distribution.md](08-release-legal-distribution.md) | Releases, legal and distribution | Q0701–Q0800 |
 | [09-hardware-performance-gaming-ai.md](09-hardware-performance-gaming-ai.md) | Hardware, performance, gaming and AI | Q0801–Q0900 |
 | [10-operations-research-direction.md](10-operations-research-direction.md) | Operations, research and direction | Q0901–Q1000 |
+| [11-blocking-and-risk.md](11-blocking-and-risk.md) | Blocking and risk, 2026-12-28 | Q1001–Q1010 |
 
 ## How to answer
 - Write your answer on the `A:` line under a question. One word is fine:
