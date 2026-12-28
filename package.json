@@ -1,9 +1,10 @@
 {
   "name": "ushaos",
   "private": true,
-  "description": "Shim for the MrLAN worker runner: `npm test` runs the unit suite, `npm run check` the soak lane (tools/soak.py: tests.test_properties at USHAOS_PROP_SCALE=20, one seed per MRM_SHARD_INDEX; see DevOps.md). UshaOS itself is Python stdlib only; there are no npm dependencies.",
+  "description": "Shim for the MrLAN worker runner: `npm test` runs the unit suite, `npm run check` the soak lane (tools/soak.py), `npm run validate` mutation testing (tools/mutate.py). Both shard on MRM_SHARD_INDEX / MRM_SHARD_COUNT. UshaOS itself is Python stdlib only; there are no npm dependencies.",
   "scripts": {
     "test": "python -m unittest discover -s tests -t .",
-    "check": "python tools/soak.py"
+    "check": "python tools/soak.py",
+    "validate": "python tools/mutate.py"
   }
 }
