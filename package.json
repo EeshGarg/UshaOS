@@ -1,0 +1,8 @@
+{
+  "name": "ushaos",
+  "private": true,
+  "description": "Shim for the MrLAN worker runner, which runs `npm test`. UshaOS itself is Python stdlib only; there are no npm dependencies.",
+  "scripts": {
+    "test": "python -m unittest discover -s tests -t ."
+  }
+}
