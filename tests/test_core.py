@@ -460,6 +460,24 @@ class MutationGapTests(Sandbox):
     def files_profile(self, path):
         return self.write_manifest("f", f'[[files]]\npath = "{path}"\ncontent = "x\\n"\n')
 
+    @unittest.skipUnless(os.name == "posix", "file modes exist only on the POSIX target")
+    def test_a_drifted_mode_is_planned_again(self):
+        # Found by the Linux mutation run (fccae47): with mode checks off, nothing failed.
+        m = self.files_profile("/etc/ushaos-mode.conf")
+        self.apply(self.plan("f", m))
+        self.assertEqual(self.plan("f", m).actions, [])
+        (self.root / "etc" / "ushaos-mode.conf").chmod(0o600)
+        (a,) = self.plan("f", m).actions
+        self.assertEqual((a["path"], a["mode"], a["exists"]), ("/etc/ushaos-mode.conf", "0644", True))
+        self.apply(self.plan("f", m))
+        self.assertEqual((self.root / "etc" / "ushaos-mode.conf").stat().st_mode & 0o777, 0o644)
+
+    @unittest.skipUnless(os.name == "posix", "file modes exist only on the POSIX target")
+    def test_a_drifted_os_release_mode_is_planned_again(self):
+        self.apply()
+        (self.root / "etc" / "os-release").chmod(0o600)
+        self.assertEqual([a["path"] for a in self.plan().actions], ["/etc/os-release"])
+
     def test_rollback_removes_only_the_directories_apply_created(self):
         keep = self.root / "etc" / "ushaos-gap"
         keep.mkdir(parents=True)
