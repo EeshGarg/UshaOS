@@ -37,6 +37,10 @@ class ImageTests(unittest.TestCase):
         (self.stage / "usr" / "bin" / "lexe").write_text("")
 
     def tearDown(self):
+        # The overlay copies the build host's directory modes (/usr/bin is 0555
+        # on Fedora); without root, nothing inside those could be removed.
+        for d, _, _ in os.walk(self.tmp):
+            os.chmod(d, 0o755)
         shutil.rmtree(self.tmp)
 
     def test_image_packages_make_the_profile_plan_empty(self):
