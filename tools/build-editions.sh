@@ -20,6 +20,7 @@ for e in "${editions[@]}"; do
 	dir=$out/$commit/$e
 	if ls "$dir"/UshaOS-"$e"-live-*.iso >/dev/null 2>&1; then echo "== $e: already built for $commit"; continue; fi
 	mkdir -p "$dir"
+	rm -rf "$dir/kiwi-build"  # a failed run leaves its root behind; KIWI refuses to reuse it
 	echo "== $e: building $commit ($(date -u +%H:%MZ))"
 	start=$(date +%s)
 	podman run --rm --network host --privileged -v /dev:/dev -v "$src:/src:ro" -v "$dir:/out" \
