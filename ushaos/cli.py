@@ -106,7 +106,7 @@ def _main(argv) -> int:
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("profiles", help="list available profiles")
     sub.add_parser("hardware", help="show discovered capabilities")
-    dv = sub.add_parser("devices", help="PCI devices, their kernel drivers, and the ones without one")
+    dv = sub.add_parser("devices", help="PCI and Hyper-V devices, their kernel drivers, and the ones without one")
     dv.add_argument("--sysfs", default="/sys", help=argparse.SUPPRESS)  # fixture trees in tests
     ru = sub.add_parser("run", help="start a program with a priority and limits: run [--priority P] "
                                      "[--memory SIZE] [--cpus N] [--cpu-set LIST] -- COMMAND")
@@ -194,7 +194,7 @@ def _main(argv) -> int:
     if args.cmd == "devices":
         from . import devices
         found = devices.scan(Path(args.sysfs))
-        print(devices.report(found))
+        print(devices.report(found, Path(args.sysfs)))
         return 1 if any(d.needs_attention for d in found) else 0
 
     if args.cmd == "verify":

@@ -1,6 +1,6 @@
 #!/bin/sh
-# Devices and Drivers (backlog 30): every PCI device, the kernel driver bound
-# to it, and any without one. Read-only; needs no administrator.
+# Devices and Drivers (backlog 30): every PCI and Hyper-V VMBus device, the
+# kernel driver bound to it, and any without one. Read-only; needs no administrator.
 f=$(mktemp) || exit 1
 trap 'rm -f "$f"' EXIT
 ushaos devices >"$f" 2>&1

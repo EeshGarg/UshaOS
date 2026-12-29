@@ -1,4 +1,4 @@
-"""`ushaos devices` (backlog 30): drivers per PCI device from a fixture sysfs tree."""
+"""`ushaos devices` (backlog 30, 52): drivers per device from a fixture sysfs tree."""
 
 import os
 import tempfile
@@ -46,7 +46,6 @@ class ReportTests(unittest.TestCase):
         self.assertEqual([d.needs_attention for d, _ in cases], [want for _, want in cases])
 
     def test_report_lines_hints_and_empty_tree(self):
-        self.assertIn("is /sys mounted", report([]))
         text = report([self.dev("a", "020000", None), self.dev("b", "030000", "virtio-pci", transport_only=True)])
         self.assertIn("a  network       Vendor Thing  driver=none", text)
         self.assertIn("no driver: a network Vendor Thing\n", text + "\n")  # no GPU hint on a NIC
@@ -112,7 +111,70 @@ class ScanTests(unittest.TestCase):
         self.add("0000:02:00.0", "0x1234", "0xabcd", "0x028000", driver="mystery")
         self.assertIn("vendor 1234 device abcd  driver=mystery", report(scan(self.sys, "")))
         self.assertIn("every device that needs a driver has one", report(scan(self.sys, "")))
-        self.assertIn("no PCI devices found", report(scan(self.sys / "absent", "")))
+
+
+class VmbusTests(unittest.TestCase):
+    """GUID directory names have no colons, so these also run on Windows."""
+
+    NIC = ("f8615163-df3e-46c5-913f-f2d2f965ed0e", "11111111-0000-0000-0000-000000000001")
+    VIDEO = ("da0a7802-e377-4aac-8e77-0558eb1073f8", "22222222-0000-0000-0000-000000000002")
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.sys = Path(self.tmp.name)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def add(self, ids, driver=None):
+        cls, instance = ids
+        d = self.sys / "bus" / "vmbus" / "devices" / instance
+        d.mkdir(parents=True)
+        (d / "class_id").write_text("{%s}\n" % cls, encoding="ascii")  # the kernel's format
+        (d / "device_id").write_text("{%s}\n" % instance, encoding="ascii")
+        if driver:
+            target = self.sys / "bus" / "vmbus" / "drivers" / driver
+            target.mkdir(parents=True, exist_ok=True)
+            try:
+                os.symlink(target, d / "driver", target_is_directory=True)
+            except OSError:
+                self.skipTest("symlinks unavailable on this platform")
+
+    def test_vmbus_only_machine_lists_its_devices(self):
+        self.add(self.NIC, driver="hv_netvsc")
+        [d] = scan(self.sys, "")
+        self.assertFalse(d.needs_attention)
+        self.assertIn(f"{self.NIC[1]}  network       Hyper-V synthetic network adapter  "
+                      f"driver=hv_netvsc  vmbus class={self.NIC[0]}", report([d], self.sys))
+
+    def test_vmbus_device_without_driver_is_flagged(self):
+        self.add(self.VIDEO)
+        # An unknown class whose GUID starts like a quiet PCI class (06, bridge).
+        self.add(("06000000-0000-0000-0000-000000000000", "33333333-0000-0000-0000-000000000003"))
+        found = scan(self.sys, "")
+        self.assertEqual([d.needs_attention for d in found], [True, True])
+        text = report(found, self.sys)
+        self.assertIn(f"no driver: {self.VIDEO[1]} display Hyper-V synthetic video (no GPU driver", text)
+        self.assertIn("Hyper-V unknown device", text)
+
+    def test_empty_message_blames_sys_only_when_there_is_no_bus_directory(self):
+        self.assertEqual(report(scan(self.sys, ""), self.sys), "no PCI or VMBus devices found (is /sys mounted?)")
+        (self.sys / "bus").mkdir()
+        self.assertEqual(report(scan(self.sys, ""), self.sys), "no PCI or VMBus devices found")
+
+
+@unittest.skipIf(os.name == "nt", "PCI slot names contain colons, which Windows paths refuse")
+class MixedBusTests(unittest.TestCase):
+    setUp, tearDown = VmbusTests.setUp, VmbusTests.tearDown
+
+    def test_pci_and_vmbus_devices_are_both_listed(self):
+        ScanTests.add(self, "0000:01:00.0", "0x10de", "0x2504", "0x030000")
+        VmbusTests.add(self, VmbusTests.NIC)
+        found = scan(self.sys, IDS)
+        self.assertEqual([d.bus for d in found], ["pci", "vmbus"])
+        text = report(found, self.sys)
+        self.assertIn("no driver: 0000:01:00.0 display NVIDIA", text)
+        self.assertIn(f"no driver: {VmbusTests.NIC[1]} network Hyper-V", text)
 
 
 if __name__ == "__main__":

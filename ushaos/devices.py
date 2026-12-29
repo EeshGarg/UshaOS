@@ -1,5 +1,5 @@
-"""Device report: every PCI device, the kernel driver bound to it, and the ones
-with none (backlog 30). Linux shows this only through lspci -k, and Windows'
+"""Device report: every PCI and Hyper-V VMBus device, the kernel driver bound to
+it, and the ones with none (backlog 30, 52). Linux shows this only through lspci -k, and Windows'
 Device Manager is the familiar answer to "why does this not work?".
 
 Read-only. Names come from Fedora's hwdata (pci.ids); the sysfs root is a
@@ -26,6 +26,27 @@ CLASSES = {
 # Classes where a missing driver is expected or harmless (bridges, host memory).
 QUIET = {"05", "06", "08"}
 
+# VMBus class GUIDs, from the Linux kernel's include/linux/hyperv.h (HV_*_GUID).
+# Hyper-V's synthetic devices are on VMBus, and a Gen 2 VM may have no PCI bus.
+VMBUS_CLASSES = {
+    "f8615163-df3e-46c5-913f-f2d2f965ed0e": ("network", "synthetic network adapter"),
+    "8c2eaf3d-32a7-4b09-ab99-bd1f1c86b501": ("network", "NetworkDirect (RDMA)"),
+    "32412632-86cb-44a2-9b5c-50d1417354f5": ("storage", "synthetic IDE controller"),
+    "ba6163d9-04a1-4d29-b605-72e2ffb1dc7f": ("storage", "synthetic SCSI controller"),
+    "2f9bcc4a-0069-4af3-b76b-6fd0be528cda": ("storage", "synthetic Fibre Channel adapter"),
+    "da0a7802-e377-4aac-8e77-0558eb1073f8": ("display", "synthetic video"),
+    "f912ad6d-2b17-48ea-bd65-f927a61c7684": ("input", "synthetic keyboard"),
+    "cfa8b69e-5b4a-4cc0-b98b-8ba1a1f3f95a": ("input", "synthetic mouse"),
+    "44c4f61d-4444-4400-9d52-802e27ede19f": ("bridge", "PCI Express pass-through"),
+    "525074dc-8985-46e2-8057-a307dc18a502": ("memory", "dynamic memory"),
+    "0e0b6031-5213-4934-818b-38d90ced39db": ("system", "guest shutdown service"),
+    "9527e630-d0ae-497b-adce-e80ab0175caf": ("system", "time synchronization service"),
+    "57164f39-9115-4e78-ab55-382f3bd5422d": ("system", "heartbeat service"),
+    "a9a0f4e7-5a45-4d96-b827-8a841e8c03e6": ("system", "key-value exchange service"),
+    "35fa2e29-ea23-4236-96ae-3a6ebacba440": ("system", "backup (VSS) service"),
+    "34d14be3-dee4-41c8-9ae7-6b174977c192": ("system", "guest file copy service"),
+}
+
 
 @dataclass(frozen=True)
 class Device:
@@ -36,10 +57,12 @@ class Device:
     driver: str | None
     class_code: str
     transport_only: bool = False  # e.g. virtio-pci bound, but no function driver on top
+    bus: str = "pci"  # on "vmbus", slot is the instance GUID and class_code the class GUID
 
     @property
     def needs_attention(self) -> bool:
-        return (self.driver is None or self.transport_only) and self.class_code[:2] not in QUIET
+        quiet = self.bus == "pci" and self.class_code[:2] in QUIET  # a GUID's prefix means nothing
+        return (self.driver is None or self.transport_only) and not quiet
 
 
 def parse_pci_ids(text: str) -> tuple[dict[str, str], dict[tuple[str, str], str]]:
@@ -105,13 +128,33 @@ def scan(sysfs: Path = Path("/sys"), ids_text: str | None = None) -> list[Device
             class_code=cls,
             transport_only=transport_only,
         ))
+    return found + _scan_vmbus(sysfs)
+
+
+def _scan_vmbus(sysfs: Path) -> list[Device]:
+    root = sysfs / "bus" / "vmbus" / "devices"
+    found = []
+    for dev in sorted(root.iterdir()) if root.is_dir() else ():
+        cls = _read(dev / "class_id").strip("{}").lower()
+        kind, name = VMBUS_CLASSES.get(cls, ("other", "unknown device"))
+        found.append(Device(
+            slot=_read(dev / "device_id").strip("{}").lower() or dev.name,
+            kind=kind,
+            vendor="Hyper-V",
+            name=name,
+            driver=_driver(dev),
+            class_code=cls,
+            bus="vmbus",
+        ))
     return found
 
 
-def report(devices: list[Device]) -> str:
+def report(devices: list[Device], sysfs: Path = Path("/sys")) -> str:
     if not devices:
-        return "no PCI devices found (is /sys mounted?)"
+        hint = "" if (sysfs / "bus").is_dir() else " (is /sys mounted?)"
+        return "no PCI or VMBus devices found" + hint
     lines = [f"{d.slot}  {d.kind:<13} {d.vendor} {d.name}  driver={d.driver or 'none'}"
+             + (f"  vmbus class={d.class_code or 'unknown'}" if d.bus == "vmbus" else "")
              for d in devices]
     missing = [d for d in devices if d.needs_attention]
     if missing:

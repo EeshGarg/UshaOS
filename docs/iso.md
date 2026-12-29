@@ -72,8 +72,8 @@ or:
   a zone. This is KDE's own tiling, unchanged.
 - **Ctrl+Shift+Esc** opens System Monitor (processes, CPU, memory, disk and
   network history), as it opens Task Manager on Windows. Ctrl+Esc works too.
-- **Devices and Drivers** (in the app menu, or `ushaos devices`): every PCI
-  device with the driver it uses, and any device without one.
+- **Devices and Drivers** (in the app menu, or `ushaos devices`): every PCI and
+  Hyper-V (VMBus) device with the driver it uses, and any device without one.
 - **UshaOS Setup** (in the app menu; opens once at a new user's first login
   on an installed system): tick extra apps (Brave Origin, ONLYOFFICE,
   HandBrake, VSCodium, USHA VM) or choose **Return to plain Fedora**. Unticked
