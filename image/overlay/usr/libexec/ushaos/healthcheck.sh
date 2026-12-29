@@ -175,6 +175,23 @@ else
 check usha-vm sh -c 'echo "not in the $(sed -n "s/^profile=//p" /usr/lib/ushaos/image-edition) edition"'
 fi
 check edition sh -c 'p=$(sed -n "s/^profile=//p" /usr/lib/ushaos/image-edition) && ushaos plan --profile "$p" | grep -q "no changes" && echo "$p, plans empty"'
+# Backlog 44: apply --confirm under real systemd. A drifted os-release mode makes
+# a one-file transaction. Left unconfirmed, its timer rolls it back (the timer's
+# default accuracy adds up to a minute); confirmed, the timer is gone and the fix
+# stays. Live session only: the installed system is not changed by its check.
+last_tx() { ushaos history | tail -1 | cut -d' ' -f1; }
+commit_confirm() { local f=/etc/os-release t1 t2
+	chmod 0600 "$f" && ushaos apply --confirm 1 --yes >/dev/null || { chmod 0644 "$f"; echo "apply --confirm failed"; return 1; }
+	t1=$(last_tx)
+	systemctl is-active --quiet "ushaos-confirm-$t1.timer" || { echo "no timer for $t1"; return 1; }
+	wait_for 200 sh -c "ushaos history | grep -q '^$t1  rolled-back'" || { echo "$t1 not rolled back"; return 1; }
+	[ "$(stat -c %a "$f")" = 600 ] || { echo "mode after rollback: $(stat -c %a "$f")"; return 1; }
+	ushaos apply --confirm 1 --yes >/dev/null || { chmod 0644 "$f"; echo "second apply failed"; return 1; }
+	t2=$(last_tx)
+	ushaos confirm "$t2" | grep -qx "kept $t2" || { echo "confirm $t2 failed"; return 1; }
+	! systemctl is-active --quiet "ushaos-confirm-$t2.timer" || { echo "timer for $t2 still active"; return 1; }
+	[ "$(stat -c %a "$f")" = 644 ] && echo "$t1 rolled back unconfirmed; $t2 kept"; }
+session commit-confirm commit_confirm
 # The sample is built for x86_64 only (build-iso.sh leaves it out elsewhere).
 sample=/usr/share/ushaos/samples/cli-hello.lexe
 if [ -e "$sample" ] || [ "$(uname -m)" = x86_64 ]; then
