@@ -39,7 +39,7 @@ edition.
 | Cockpit browser administration | – | I | I | I | – | – |
 | Live dnf apply, empty re-plan, rollback | V (live CI) | V (vmsmoke 12-28) | V (vmsmoke) | V (vmsmoke) | V (vmsmoke) | V (vmsmoke) |
 | Boot health rollback (ADR 0014) | I | I | I | I | I | I |
-| Automatic updates with a reboot window (opt-in) | – | I | I | I | – | – |
+| Automatic updates with a reboot window (opt-in) | – | V apply/rollback (vmsmoke f029bb1); timer run unverified | I | I | – | – |
 | `ushaos revert` to plain Fedora | V (live CI) | I | I | I | I | I |
 | aarch64 build and boot | V (TCG, Secure Boot) | P | P | P | P | P |
 | Usha Continuity (KDE Connect) | P | P | P | P | – | – |
