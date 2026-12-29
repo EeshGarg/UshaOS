@@ -5,7 +5,7 @@ machine details that stay out of this public repository.
 
 Make storage, compute, organization, preservation, retrieval and
 interoperability native to UshaOS, across the user's lifetime. Areas: a Usha
-Storage Manager built on KDE and Linux tools; native Patent Purge integration
+Storage Manager built on KDE and Linux tools; native integration of the Usha compression engine
 (Dolphin actions: estimate, compress losslessly, verify, restore, find
 duplicates); transparent filesystem compression with per-edition policies;
 open, offline-recoverable archives browsable in Dolphin; format-aware handling;
@@ -16,13 +16,13 @@ collections with no hard-coded absolute paths; graphical backup and recovery
 that never removes intentional redundancy; application reconstruction and
 migration; edition-specific scope.
 
-Ownership: Patent Purge owns compression and archival intelligence, MrManager
+Ownership: The compression engine owns compression and archival intelligence, MrManager
 scheduling and resources, MrLAN connectivity and transfers, MrsKnowledge
 knowledge integration, UshaOS OS integration and the graphical experience.
 Versioned interfaces; no duplicated engines.
 
 Priorities: P0 Operation Second Boot stays first and must not be delayed. P1 in
-parallel: Storage Manager architecture, Patent Purge interface specification,
+parallel: Storage Manager architecture, the compression engine interface specification,
 Dolphin context menu prototype, compression benchmarks, hardware discovery,
 portable paths, MrManager integration specification, KDE Connect evaluation,
 storage visualization. P2 and P3 follow foundation validation. Twelve
