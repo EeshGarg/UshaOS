@@ -97,6 +97,9 @@ def profile_xml(features=None) -> str:
     )
 
 
+EROFS_COMPRESSION = None  # e.g. "lz4hc,12"; None keeps Fedora's "lzma,level=6"
+
+
 def _edit(path: Path, old: str, new: str, count: int = 1) -> None:
     text = path.read_text(encoding="utf-8")
     found = text.count(old)
@@ -143,6 +146,12 @@ def assemble(desc: Path, lexe_stage: Path) -> None:
     cut = text.index('kernelcmdline="quiet rhgb"', x86)
     live.write_text(text[:cut] + 'kernelcmdline="quiet rhgb console=ttyS0,115200 console=tty0"'
                     + text[cut + len('kernelcmdline="quiet rhgb"'):], encoding="utf-8")
+    # Live root compression (backlog 56). Fedora builds the EROFS root with
+    # lzma; the install copies it file by file, so decompression may bound the
+    # copy (first timed install: ~30 MB/s). None keeps Fedora's choice; a value
+    # replaces it, measured with the timed install before it is kept.
+    if EROFS_COMPRESSION:
+        _edit(live, "lzma,level=6", EROFS_COMPRESSION, count=_count(live, "lzma,level=6") or 1)
     # 3. Overlay: the tool, its manifests, units and the .LEXE runtime build.
     root = desc / "root"
     shutil.copytree(REPO / "image" / "overlay", root, dirs_exist_ok=True)
