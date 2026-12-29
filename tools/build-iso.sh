@@ -32,6 +32,12 @@ cmake --build "$work/lexe-build" --target lexe lexe-ui lexe-builder
 stage=$work/lexe-stage
 install -Dm755 -t "$stage/usr/bin" "$work/lexe-build/lexe" "$work/lexe-build/lexe-ui" "$work/lexe-build/lexe-builder"
 install -Dm644 "$work/lexe/packaging/lexe-builder.desktop" "$stage/usr/share/applications/lexe-builder.desktop"
+# GTK 3 uses the desktop's file chooser (the KDE dialog, through the portal)
+# only in a sandbox or with GTK_USE_PORTAL=1; otherwise Lexe Builder drew
+# GTK's own folder window on KDE (first human boot, backlog 54).
+sed -i 's|^Exec=lexe-builder|Exec=env GTK_USE_PORTAL=1 lexe-builder|' "$stage/usr/share/applications/lexe-builder.desktop"
+grep -q '^Exec=env GTK_USE_PORTAL=1 lexe-builder' "$stage/usr/share/applications/lexe-builder.desktop" \
+	|| { echo "lexe-builder.desktop: Exec line not as expected" >&2; exit 1; }
 install -Dm644 "$work/lexe/LICENSE" "$stage/usr/share/licenses/lexe/LICENSE"
 
 # The sample's lexe.json declares x86_64 only (and its Makefile pins
