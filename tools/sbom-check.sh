@@ -9,7 +9,7 @@ packages=$1 commit=$(cat "$2") out=$3
 here=$(cd "$(dirname "$0")" && pwd)
 mkdir -p "$out"
 python3 -m venv "$out/.venv"
-"$out/.venv/bin/pip" install -q spdx-tools==0.8.5
+"$out/.venv/bin/pip" install -q --require-hashes -r "$here/sbom-requirements.txt"  # spdx-tools 0.8.5, hash-pinned
 "$out/.venv/bin/python" - "$out/spdx-lists.json" <<'PY'
 import json, sys
 from license_expression import get_spdx_licensing

@@ -33,6 +33,16 @@ for e in "${editions[@]}"; do
 	echo "== $e: exit $rc after $(( ($(date +%s) - start) / 60 )) min"
 	if [ "$rc" = 0 ]; then
 		rm -rf "$dir/kiwi-build"  # the ISO, SHA256SUMS and manifests stay
+		# Backlog 48: the SBOM is part of every build, made and validated in a
+		# disposable container like the build itself; a build without one fails.
+		podman run --rm --network host -v "$src:/src:ro" -v "$dir:/out" registry.fedoraproject.org/fedora:45 \
+			bash -c 'dnf -y -q install python3 >/dev/null && bash /src/tools/sbom-check.sh /out/packages.txt /out/ushaos-commit.txt /out/sbom' \
+			>"$dir/sbom.log" 2>&1
+		if grep -q "PASS: SBOM validates" "$dir/sbom/validation.txt" 2>/dev/null; then
+			echo "== $e: SBOM $(cat "$dir/sbom/sbom-summary.txt")"
+		else
+			status=1; echo "== $e: SBOM FAILED"; tail -20 "$dir/sbom.log"
+		fi
 	else
 		status=1; tail -20 "$dir/build.log"
 	fi
