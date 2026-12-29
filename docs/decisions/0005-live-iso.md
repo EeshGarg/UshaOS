@@ -96,7 +96,8 @@ apart: identical `packages.txt` (2207 RPMs), different ISO SHA-256. Limits:
   package sets; 60 content and 8 path differences, about 20,000 mtime-only.
   The only UshaOS file left is the intended fresh-keyed .LEXE sample; the
   path differences are machine-id-named boot entries. The rest needs KIWI's
-  SOURCE_DATE_EPOCH mode, which currently crashes on Fedora's description.
+  SOURCE_DATE_EPOCH mode, which currently crashes on Fedora's description
+  (unlabeled EROFS root; reported upstream as OSInside/kiwi#3175).
 
 ## Not yet verified
 a large update set on an installed system, an interactive install through the
