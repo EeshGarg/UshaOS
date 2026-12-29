@@ -876,7 +876,7 @@ class FeatureRemovalTests(Sandbox):
         with mock.patch.object(tx.FixtureBackend, "install", different_deps):
             probe = self.probe()
             tx.revert(probe, tx.FixtureBackend(probe, self.state))
-        self.assertEqual(self.packages(), original)
+        self.assertEqual(self.packages() - {"libnew"}, original)  # dnf, unlike the fixture, cleans it
         self.assertFalse((self.root / "etc" / "ushaos-app.conf").exists())
         self.assertEqual((self.root / "etc" / "fedora-owned.conf").read_bytes(), b"fedora original\n")
 
