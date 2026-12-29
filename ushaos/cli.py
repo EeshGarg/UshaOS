@@ -107,6 +107,12 @@ def _main(argv) -> int:
                     help="queue behind a running UshaOS change for up to SECONDS instead of failing")
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("status", help="what UshaOS is doing now (read-only)")
+    st = sub.add_parser("storage", help="estimate, compress or verify one file through a compression "
+                                        "provider; the original is never changed (ADR 0015)")
+    st.add_argument("operation", choices=["estimate", "compress", "verify"])
+    st.add_argument("file", type=Path)
+    st.add_argument("--json", action="store_true")
+    st.add_argument("--providers", type=Path, help=argparse.SUPPRESS)  # fixture registrations in tests
     sub.add_parser("profiles", help="list available profiles")
     sub.add_parser("hardware", help="show discovered capabilities")
     dv = sub.add_parser("devices", help="PCI and Hyper-V devices, their kernel drivers, and the ones without one")
@@ -161,6 +167,16 @@ def _main(argv) -> int:
 
     if args.cmd == "profiles":
         print("\n".join(list_profiles(args.manifests)))
+        return 0
+
+    if args.cmd == "storage":
+        from . import storage
+        try:
+            res = storage.run(args.operation, args.file, args.providers or storage.PROVIDER_DIR)
+        except storage.StorageError as e:
+            print(json.dumps({"error": str(e), "code": e.code}) if args.json else str(e))
+            return e.code
+        print(json.dumps(res, sort_keys=True) if args.json else storage.describe(args.operation, res))
         return 0
 
     if args.cmd == "run":

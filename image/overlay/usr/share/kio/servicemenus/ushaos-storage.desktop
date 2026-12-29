@@ -1,0 +1,22 @@
+[Desktop Entry]
+Type=Service
+MimeType=application/octet-stream;
+Actions=ushaosEstimate;ushaosCompress;ushaosVerify;
+X-KDE-Submenu=Usha storage
+X-KDE-Protocols=file
+X-KDE-MaxNumberOfUrls=1
+
+[Desktop Action ushaosEstimate]
+Name=Estimate compression
+Icon=view-statistics
+Exec=ushaos-storage estimate %f
+
+[Desktop Action ushaosCompress]
+Name=Compress (keeps the original)
+Icon=archive-insert
+Exec=ushaos-storage compress %f
+
+[Desktop Action ushaosVerify]
+Name=Verify compressed copy
+Icon=dialog-ok
+Exec=ushaos-storage verify %f

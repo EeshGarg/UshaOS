@@ -1,0 +1,14 @@
+#!/bin/sh
+# Dolphin's "Usha storage" menu (ADR 0015): estimate, compress or verify one
+# file through a compression provider. The path is passed as one argument,
+# never through a shell. Without a provider it says so and changes nothing.
+set -u
+op=$1 file=$2
+title="Usha storage"
+[ "$op" = estimate ] || kdialog --title "$title" --passivepopup "Working on $(basename -- "$file")..." 10 &
+msg=$(ushaos storage "$op" "$file" 2>&1)
+case $? in
+	0) kdialog --title "$title" --msgbox "$msg" ;;
+	3) kdialog --title "$title" --sorry "$msg" ;;
+	*) kdialog --title "$title" --error "$msg" ;;
+esac
