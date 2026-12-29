@@ -133,7 +133,8 @@ def _main(argv) -> int:
             p.add_argument("--yes", action="store_true")
             p.add_argument("--confirm", type=int, metavar="MINUTES",
                            help="roll back automatically unless `ushaos confirm` runs within MINUTES")
-    sub.add_parser("history", help="list transactions")
+    hi = sub.add_parser("history", help="list transactions, or what one changed")
+    hi.add_argument("transaction", nargs="?")
     rb = sub.add_parser("rollback", help="undo a transaction (default: latest)")
     rb.add_argument("transaction", nargs="?")
     rb.add_argument("--yes", action="store_true")
@@ -265,6 +266,23 @@ def _main(argv) -> int:
             print(f"applied; transaction {path.name}")
             if args.confirm is not None:
                 print(f"run `ushaos confirm` within {args.confirm} min to keep it; otherwise: {cmd}")
+        return 0
+
+    if args.cmd == "history" and args.transaction:
+        t = next((t for t in tx.list_transactions(probe) if t.name == args.transaction), None)
+        if t is None:
+            print("no such transaction", file=sys.stderr)
+            return 1
+        j = json.loads((t / "journal.json").read_text(encoding="utf-8"))
+        print(f"{t.name}  {j['status']}  profile={j['profile']}")
+        for step in j["steps"]:  # after VyOS `compare`: what this transaction changed
+            if "path" in step:
+                what = f"{step['path']} ({'changed' if step.get('existed') else 'created'})"
+            else:
+                what = " ".join(step.get("added", step.get("packages", [])))
+                if step.get("removed"):
+                    what += f" (also removed: {' '.join(step['removed'])})"
+            print(f"{step['op']:8} {what}{'' if step.get('done') else '  [not done]'}")
         return 0
 
     if args.cmd == "history":

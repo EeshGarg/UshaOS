@@ -40,6 +40,16 @@ class CliTests(unittest.TestCase):
         self.assertEqual(run(*self.fx, "rollback")[0], 0)
         self.assertIn("rolled-back", run(*self.fx, "history")[1])
 
+    def test_history_of_one_transaction_names_each_change(self):
+        self.assertEqual(run(*self.fx, "apply", "--enable", "lexe")[0], 0)
+        name = run(*self.fx, "history")[1].split()[0]
+        code, out = run(*self.fx, "history", name)
+        self.assertEqual(code, 0)
+        self.assertIn("/etc/ushaos/release (created)", out)
+        self.assertIn("/etc/xdg/kdeglobals (changed)", out)
+        self.assertRegex(out, r"(?m)^install .*\bfastfetch\b")
+        self.assertEqual(run(*self.fx, "history", "no-such")[0], 1)
+
     def test_revert_returns_to_plain_fedora(self):
         before = (self.tmp / "fx" / "state.json").read_bytes()
         self.assertEqual(run(*self.fx, "apply")[0], 0)
