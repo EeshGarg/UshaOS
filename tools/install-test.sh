@@ -68,10 +68,26 @@ xconfig --startxonboot
 EOF
 )
 
+# Timing (backlog 56: the first human boot's largest complaint was install
+# time). Host-side phase times, plus each Anaconda progress line stamped in the
+# guest ("IT <epoch> <line>"); timing_report turns them into stage durations.
+timing="$dir/install-timing.tsv"; printf 'phase\tseconds\n' >"$timing"
+mark() { printf '%s\t%s\n' "$1" "$((SECONDS - ${2:-0}))" >>"$timing"; }
+timing_report() {
+	echo "INSTALL-TIMING phases (host clock):"; sed 1d "$timing" | sed 's/^/  /'
+	echo "INSTALL-TIMING Anaconda stages (guest clock, seconds until the next line):"
+	tr -d '\r' <"$dir/serial-live.log" | sed -n 's/^IT \([0-9]\{9,\}\) \(.*\)/\1\t\2/p' | awk -F'\t' '
+		NR > 1 { printf "  %5d  %s\n", $1 - t, l }  { t = $1; l = $2 }
+		END { if (NR) printf "  %5s  %s\n", "-", l }'
+	grep -ah "USHAOS-HEALTH: boot-time" "$dir"/serial-installed.log 2>/dev/null | tr -d '\r' | sed 's/^/  installed /'
+}
+
 # 1. Live boot.
+t0=$SECONDS
 vm live -cdrom "$iso" -boot d
 if ! wait_log "USHAOS-HEALTH: result" 1200; then health; stop_vm; exit 1; fi
 health
+mark live-boot-to-health "$t0"
 
 # 2. Install. Anaconda ignores a kickstart when started with --liveinst (its
 # find_kickstart() skips it), so it runs as an automated install with a
@@ -86,7 +102,8 @@ type_serial "echo $(printf '%s\n' "$ks" | base64 -w0) | base64 -d > /tmp/ks.cfg"
 type_serial "img=\$(ls /run/initramfs/live/LiveOS/*.img | head -1); echo \"payload \$img\"; echo \"liveimg --url=file://\$img\" >> /tmp/ks.cfg" 2
 # Anaconda's own logs stream to the serial console, so a stall shows where.
 type_serial "sudo sh -c 'touch /tmp/anaconda.log /tmp/packaging.log /tmp/storage.log; tail -n0 -F /tmp/anaconda.log /tmp/packaging.log > /dev/ttyS0 2>&1 &'" 2
-type_serial "sudo setenforce 0; sudo dbus-run-session -- anaconda --cmdline --kickstart=/tmp/ks.cfg 2>&1 | tee /tmp/inst.out; rc=\${PIPESTATUS[0]}; sudo tail -30 /tmp/storage.log; echo \"INSTALL-\"\"DONE rc=\$rc\"" 5
+t1=$SECONDS
+type_serial "sudo setenforce 0; sudo dbus-run-session -- anaconda --cmdline --kickstart=/tmp/ks.cfg 2>&1 | while IFS= read -r l; do printf 'IT %s %s\\n' \"\$(date +%s)\" \"\$l\"; done | tee /tmp/inst.out; rc=\${PIPESTATUS[0]}; sudo tail -30 /tmp/storage.log; echo \"INSTALL-\"\"DONE rc=\$rc\"" 5
 # A kickstart without a reboot directive ends at "Installation complete. Press
 # ENTER to quit"; ENTER then reboots the VM. The marker only appears if
 # Anaconda exits early with an error.
@@ -97,6 +114,7 @@ if ! grep -aq "Installation complete. Press ENTER" "$serial"; then
 	sed -n '/USHAOS-HEALTH: result/,$p' "$serial" | tr -d '\000' | tail -200; stop_vm; echo "verdict: install failed"; exit 1
 fi
 echo "install complete"
+mark anaconda-run "$t1"
 type_serial "" 5
 wait_log "reboot: Restarting system" 300 || true
 stop_vm
@@ -137,9 +155,13 @@ echo "BH-""ARMED"; systemctl reboot'
 }
 
 # 3. Installed boot: the disk alone.
+t2=$SECONDS
 vm installed -boot c
 wait_log "USHAOS-HEALTH: result" 1200 || true
+mark installed-boot-to-health "$t2"
+mark total-iso-start-to-installed-health "$t0"
 health
+timing_report
 if ! installed_pass; then stop_vm; echo "verdict: installed system did not pass"; exit 1; fi
 echo "verdict: installed system PASS"
 if [ "${USHAOS_UPDATE_TEST:-0}" != 1 ]; then rc=0; boot_health_test || rc=1; stop_vm; exit "$rc"; fi
