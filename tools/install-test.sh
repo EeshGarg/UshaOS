@@ -107,10 +107,14 @@ type_serial "sudo setenforce 0; sudo dbus-run-session -- anaconda --cmdline --ki
 # A kickstart without a reboot directive ends at "Installation complete. Press
 # ENTER to quit"; ENTER then reboots the VM. The marker only appears if
 # Anaconda exits early with an error.
-if ! wait_log "INSTALL-DONE rc=\|Installation complete. Press ENTER" 2700; then
+# The stamped copy of Anaconda's output only passes whole lines, and its final
+# "Press ENTER" prompt has no newline: its last full line, "Complete!", marks
+# success instead (backlog 56 timing; first timed run, 577170b).
+done_re='IT [0-9]* Complete!'
+if ! wait_log "INSTALL-DONE rc=\|Installation complete. Press ENTER\|$done_re" 2700; then
 	sed -n '/USHAOS-HEALTH: result/,$p' "$serial" | tr -d '\000' | tail -200; stop_vm; exit 1
 fi
-if ! grep -aq "Installation complete. Press ENTER" "$serial"; then
+if ! grep -aq "Installation complete. Press ENTER\|$done_re" "$serial"; then
 	sed -n '/USHAOS-HEALTH: result/,$p' "$serial" | tr -d '\000' | tail -200; stop_vm; echo "verdict: install failed"; exit 1
 fi
 echo "install complete"

@@ -9,7 +9,11 @@ extends = ["base"]
 # torrents, recording, local AI, toolchains, Vim and Docker (Moby).
 install = [
   "kate", "ark", "fastfetch",
-  "vlc", "qbittorrent", "obs-studio", "ollama",
+  # Ollama without its metapackage: the program and the Vulkan backend, which
+  # accelerates any GPU vendor. ROCm (AMD only, ~5 GB) follows the hardware
+  # below (ADR 0016: it was 36% of the installed system and the copy is the
+  # install's critical path).
+  "vlc", "qbittorrent", "obs-studio", "ollama-base", "ollama-vulkan",
   "python3", "gcc", "gcc-c++", "make",
   "vim-enhanced", "moby-engine", "docker-cli",
 ]
@@ -24,6 +28,10 @@ value = "false"
 [[conditional]]
 if = "chassis.portable"
 install = ["powertop"]
+
+[[conditional]]
+if = "gpu.amd"
+install = ["ollama-rocm"]
 
 # .LEXE (Developer Preview): opt-in until .LEXE declares a stable version.
 # UshaOS installs only the Fedora prerequisites; the runtime installs per user

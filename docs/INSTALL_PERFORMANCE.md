@@ -4,6 +4,31 @@ Researched 2026-12-29. Targets: complete desktop install under 10 min (stretch
 6 min) on a modern SSD; under 30 s from boot to usable desktop; no network.
 Every saving below is an **estimate**. No optimization has been tried.
 
+
+## Measured baseline (2026-12-29)
+
+First timed unattended install: Desktop ISO at 577170b, `ushaos-install` on the
+fleet worker (QEMU/KVM, 4 vCPU, 6 GB, qcow2 disk, UEFI Secure Boot; the worker
+was otherwise idle but this is one run, not a benchmark).
+
+| Stage | Seconds |
+|---|---|
+| Live boot to health check | 181 |
+| Anaconda, start to "Complete!" | **685** (11.4 min) |
+| - storage (partition, mkfs) | 10 |
+| - copy the system (rsync of the live root) | **524** (77%): 16.0 GB, 261,508 files, ~30 MB/s |
+| - boot loader | 95 |
+| - initramfs | 35 |
+| - everything else | ~21 |
+| Live kernel to desktop | 42.4 |
+
+Critical path: the copy. Its size is the first lever: ROCm and Ollama's ROCm
+backend were 5.8 GB of the 16.4 GB installed (ADR 0016 removes them from the
+image except on AMD GPUs). Its speed is the second: 30 MB/s suggests the
+EROFS lzma decompression, to be tested by the zstd candidate below. The boot
+loader's 95 s is the third and is not yet explained (program.log, now
+streamed, names its commands).
+
 ## 1. What we know (first human boot)
 
 Sources: [record](history/first-human-boot-2026-12-29/FIRST-HUMAN-BOOT.md),
