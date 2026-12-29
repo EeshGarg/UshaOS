@@ -1,0 +1,161 @@
+# Install performance (backlog 56)
+
+Researched 2026-12-29. Targets: complete desktop install under 10 min (stretch
+6 min) on a modern SSD; under 30 s from boot to usable desktop; no network.
+Every saving below is an **estimate**. No optimization has been tried.
+
+## 1. What we know (first human boot)
+
+Sources: [record](history/first-human-boot-2026-12-29/FIRST-HUMAN-BOOT.md),
+[timeline](history/first-human-boot-2026-12-29/TIMELINE.md),
+[recording index](history/first-human-boot-2026-12-29/RECORDING-INDEX.md).
+
+- The ISO was the **Server** edition (5.98 GB, KDE live base), not Desktop.
+- Hyper-V Gen 2, 4 vCPU, 6 GB; the host CPU was about 3/4 busy. Not a benchmark.
+- 02:37:16 VM start. By about 02:42 the install was writing to disk.
+- 02:58:02: file copy done, "Installing boot loader".
+- 03:03:42: "Successfully installed" first seen. **So boot loader plus system
+  configuration took about 5.5 min** (possibly slightly more or less: the end
+  is the first sighting).
+- 03:04:43 restart; first-time setup about 03:05; sign-in about 03:07.
+- Unknown: copy duration, per-task times, whether the default "Test this
+  media" boot entry was used.
+
+## 2. What a Fedora live install does
+
+Anaconda 45.30 ([source tag](https://github.com/rhinstaller/anaconda/tree/anaconda-45.30));
+task order is in
+[boss/installation.py](https://github.com/rhinstaller/anaconda/blob/anaconda-45.30/pyanaconda/modules/boss/installation.py).
+
+0. **Live boot.** The default entry checks the whole medium first
+   (`mediacheck="true"` in Fedora's KIWI descriptions; the first boot record
+   names it as the default).
+1. **Storage.** Fedora's default is Btrfs with `zstd:1`
+   ([fedora.conf](https://github.com/rhinstaller/anaconda/blob/anaconda-45.30/data/profile.d/fedora.conf)).
+2. **Copy**
+   ([installation.py](https://github.com/rhinstaller/anaconda/blob/anaconda-45.30/pyanaconda/modules/payloads/payload/live_image/installation.py)):
+   `sync`, then one `rsync -pogAXtlHrDx --no-inc-recursive` of the mounted
+   image, **file by file**, including ACLs and xattrs (so SELinux labels).
+   `/boot/efi` and a few KIWI-affected directories are copied separately.
+   The source is EROFS compressed with `lzma,level=6`
+   ([liveinstall.xml](https://forge.fedoraproject.org/releng/fedora-kiwi-descriptions/src/branch/f45/components/liveinstall.xml));
+   the target recompresses with zstd.
+   **No dnf or RPM transaction runs**; the RPM database is copied as files.
+   Only the DNF payload requests a Flatpak side payload.
+3. **Boot loader**
+   ([utils.py](https://github.com/rhinstaller/anaconda/blob/anaconda-45.30/pyanaconda/modules/storage/bootloader/utils.py)):
+   new machine-id, `kernel-install add` for each kernel, `grub2-mkconfig`,
+   then boot loader installation. Per upstream dracut,
+   `kernel-install add` builds an initramfs
+   ([50-dracut.install](https://github.com/dracut-ng/dracut-ng/blob/main/install.d/50-dracut.install))
+   and, with `dracut-config-rescue` (in our package list), a second, **generic
+   (not host-only) rescue initramfs**
+   ([51-dracut-rescue.install](https://github.com/dracut-ng/dracut-ng/blob/main/install.d/51-dracut-rescue.install),
+   [rescue config](https://github.com/dracut-ng/dracut-ng/blob/main/dracut.conf.d/rescue/10-rescue.conf)).
+4. **Configuration.** Users, services and so on, then "Generating initramfs":
+   `depmod` and `dracut -f` for each kernel, **rebuilding the host-only
+   initramfs that step 3 appears to have just built**. This is inferred from
+   source (upstream dracut main, not Fedora's 111 package); confirm in
+   `program.log`.
+5. **Finish.** `%post` scripts, log copy, then
+   [`restorecon -ir`](https://github.com/rhinstaller/anaconda/blob/anaconda-45.30/pyanaconda/core/util.py)
+   on `/etc`, `/usr/lib`, `/usr/lib64`, `/var/lib` and other listed paths.
+   This is not a full relabel, and no first-boot autorelabel is scheduled here.
+6. **First boot.** Since Fedora 44, KDE creates the user in Plasma Setup at
+   first boot, not in Anaconda
+   ([change](https://fedoraproject.org/wiki/Changes/Unified_KDE_OOBE)).
+
+**Web UI versus cmdline.** Both use the same back-end task queue. The
+[KDE profile](https://github.com/rhinstaller/anaconda/blob/anaconda-45.30/data/profile.d/fedora-kde.conf)
+runs the web UI in `slitherer`, a browser that competes for RAM and CPU (cost
+unknown), and hides the account, date/time and network pages. Our test uses the
+`liveimg` payload; the GUI's live payload reuses the same rsync task. The test
+also adds a user, disables SELinux enforcement and adds a serial console.
+
+### Other installers
+
+- **Ubuntu (subiquity/curtin):** mounts squashfs layers and also copies with
+  [`rsync -aXHAS`](https://github.com/canonical/curtin/blob/master/curtin/commands/extract.py).
+- **Linux Mint:** also
+  [rsync from the mounted squashfs](https://github.com/linuxmint/live-installer/blob/master/usr/lib/live-installer/installer.py).
+- **Speed:** no current same-hardware comparison was found. The one number:
+  a draft Anaconda patch using parallel `unsquashfs` cut a Fedora 32 VM install
+  from
+  [284 s to 150 s](https://github.com/rhinstaller/anaconda/pull/2292)
+  (author's own test; never merged).
+- **EROFS:** Fedora 42 adopted it on build time and size; the
+  [change page](https://fedoraproject.org/wiki/Changes/EROFSforLiveMedia)
+  gives no read or install speed.
+
+## 3. Candidates, ranked by expected saving per effort
+
+Savings are estimates for a fast machine; a loaded VM may gain more. Ranking is
+provisional until section 4 produces a baseline.
+
+| # | Candidate | Saving (estimate) | Effort | Risk |
+|---|---|---|---|---|
+| 1 | Faster EROFS compression | 0.5-3 min copy; faster live boot | Low | Larger ISO |
+| 2 | Build the host-only initramfs once | 20-90 s | Low-medium | Unbootable system if wrong |
+| 3 | Do not media-check by default | 15-90 s before install | Low | Bad media found later |
+| 4 | Rescue initramfs deferred | 30-120 s | Medium | Weaker recovery until built |
+| 5 | Smaller installed image | proportional to bytes and files removed | Medium | Missing hardware support |
+| 6 | Image-based deployment | 1-5 min | High | High |
+
+1. **Compression.** Change `lzma,level=6` to zstd (EROFS
+   [supports it](https://github.com/torvalds/linux/blob/master/Documentation/filesystems/erofs.rst))
+   through one counted edit in `tools/image.py`, with an ADR. Compare LZ4HC as a
+   second point. Integrity and recovery are unaffected; confirm the F45 kernel
+   and KIWI accept it. Measure: copy stage, live boot, ISO size. If copy time is
+   not decompression-bound (small files, target writes), the gain may be nil.
+2. **Single initramfs build.** The clean fix is upstream in Anaconda. A local
+   workaround must not also disable the rescue image, and an Anaconda fork is a
+   large maintenance cost. Integrity: `/etc/crypttab`, RAID and similar must be
+   written before whichever build remains. Measure: `dracut` command times; boot
+   test plain, encrypted and Secure Boot.
+3. **Media check.** Make "Start UshaOS" the default and keep the test entry.
+   This removes an integrity check for people who never choose it, so it is an
+   owner decision. Measure: live boot time with each entry.
+4. **Rescue initramfs.** Generate it on the first successful boot at idle
+   priority, not during install. Do not simply drop it: it is the fallback when
+   the host-only initramfs cannot boot changed hardware. Needs a test that it
+   exists and boots. Measure: its `dracut` time.
+5. **Image size.** Audit the largest directories and packages per edition.
+   Keep firmware needed for offline installs and the graphics fallback.
+6. **Image-based deployment.** Writing a prebuilt filesystem (for example
+   systemd-repart
+   [`CopyBlocks=`](https://www.freedesktop.org/software/systemd/man/latest/repart.d.html#CopyBlocks=))
+   or an ostree/bootc image avoids most per-file work. It needs new handling of
+   resize, filesystem UUIDs, encryption, dual boot, Secure Boot and recovery,
+   and departs from stock Fedora installation. Revisit only if candidates 1-5
+   miss the target. Parallel extraction is a cheaper variant, but
+   [`fsck.erofs` extraction does not restore xattrs](https://kernel.org/pub/scm/linux/kernel/git/xiang/erofs-utils.git/tree/README)
+   according to its README, which would lose SELinux labels.
+
+**Not worth pursuing now**
+
+- **Skipping SELinux relabel.** Only a targeted `restorecon` runs, and it
+  protects labels on files written during install. Measure it first.
+- **Network.** `liveimg file://` needs no downloads. No saving expected; prove
+  it by running the install VM with `-netdev user,restrict=on` and removing
+  `network --activate`.
+- **Deferring first-boot work.** Restart to first-time setup was about 1 minute
+  in the human boot. Measure `systemd-analyze blame` before acting on the 30 s
+  target; installed boot time on reference hardware is unknown.
+
+## 4. Measurement plan
+
+1. Run `tools/install-test.sh` unchanged, three times per ISO, on one idle KVM
+   host with SSD storage. Record median and range from `INSTALL-TIMING`.
+2. Add `/tmp/program.log` to the serial `tail` (small change, not made). It
+   records the commands Anaconda runs, so `rsync`, `kernel-install`, `dracut`,
+   `grub2-mkconfig` and `restorecon` can be timed separately. Confirm the
+   number of `dracut` runs.
+3. Run stock Fedora 45 KDE through the same script as the control (its health
+   checks and markers will need adapting).
+4. Record ISO size, installed bytes and file count.
+5. Change one variable at a time. Keep a change only if the installed system
+   still passes health, update and boot-health rollback checks.
+6. Time one human web-UI install on the same host: firmware to "Successfully
+   installed" to usable desktop. The script's total excludes clicking,
+   Plasma Setup and the web UI browser, and it boots from an emulated optical
+   drive, which differs from a USB stick.
