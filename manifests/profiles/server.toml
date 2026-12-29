@@ -14,3 +14,42 @@ install = [
 
 [features]
 enable = ["vm"]
+
+# Automatic updates with a reboot window (opt-in; after Fedora CoreOS's Zincati
+# maintenance windows, competitors/fedora-coreos.md). Fedora's own dnf5-automatic
+# installs updates nightly and reboots only when an update needs it (kernel,
+# systemd), between 03:30 and 04:00 local time, with a 5-minute warning to
+# logged-in users. Every file is new, so rollback removes it and the admin's own
+# /etc/dnf/automatic.conf is never touched. The timer starts from the next boot.
+[[conditional]]
+if = "feature.auto-updates"
+install = ["dnf5-plugin-automatic"]
+
+[[conditional.files]]
+path = "/etc/dnf/automatic.conf.d/50-ushaos.conf"
+mode = "0644"
+content = """# UshaOS auto-updates feature: `ushaos apply --disable auto-updates` removes it.
+[commands]
+apply_updates = yes
+reboot = when-needed
+"""
+
+[[conditional.files]]
+path = "/etc/systemd/system/dnf5-automatic.timer.d/50-ushaos-window.conf"
+mode = "0644"
+content = """# UshaOS reboot window: run between 03:30 and 04:00 local time.
+[Timer]
+OnCalendar=
+OnCalendar=*-*-* 03:30
+RandomizedDelaySec=30m
+Persistent=true
+"""
+
+[[conditional.files]]
+path = "/etc/systemd/system/timers.target.d/50-ushaos-auto-updates.conf"
+mode = "0644"
+content = """# UshaOS auto-updates: a regular file instead of an enablement symlink, so
+# the change is journaled and rolled back like any other.
+[Unit]
+Wants=dnf5-automatic.timer
+"""

@@ -18,6 +18,7 @@ label() { case $1 in
 	vscodium) echo "VSCodium code editor (Flathub)" ;;
 	vm) echo "USHA VM: virtual machines (KVM)" ;;
 	lexe) echo ".LEXE app runtime prerequisites" ;;
+	auto-updates) echo "Automatic updates (restarts 03:30-04:00, only when needed)" ;;
 	*) echo "$1" ;; esac; }
 run() {  # run <args...>: privileged ushaos, then show what happened
 	log=$(mktemp)
