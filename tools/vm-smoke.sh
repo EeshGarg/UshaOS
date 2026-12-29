@@ -35,7 +35,8 @@ not_idempotent() {  # name the owner of every file the re-plan wants to change a
 grep -q "no changes" /tmp/ushaos-replan.txt || not_idempotent
 if [[ -n "${USHAOS_SMOKE_CHECK:-}" ]]; then bash "$USHAOS_SMOKE_CHECK"; fi  # e.g. tools/vm-guest-check.sh
 if [[ -n "${USHAOS_SMOKE_DISABLE:-}" ]]; then  # untick one feature (backlog 49), then revert to plain Fedora
-  pkgs_on="$(rpm -qa --queryformat '%{NAME}\n' | sort)"
+  apps() { flatpak list --system --app --columns=application 2>/dev/null | sort; }
+  pkgs_on="$(rpm -qa --queryformat '%{NAME}\n' | sort)"; apps_on="$(apps)"
   u apply --profile "$profile" --disable "$USHAOS_SMOKE_DISABLE" --yes | tee /tmp/ushaos-disable.txt
   u plan --profile "$profile" | tee /tmp/ushaos-replan.txt
   grep -q "no changes" /tmp/ushaos-replan.txt || { echo "FAIL: disable $USHAOS_SMOKE_DISABLE not converged" >&2; exit 1; }
@@ -47,7 +48,12 @@ if [[ -n "${USHAOS_SMOKE_DISABLE:-}" ]]; then  # untick one feature (backlog 49)
   [[ -z "$gained" ]] || { echo "FAIL: disabling installed: $gained" >&2; exit 1; }
   rpm -q plasma-desktop >/dev/null 2>&1 || ! grep -qx plasma-desktop <<<"$pkgs_on" \
     || { echo "FAIL: disabling removed plasma-desktop" >&2; exit 1; }
-  echo "disable $USHAOS_SMOKE_DISABLE removed: $(comm -23 <(echo "$pkgs_on") <(echo "$pkgs_off") | tr '\n' ' ')"
+  apps_off="$(apps)"
+  [[ -z "$(comm -13 <(echo "$apps_on") <(echo "$apps_off"))" ]] || { echo "FAIL: disabling added a Flatpak app" >&2; exit 1; }
+  echo "disable $USHAOS_SMOKE_DISABLE removed: $(comm -23 <(echo "$pkgs_on") <(echo "$pkgs_off") | tr '\n' ' ')" \
+    "apps: $(comm -23 <(echo "$apps_on") <(echo "$apps_off") | tr '\n' ' ')"
+  [[ -n "$(comm -23 <(echo "$pkgs_on$apps_on") <(echo "$pkgs_off$apps_off"))" ]] \
+    || { echo "FAIL: disabling $USHAOS_SMOKE_DISABLE removed nothing" >&2; exit 1; }
   u revert --yes | tee /tmp/ushaos-rollback.txt
 elif [[ -n "${USHAOS_SMOKE_SWITCH:-}" ]]; then  # profile switch away and back, then revert
   for target in "$USHAOS_SMOKE_SWITCH" "$profile"; do
