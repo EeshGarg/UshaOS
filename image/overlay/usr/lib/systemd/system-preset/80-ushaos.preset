@@ -1,2 +1,4 @@
 # UshaOS: boot health check (journal + serial console)
 enable ushaos-healthcheck.service
+# UshaOS: boot health rollback (ADR 0014); with no checks installed every boot is healthy
+enable ushaos-boot-health.service

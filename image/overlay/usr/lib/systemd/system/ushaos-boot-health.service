@@ -1,0 +1,15 @@
+[Unit]
+Description=UshaOS boot health: roll back a transaction that keeps failing boots
+# Installed systems only: the live session keeps no transactions across boots.
+ConditionPathExists=!/run/initramfs/live
+# Undoing a removal reinstalls packages, which may need the network.
+Wants=network-online.target
+After=multi-user.target network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/ushaos boot-health --reboot
+TimeoutStartSec=30min
+
+[Install]
+WantedBy=multi-user.target

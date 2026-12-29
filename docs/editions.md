@@ -32,11 +32,13 @@ edition.
 | Profile plans and applies in a fixture | V | V | V | V | V | V |
 | Bare `plan` follows the applied profile | V | V (test_cli) | I | I | I | I |
 | Image carries the profile's packages | V | V (test_image) | V | V | V | V |
-| Live ISO builds | V (CI 52063566882) | I | I | I | I | I |
-| Live boot under UEFI, Secure Boot, basic graphics | V | P | P | P | P | P |
+| Live ISO builds | V (CI 52063566882) | V (a11bf84, Precision) | V (a11bf84) | V (a11bf84) | V (a11bf84) | V (a11bf84) |
+| Live boot under UEFI, Secure Boot, basic graphics | V (a11bf84, Precision) | V (a11bf84) | V (a11bf84) | V (a11bf84) | V (a11bf84) | V (a11bf84) |
 | Install to disk and update | V | P | P | P | P | P |
 | USHA VM (KVM/libvirt) | V | I | I | I | – | – |
 | Cockpit browser administration | – | I | I | I | – | – |
+| Live dnf apply, empty re-plan, rollback | V (live CI) | V (vmsmoke 12-28) | V (vmsmoke) | V (vmsmoke) | V (vmsmoke) | V (vmsmoke) |
+| Boot health rollback (ADR 0014) | I | I | I | I | I | I |
 | `ushaos revert` to plain Fedora | V (live CI) | I | I | I | I | I |
 | aarch64 build and boot | V (TCG, Secure Boot) | P | P | P | P | P |
 | Usha Continuity (KDE Connect) | P | P | P | P | – | – |

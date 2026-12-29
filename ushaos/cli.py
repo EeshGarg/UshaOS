@@ -50,6 +50,42 @@ def _applied_profile(probe) -> str | None:
     return prof if isinstance(prof, str) and prof else None
 
 
+def _boot_health(args, probe, backend, live: bool) -> int:
+    """Backlog 45: judge this boot, keep the count, roll back on the limit."""
+    from . import health
+    if args.max_failures < 1:
+        print("--max-failures: at least 1", file=sys.stderr)
+        return 2
+    if live and (sys.platform != "linux" or os.geteuid() != 0):
+        sys.exit("refusing: boot-health needs root on the Fedora target")
+    complete = [t for t in tx.list_transactions(probe)
+                if json.loads((t / "journal.json").read_text(encoding="utf-8"))["status"] == "complete"]
+    latest = complete[-1] if complete else None
+    healthy = health.run_checks(probe.path("/"), log=print)
+    try:
+        state = json.loads(probe.read_file(health.STATE_PATH) or "{}")
+    except ValueError:
+        state = {}  # unreadable: start over from the current transaction
+    state, action = health.decide(state if isinstance(state, dict) else {},
+                                  latest.name if latest else None, healthy, args.max_failures)
+    tx.atomic_write(probe.path(health.STATE_PATH), json.dumps(state, sort_keys=True).encode(), 0o644)
+    print(f"boot {'healthy' if healthy else 'unhealthy'}: {action}"
+          + (f" ({state['failures']} of {args.max_failures})" if action == "counting" else ""))
+    if action != "rollback":
+        return 0 if healthy else 1
+    print(f"rolling back {latest.name}: it failed {args.max_failures} boots in a row")
+    try:
+        with tx.exclusive(probe):
+            tx.rollback(latest, probe, backend, log=lambda line: print(line, flush=True))
+    except tx.ApplyError as e:  # counted again from the next boot; no reboot loop
+        print(f"rollback failed: {e}", file=sys.stderr)
+        return 1
+    if args.reboot and live:
+        import subprocess
+        subprocess.run(["systemctl", "reboot"], check=False)
+    return 1
+
+
 def main(argv=None) -> int:
     try:
         return _main(argv)
@@ -105,6 +141,10 @@ def _main(argv) -> int:
                     help="only if the transaction still awaits `ushaos confirm` (the apply --confirm timer)")
     cf = sub.add_parser("confirm", help="keep a transaction applied with --confirm (default: latest)")
     cf.add_argument("transaction", nargs="?")
+    bh = sub.add_parser("boot-health", help="run the boot health checks; roll back a transaction "
+                        "that keeps failing boots (the ushaos-boot-health service)")
+    bh.add_argument("--max-failures", type=int, default=3, metavar="N")
+    bh.add_argument("--reboot", action="store_true", help="reboot after a rollback")
     rv = sub.add_parser("revert", help="undo every UshaOS transaction: back to plain Fedora")
     rv.add_argument("--yes", action="store_true")
     sw = sub.add_parser("switch", help="change profile: revert to plain Fedora, then apply PROFILE")
@@ -232,6 +272,9 @@ def _main(argv) -> int:
             j = json.loads((t / "journal.json").read_text(encoding="utf-8"))
             print(f"{t.name}  {j['status']:12} profile={j['profile']} steps={len(j['steps'])}")
         return 0
+
+    if args.cmd == "boot-health":
+        return _boot_health(args, probe, backend, live)
 
     if args.cmd in ("rollback", "confirm"):
         txs = tx.list_transactions(probe)
