@@ -12,7 +12,7 @@ marker=${XDG_CONFIG_HOME:-$HOME/.config}/ushaos/setup-done
 if [ "${1:-}" = --first-run ]; then
 	[ -d /run/initramfs/live ] && exit 0
 	[ -e "$marker" ] && exit 0
-	uid_min=$(awk '$1 == "UID_MIN" {print $2}' "${USHAOS_LOGIN_DEFS:-/etc/login.defs}" 2>/dev/null)
+	uid_min=$(sed -n 's/^UID_MIN[[:space:]]\{1,\}\([0-9]\{1,\}\).*/\1/p' "${USHAOS_LOGIN_DEFS:-/etc/login.defs}" 2>/dev/null)
 	[ "$(id -u)" -ge "${uid_min:-1000}" ] || exit 0
 	mkdir -p "${marker%/*}" && : >"$marker"
 fi
