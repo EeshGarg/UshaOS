@@ -62,5 +62,7 @@ Times were read from frames taken every 12 seconds, so an event can be up to 12 
 
 ## Sound
 
-The recordings contain sound. The founder's typed comment says a video was playing in the background. A private automatic
-transcript is kept with the archive; whether it contains the founder's own speech is for the founder to confirm.
+The main recording has sound until 11:16. After that its audio track is digital silence, so nothing said later
+was recorded. Before that, the sound is a video playing in the background, as the founder's typed comment says.
+A private automatic transcript is kept with the archive. No speech in it was identified as the founder's; the
+founder can confirm.
