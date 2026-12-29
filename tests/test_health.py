@@ -76,5 +76,44 @@ class BootHealthCliTests(unittest.TestCase):
         self.failing_check(False)
         self.assertEqual(run(*self.fx, "boot-health")[0], 0)
 
+    def add_check(self, kind, name, body, executable=True):
+        c = self.root / f"etc/ushaos/health/{kind}.d/{name}"
+        c.parent.mkdir(parents=True, exist_ok=True)
+        c.write_text(f"#!/bin/sh\n{body}\n", encoding="utf-8")
+        c.chmod(0o755 if executable else 0o644)
+
+    def test_only_required_executable_checks_decide_the_boot(self):
+        self.add_check("required", "10-passes", "exit 0")
+        self.add_check("required", "20-not-executable", "exit 1", executable=False)
+        self.add_check("wanted", "30-fails", "exit 1")
+        code, out = run(*self.fx, "boot-health")
+        self.assertEqual(code, 0, out)
+        self.assertIn("required 10-passes ok", out)
+        self.assertIn("wanted 30-fails warn", out)
+        self.assertNotIn("20-not-executable", out)
+        self.add_check("required", "40-fails", "exit 1")
+        code, out = run(*self.fx, "boot-health")
+        self.assertEqual(code, 1)
+        self.assertIn("required 40-fails FAIL", out)
+
+    def test_a_fixture_rollback_never_reboots_the_host(self):
+        from unittest import mock
+        self.assertEqual(run(*self.fx, "apply")[0], 0)
+        run(*self.fx, "boot-health")
+        self.assertEqual(run(*self.fx, "apply", "--enable", "lexe")[0], 0)
+        self.failing_check(True)
+        import subprocess
+        real, reboots = subprocess.run, []
+
+        def fake(cmd, *a, **kw):  # record a reboot instead of performing it
+            if "reboot" in cmd:
+                reboots.append(cmd)
+                return subprocess.CompletedProcess(cmd, 0)
+            return real(cmd, *a, **kw)
+        with mock.patch("subprocess.run", fake):
+            out = run(*self.fx, "boot-health", "--max-failures", "1", "--reboot")[1]
+        self.assertIn("rolling back", out)
+        self.assertEqual(reboots, [])
+
     def test_max_failures_must_be_positive(self):
         self.assertEqual(run(*self.fx, "boot-health", "--max-failures", "0")[0], 2)
