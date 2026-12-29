@@ -8,6 +8,9 @@
 #      health check verdict;
 #   4. with USHAOS_UPDATE_TEST=1: upgrade it from Fedora's mirrors, reboot and
 #      require the health check (including Chameleon convergence) to pass again.
+#   5. with USHAOS_BOOT_HEALTH_TEST=1 (ADR 0014): add a failing required check,
+#      apply a one-file transaction and reboot; boot-health must roll it back
+#      and reboot, and the next boot must find nothing new to blame.
 # Changes nothing on the host beyond its working directory.
 #
 #   tools/install-test.sh <iso> <workdir>
@@ -104,18 +107,47 @@ installed_pass() { # the current serial log shows an installed-system PASS under
 		[[ "$(grep -a "USHAOS-HEALTH: result" "$serial" | tail -1)" == *"result PASS"* ]]
 }
 
+login() { type_serial "" 2; type_serial ushaos 4; type_serial ushaos-test-only 8; }
+as_root() { # as_root <script>: run a script as root in the logged-in serial session
+	type_serial "echo $(printf '%s\n' "$1" | base64 -w0) | base64 -d > /tmp/step.sh; echo ushaos-test-only | sudo -S bash /tmp/step.sh" 5
+}
+boot_health_test() { # 5. A transaction that fails boots is rolled back (ADR 0014).
+	[ "${USHAOS_BOOT_HEALTH_TEST:-0}" = 1 ] || return 0
+	# Test-only drop-in: one failed boot is enough, and the verdicts go to the
+	# serial console. The os-release mode drift gives a one-file transaction.
+	login
+	as_root 'set -e
+d=/etc/ushaos/health/required.d; mkdir -p "$d" /etc/systemd/system/ushaos-boot-health.service.d
+printf "#!/bin/sh\nexit 1\n" >"$d/10-install-test"; chmod 755 "$d/10-install-test"
+printf "[Service]\nExecStart=\nExecStart=/usr/bin/ushaos boot-health --max-failures 1 --reboot\nStandardOutput=file:/dev/ttyS0\n" \
+	>/etc/systemd/system/ushaos-boot-health.service.d/install-test.conf
+systemctl daemon-reload
+echo "boot-health state: $(cat /var/lib/ushaos/boot-health.json)"
+chmod 600 /etc/os-release; ushaos apply --yes | tail -1
+echo "BH-""ARMED"; systemctl reboot'
+	wait_log "BH-ARMED" 300 || { tail -40 "$serial"; return 1; }
+	if ! wait_log "boot unhealthy: red" 1500; then tail -60 "$serial" | tr -d '\000'; echo "verdict: boot-health did not roll back"; return 1; fi
+	grep -a "boot unhealthy\|rolling back\|boot-health state" "$serial" | tr -d '\r'
+	sleep 30  # the serial getty starts after the second reboot
+	login
+	as_root 'echo "BH-""CHECK $(ushaos history | tail -1 | awk "{print \$2}") $(stat -c %a /etc/os-release)"'
+	wait_log "BH-CHECK " 120 || return 1
+	grep -aq "BH-CHECK rolled-back 600" "$serial" || { grep -a "BH-CHECK " "$serial"; echo "verdict: boot-health rollback incomplete"; return 1; }
+	echo "verdict: boot-health rolled back the failing transaction"
+}
+
 # 3. Installed boot: the disk alone.
 vm installed -boot c
 wait_log "USHAOS-HEALTH: result" 1200 || true
 health
 if ! installed_pass; then stop_vm; echo "verdict: installed system did not pass"; exit 1; fi
 echo "verdict: installed system PASS"
-[ "${USHAOS_UPDATE_TEST:-0}" = 1 ] || { stop_vm; exit 0; }
+if [ "${USHAOS_UPDATE_TEST:-0}" != 1 ]; then rc=0; boot_health_test || rc=1; stop_vm; exit "$rc"; fi
 
 # 4. Update the installed system from Fedora's mirrors, reboot, check again.
 # The health check includes Chameleon convergence: an update must not leave
 # UshaOS wanting changes.
-type_serial "" 2; type_serial ushaos 4; type_serial ushaos-test-only 8
+login
 type_serial "echo ushaos-test-only | sudo -S dnf -y upgrade --refresh > /tmp/upd.out 2>&1; rc=\$?; tail -25 /tmp/upd.out; echo \"UPDATE-\"\"DONE rc=\$rc\"" 5
 if ! wait_log "UPDATE-DONE rc=" 2400; then tail -60 "$serial"; stop_vm; exit 1; fi
 sed -n '/USHAOS-HEALTH: result/,$p' "$serial" | tr -d '\000' | tail -40
@@ -126,5 +158,6 @@ stop_vm
 vm updated -boot c
 wait_log "USHAOS-HEALTH: result" 1200 || true
 health
-stop_vm
-installed_pass && echo "verdict: updated system PASS" || { echo "verdict: updated system did not pass"; exit 1; }
+installed_pass || { stop_vm; echo "verdict: updated system did not pass"; exit 1; }
+echo "verdict: updated system PASS"
+rc=0; boot_health_test || rc=1; stop_vm; exit "$rc"
