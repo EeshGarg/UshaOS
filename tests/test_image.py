@@ -214,3 +214,57 @@ class StartLabelTests(unittest.TestCase):
         entry = (overlay / "etc/xdg/autostart/ushaos-start-label.desktop").read_text(encoding="utf-8")
         self.assertIn("Exec=/usr/libexec/ushaos/start-label", entry)
         self.assertIn('"usr/libexec/ushaos/start-label"', (overlay.parent.parent / "tools/image.py").read_text(encoding="utf-8"))
+
+
+@unittest.skipIf(os.name != "posix" or not shutil.which("sh"), "runs the Setup shell script")
+class SetupDialogTests(unittest.TestCase):
+    """UshaOS Setup with kdialog, pkexec and ushaos stubbed: what it asks the
+    privileged ushaos to do for each choice."""
+
+    STUBS = {
+        "kdialog": '''#!/bin/sh
+echo "kdialog $*" >>"$LOG"
+case "$*" in *--menu*) echo apps ;; *--checklist*) printf '%s\\n' $CHOSEN ;;
+*--yesno*) [ "$KEEP" = yes ] ;; esac''',
+        "pkexec": '''#!/bin/sh
+echo "pkexec $*" >>"$LOG"
+case "$*" in *" apply "*) echo "applied; transaction T1" ;; *" confirm T1"*) echo "kept T1" ;; esac''',
+        "ushaos": '''#!/bin/sh
+printf 'vm on\\nbrave off\\n\'''',
+    }
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.tmp)
+        for name, body in self.STUBS.items():
+            p = self.tmp / name
+            p.write_text(body + "\n", encoding="utf-8")
+            p.chmod(0o755)
+
+    def run_setup(self, edition, chosen, keep="yes"):
+        import subprocess
+        ed = self.tmp / "image-edition"
+        ed.write_text(f"profile={edition}\n", encoding="utf-8")
+        log = self.tmp / "log"
+        log.write_text("", encoding="utf-8")
+        env = dict(os.environ, PATH=f"{self.tmp}:{os.environ['PATH']}", LOG=str(log),
+                   CHOSEN=chosen, KEEP=keep, USHAOS_EDITION_FILE=str(ed))
+        subprocess.run(["sh", str(REPO / "image/overlay/usr/bin/ushaos-setup")], env=env, check=True)
+        return [line.removeprefix("pkexec ") for line in log.read_text().splitlines()
+                if line.startswith("pkexec ")]
+
+    def test_unticking_keeps_the_machines_edition(self):
+        self.assertEqual(self.run_setup("server", ""),
+                         ["/usr/bin/ushaos switch server --disable vm --yes"])
+
+    def test_server_changes_are_kept_only_when_confirmed(self):
+        self.assertEqual(self.run_setup("network", "vm brave", keep="yes"),
+                         ["/usr/bin/ushaos apply --enable brave --confirm 5 --yes",
+                          "/usr/bin/ushaos confirm T1"])
+        self.assertEqual(self.run_setup("absolute", "vm brave", keep="no"),
+                         ["/usr/bin/ushaos apply --enable brave --confirm 5 --yes",
+                          "/usr/bin/ushaos rollback T1 --if-unconfirmed --yes"])
+
+    def test_desktop_changes_apply_without_a_confirm_window(self):
+        self.assertEqual(self.run_setup("desktop", "vm brave"),
+                         ["/usr/bin/ushaos apply --enable brave --yes"])

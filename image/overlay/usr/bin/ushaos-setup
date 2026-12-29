@@ -29,6 +29,38 @@ $(tail -20 "$log")"
 	fi
 	rm -f "$log"
 }
+# Server editions (backlog 44, after VyOS commit-confirm): a change that cuts the
+# administrator off (a remote desktop over the network it just reconfigured)
+# undoes itself unless kept within the window. No countdown widget in kdialog,
+# so the dialog names the clock time instead.
+window=5  # minutes
+# The machine's own edition: unticking an app must not swap Server for Desktop.
+edition=$(sed -n 's/^profile=//p' "${USHAOS_EDITION_FILE:-/usr/lib/ushaos/image-edition}" 2>/dev/null)
+edition=${edition:-desktop}
+case $edition in
+	server|network|absolute) confirm_changes=yes ;; *) confirm_changes=no ;; esac
+apply_confirmed() {  # apply_confirmed <args...>: apply, then keep or undo
+	log=$(mktemp)
+	if ! pkexec /usr/bin/ushaos apply "$@" --confirm "$window" --yes >"$log" 2>&1; then
+		kdialog --title "$title" --error "Nothing was left half-done: every change is journaled.
+$(tail -20 "$log")"
+		rm -f "$log"; return
+	fi
+	t=$(sed -n 's/^applied; transaction //p' "$log"); rm -f "$log"
+	[ -n "$t" ] || return 0  # nothing needed applying
+	if kdialog --title "$title" --yes-label "Keep changes" --no-label "Undo now" --yesno \
+		"Keep these changes?
+
+If you do nothing, or lose access to this computer because of them, they are undone automatically at $(date -d "+$window min" +%H:%M)."; then
+		case $(pkexec /usr/bin/ushaos confirm "$t" 2>&1) in
+			"kept $t") kdialog --title "$title" --msgbox "Changes kept." ;;
+			*) kdialog --title "$title" --sorry "The time ran out, so the changes were already undone. Run Setup again to make them." ;;
+		esac
+	else
+		pkexec /usr/bin/ushaos rollback "$t" --if-unconfirmed --yes >/dev/null 2>&1
+		kdialog --title "$title" --msgbox "Changes undone."
+	fi
+}
 # Wide enough for the longest entry: the default menu cut the revert entry
 # short (screenshot, ISO 52037051225).
 action=$(kdialog --title "$title" --geometry 620x240 --menu "What would you like to do?" \
@@ -54,4 +86,6 @@ for f in $(printf '%s\n' "$features" | cut -d' ' -f1); do
 done
 [ -n "$enable$disable" ] || exit 0
 # shellcheck disable=SC2086  # word-split on purpose: names are [a-z0-9-]
-if [ -n "$disable" ]; then run switch desktop $enable $disable; else run apply $enable; fi
+if [ -n "$disable" ]; then run switch "$edition" $enable $disable
+elif [ "$confirm_changes" = yes ]; then apply_confirmed $enable
+else run apply $enable; fi
