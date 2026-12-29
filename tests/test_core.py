@@ -624,6 +624,20 @@ class RecoveryTests(Sandbox):
         with tx.exclusive(self.probe()):
             pass  # released after the holder exits
 
+    def test_a_waiting_change_queues_behind_the_running_one(self):
+        import threading
+        held = tx.exclusive(self.probe())
+        held.__enter__()
+        threading.Timer(0.6, held.__exit__, (None, None, None)).start()
+        lines = []
+        with tx.exclusive(self.probe(), wait=10, log=lines.append):
+            pass
+        self.assertTrue(lines and lines[0].startswith("waiting for another UshaOS change"), lines)
+        with tx.exclusive(self.probe()):
+            with self.assertRaisesRegex(tx.ApplyError, "still in progress after 0.3 s"):
+                with tx.exclusive(self.probe(), wait=0.3):
+                    pass
+
     def test_file_and_kde_on_same_file_rejected(self):
         m = self.write_manifest("a", '[[files]]\npath = "/etc/xdg/kdeglobals"\ncontent = ""\n'
                                      '[[kde]]\nfile = "kdeglobals"\ngroup = "KDE"\nkey = "k"\nvalue = "v"\n')

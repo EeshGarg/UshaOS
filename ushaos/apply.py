@@ -12,6 +12,7 @@ import contextlib
 import json
 import os
 import subprocess
+import sys
 import time
 from datetime import datetime, timezone
 from pathlib import Path
@@ -141,13 +142,17 @@ class FixtureBackend:
 
 
 @contextlib.contextmanager
-def exclusive(probe: Probe):
+def exclusive(probe: Probe, wait: float = 0, log=lambda line: None):
     """One apply/rollback at a time. OS-level locks vanish with the process,
-    so a crashed run never leaves a stale lock behind."""
+    so a crashed run never leaves a stale lock behind. With `wait`, a change
+    queues behind the running one for up to that many seconds instead of
+    failing (first human boot: two package jobs collided). The holder writes
+    what it is doing into the lock file, for the waiter and `ushaos status`."""
     path = probe.path(LOCK_PATH)
     path.parent.mkdir(parents=True, exist_ok=True)
     fh = open(path, "a+b")
-    try:
+
+    def take() -> bool:
         try:
             if os.name == "posix":
                 import fcntl
@@ -156,11 +161,45 @@ def exclusive(probe: Probe):
                 import msvcrt
                 fh.seek(0)
                 msvcrt.locking(fh.fileno(), msvcrt.LK_NBLCK, 1)
+            return True
         except OSError:
-            raise ApplyError("another UshaOS transaction is in progress") from None
+            return False
+    try:
+        deadline = time.monotonic() + wait
+        if not take():
+            if wait <= 0:
+                raise ApplyError("another UshaOS transaction is in progress")
+            log(f"waiting for another UshaOS change to finish: {holder(probe) or 'unknown'}")
+            while not take():
+                if time.monotonic() >= deadline:
+                    raise ApplyError(f"another UshaOS transaction is still in progress after {wait:g} s")
+                time.sleep(0.25)
+        if os.name == "posix":  # Windows locks byte 0 of the file, so it is left as is there
+            fh.seek(0)
+            fh.truncate()
+            fh.write(f"{os.getpid()} {_now()} {' '.join(sys.argv[1:])[:200]}\n".encode())
+            fh.flush()
         yield
     finally:
+        if os.name == "posix":
+            try:
+                fh.truncate(0)
+            except OSError:
+                pass
         fh.close()
+
+
+def holder(probe: Probe) -> str:
+    """Who holds the transaction lock, as the holder recorded it ("" if no one)."""
+    try:
+        text = probe.path(LOCK_PATH).read_text(encoding="utf-8", errors="replace").strip()
+    except OSError:
+        return ""
+    pid = text.split(" ", 1)[0]
+    # A holder killed outright leaves its line behind; only a live process holds the lock.
+    if os.name == "posix" and pid.isdigit() and not Path(f"/proc/{pid}").exists() and Path("/proc/self").exists():
+        return ""
+    return text
 
 
 def _now() -> str:

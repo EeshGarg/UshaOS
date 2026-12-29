@@ -254,10 +254,10 @@ printf 'vm on\\nbrave off\\n\'''',
                 if line.startswith("pkexec ")]
 
     def test_unticking_removes_only_that_feature_never_a_revert(self):
-        self.assertEqual(self.run_setup("desktop", ""), ["/usr/bin/ushaos apply --disable vm --yes"])
+        self.assertEqual(self.run_setup("desktop", ""), ["/usr/bin/ushaos --wait 3600 apply --disable vm --yes"])
         self.assertEqual(self.run_setup("server", "brave"),
-                         ["/usr/bin/ushaos apply --enable brave --disable vm --confirm 5 --yes",
-                          "/usr/bin/ushaos confirm T1"])
+                         ["/usr/bin/ushaos --wait 3600 apply --enable brave --disable vm --confirm 5 --yes",
+                          "/usr/bin/ushaos --wait 3600 confirm T1"])
 
     def test_first_run_waits_for_a_real_user_session(self):
         defs = self.tmp / "login.defs"
@@ -273,12 +273,12 @@ printf 'vm on\\nbrave off\\n\'''',
 
     def test_server_changes_are_kept_only_when_confirmed(self):
         self.assertEqual(self.run_setup("network", "vm brave", keep="yes"),
-                         ["/usr/bin/ushaos apply --enable brave --confirm 5 --yes",
-                          "/usr/bin/ushaos confirm T1"])
+                         ["/usr/bin/ushaos --wait 3600 apply --enable brave --confirm 5 --yes",
+                          "/usr/bin/ushaos --wait 3600 confirm T1"])
         self.assertEqual(self.run_setup("absolute", "vm brave", keep="no"),
-                         ["/usr/bin/ushaos apply --enable brave --confirm 5 --yes",
-                          "/usr/bin/ushaos rollback T1 --if-unconfirmed --yes"])
+                         ["/usr/bin/ushaos --wait 3600 apply --enable brave --confirm 5 --yes",
+                          "/usr/bin/ushaos --wait 3600 rollback T1 --if-unconfirmed --yes"])
 
     def test_desktop_changes_apply_without_a_confirm_window(self):
         self.assertEqual(self.run_setup("desktop", "vm brave"),
-                         ["/usr/bin/ushaos apply --enable brave --yes"])
+                         ["/usr/bin/ushaos --wait 3600 apply --enable brave --yes"])

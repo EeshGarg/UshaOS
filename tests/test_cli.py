@@ -159,6 +159,20 @@ class CliTests(unittest.TestCase):
         self.assertEqual(run(*self.fx, "apply")[0], 0)
         self.assertEqual(run(*self.fx, "rollback", "no-such-tx")[0], 1)
 
+    def test_status_names_the_running_change_and_an_interrupted_one(self):
+        from ushaos import apply as tx
+        from ushaos.probe import FixtureProbe
+        self.assertEqual(run(*self.fx, "status"), (0, "idle\n"))
+        probe = FixtureProbe(self.tmp / "fx" / "state.json", self.tmp / "fx" / "root")
+        self.assertEqual(run(*self.fx, "apply", "--yes")[0], 0)
+        t = tx.list_transactions(probe)[-1]
+        j = json.loads((t / "journal.json").read_text())
+        j["status"] = "running"  # as a run killed midway leaves it
+        (t / "journal.json").write_text(json.dumps(j))
+        code, out = run(*self.fx, "status")
+        self.assertIn(f"interrupted {t.name}", out)
+        self.assertIn(f"ushaos rollback {t.name}", out)
+
     def test_lock_excludes_another_process(self):
         import subprocess
         holder = (

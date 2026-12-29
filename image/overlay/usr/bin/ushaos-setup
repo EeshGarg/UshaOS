@@ -30,8 +30,8 @@ label() { case $1 in
 # notice nothing shows until the end, and a `dnf` run meanwhile just waits on
 # the lock (owner's Hyper-V test, 2026-12-29).
 working() { kdialog --title "$title" --passivepopup "Working on your changes. Downloads can take several minutes; other installs wait until this finishes. A window opens when it is done." 20 & }
-failed() {  # failed <exit code> <log>: ushaos exits 4 when it could not undo a failed change
-	if [ "$1" = 4 ]; then
+failed() {  # failed <exit code> <log>: ushaos exits 5 when it could not undo a failed change
+	if [ "$1" = 5 ]; then
 		kdialog --title "$title" --error "That did not work, and it could not be fully undone. The details below say how to finish undoing it.
 $(tail -20 "$2")"
 	else
@@ -42,7 +42,7 @@ $(tail -20 "$2")"
 run() {  # run <args...>: privileged ushaos, then show what happened
 	working
 	log=$(mktemp)
-	if pkexec /usr/bin/ushaos "$@" --yes >"$log" 2>&1; then
+	if pkexec /usr/bin/ushaos --wait 3600 "$@" --yes >"$log" 2>&1; then
 		kdialog --title "$title" --textbox "$log" 700 450
 	else
 		failed $? "$log"
@@ -62,7 +62,7 @@ case $edition in
 apply_confirmed() {  # apply_confirmed <args...>: apply, then keep or undo
 	working
 	log=$(mktemp)
-	pkexec /usr/bin/ushaos apply "$@" --confirm "$window" --yes >"$log" 2>&1
+	pkexec /usr/bin/ushaos --wait 3600 apply "$@" --confirm "$window" --yes >"$log" 2>&1
 	rc=$?
 	if [ "$rc" != 0 ]; then
 		failed "$rc" "$log"
@@ -74,12 +74,12 @@ apply_confirmed() {  # apply_confirmed <args...>: apply, then keep or undo
 		"Keep these changes?
 
 If you do nothing, or lose access to this computer because of them, they are undone automatically at $(date -d "+$window min" +%H:%M)."; then
-		case $(pkexec /usr/bin/ushaos confirm "$t" 2>&1) in
+		case $(pkexec /usr/bin/ushaos --wait 3600 confirm "$t" 2>&1) in
 			"kept $t") kdialog --title "$title" --msgbox "Changes kept." ;;
 			*) kdialog --title "$title" --sorry "The time ran out, so the changes were already undone. Run Setup again to make them." ;;
 		esac
 	else
-		pkexec /usr/bin/ushaos rollback "$t" --if-unconfirmed --yes >/dev/null 2>&1
+		pkexec /usr/bin/ushaos --wait 3600 rollback "$t" --if-unconfirmed --yes >/dev/null 2>&1
 		kdialog --title "$title" --msgbox "Changes undone."
 	fi
 }

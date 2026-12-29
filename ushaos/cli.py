@@ -75,7 +75,7 @@ def _boot_health(args, probe, backend, live: bool) -> int:
         return 0 if healthy else 1
     print(f"rolling back {latest.name}: it failed {args.max_failures} boots in a row")
     try:
-        with tx.exclusive(probe):
+        with tx.exclusive(probe, args.wait, log=lambda line: print(line, flush=True)):
             tx.rollback(latest, probe, backend, log=lambda line: print(line, flush=True))
     except tx.ApplyError as e:  # counted again from the next boot; no reboot loop
         print(f"rollback failed: {e}", file=sys.stderr)
@@ -103,7 +103,10 @@ def _main(argv) -> int:
     ap.add_argument("--no-hardware", action="store_true",
                     help="plan for no particular machine (image builds); hardware-conditional "
                          "packages are left to the first plan on the real machine")
+    ap.add_argument("--wait", type=float, default=0, metavar="SECONDS",
+                    help="queue behind a running UshaOS change for up to SECONDS instead of failing")
     sub = ap.add_subparsers(dest="cmd", required=True)
+    sub.add_parser("status", help="what UshaOS is doing now (read-only)")
     sub.add_parser("profiles", help="list available profiles")
     sub.add_parser("hardware", help="show discovered capabilities")
     dv = sub.add_parser("devices", help="PCI and Hyper-V devices, their kernel drivers, and the ones without one")
@@ -254,7 +257,7 @@ def _main(argv) -> int:
             if not p.actions:
                 return 0
             _guard_live(args, live)
-            with tx.exclusive(probe):
+            with tx.exclusive(probe, args.wait, log=lambda line: print(line, flush=True)):
                 try:
                     path = tx.apply(p, probe, backend)
                 except Exception as e:
@@ -269,7 +272,7 @@ def _main(argv) -> int:
                     except Exception as undo:
                         print(f"could not undo it ({undo}); run `ushaos rollback {failed.name}`",
                               file=sys.stderr)
-                        return 4  # distinct: the system is NOT back where it was
+                        return 5  # distinct: the system is NOT back where it was
                     print(f"undone: transaction {failed.name} rolled back; nothing changed", file=sys.stderr)
                     return 1
                 if args.confirm is not None:
@@ -286,6 +289,25 @@ def _main(argv) -> int:
                       "\nnote: the feature's software source was removed, so these get no updates from it")
             if args.confirm is not None:
                 print(f"run `ushaos confirm` within {args.confirm} min to keep it; otherwise: {cmd}")
+        return 0
+
+    if args.cmd == "status":
+        running = [t for t in tx.list_transactions(probe)
+                   if json.loads((t / "journal.json").read_text(encoding="utf-8"))["status"]
+                   in ("running", "rolling-back")]
+        who = tx.holder(probe)
+        if not who and not running:
+            print("idle")
+        for t in running:
+            j = json.loads((t / "journal.json").read_text(encoding="utf-8"))
+            done = sum(1 for s in j["steps"] if s.get("done"))
+            if who:
+                print(f"{j['status']} {t.name}: {done} of {len(j['steps'])} steps done so far")
+            else:  # nobody holds the lock: the run was interrupted
+                print(f"interrupted {t.name} ({j['status']}, {done} of {len(j['steps'])} steps): "
+                      f"run `ushaos rollback {t.name}` to undo it")
+        if who:
+            print(f"busy: {who}")
         return 0
 
     if args.cmd == "history" and args.transaction:
@@ -333,7 +355,7 @@ def _main(argv) -> int:
             print(f"{target.name} was confirmed; nothing to roll back")
             return 0
         _guard_live(args, live)
-        with tx.exclusive(probe):
+        with tx.exclusive(probe, args.wait, log=lambda line: print(line, flush=True)):
             tx.rollback(target, probe, backend, log=lambda line: print(line, flush=True))
         return 0
 
@@ -351,7 +373,7 @@ def _main(argv) -> int:
             print(planner.summary(first))
             return 3
         _guard_live(args, live)
-        with tx.exclusive(probe):
+        with tx.exclusive(probe, args.wait, log=lambda line: print(line, flush=True)):
             # Interrupted after this point, the system is plain Fedora: safe, and
             # running switch again finishes the change.
             tx.revert(probe, backend, log=lambda line: print(line, flush=True))
@@ -366,7 +388,7 @@ def _main(argv) -> int:
 
     if args.cmd == "revert":
         _guard_live(args, live)
-        with tx.exclusive(probe):
+        with tx.exclusive(probe, args.wait, log=lambda line: print(line, flush=True)):
             done = tx.revert(probe, backend, log=lambda line: print(line, flush=True))
         print("reverted to plain Fedora" if done else "nothing to revert")
         return 0
