@@ -5,7 +5,7 @@ machine details that stay out of this public repository.
 
 Make storage, compute, organization, preservation, retrieval and
 interoperability native to UshaOS, across the user's lifetime. Areas: a Usha
-Storage Manager built on KDE and Linux tools; native integration of the Usha compression engine
+Storage Manager built on KDE and Linux tools; native integration of the Usha compression engine, Patent Purge
 (Dolphin actions: estimate, compress losslessly, verify, restore, find
 duplicates); transparent filesystem compression with per-edition policies;
 open, offline-recoverable archives browsable in Dolphin; format-aware handling;

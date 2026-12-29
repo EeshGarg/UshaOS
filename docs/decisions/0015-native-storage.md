@@ -15,7 +15,7 @@ Fedora and KDE already ship mature tools for much of this.
   Filelight, Dolphin service menus, UDisks2, smartmontools, btrfs-progs,
   snapper, KDE Connect, Baloo and restic or borg or kopia.
 - **Ownership is fixed by the owner.**
-  - The compression engine, an internal Usha project, owns compression and
+  - The compression engine (Patent Purge, an internal Usha project whose repository is private), owns compression and
     archival intelligence. UshaOS does not fork or copy it. It uses a
     versioned JSON provider interface (D-Bus later if needed).
   - MrManager owns scheduling and resource coordination. MrLAN owns machine
