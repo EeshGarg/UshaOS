@@ -865,6 +865,31 @@ class FeatureRemovalTests(Sandbox):
         self.run_plan(self.build(disable={"app"}))
         self.assertFalse({"gpg-pubkey-abc-1", "libappx", "appx"} & self.packages())
 
+    def test_deps_of_an_install_shared_with_the_profile_stay(self):
+        class DesktopBackend(tx.FixtureBackend):  # one install for the desktop and the app together
+            def install(self, pkgs):
+                extra = {"udisks2", "btrfs-progs"} if "libother" in pkgs else set()
+                super().install(set(pkgs) | extra)
+        probe = self.probe()
+        tx.apply(self.build(enable={"app", "other"}), probe, DesktopBackend(probe, self.state))
+        self.run_plan(self.build(disable={"app"}))
+        self.assertTrue({"udisks2", "btrfs-progs", "libother"} <= self.packages())
+        self.assertFalse({"appx", "flatpak:org.x.App"} & self.packages())
+
+    def test_undoing_a_removed_signing_key_does_not_ask_dnf_for_it(self):
+        class KeyBackend(tx.FixtureBackend):
+            def install(self, pkgs):
+                if any(p.startswith("gpg-pubkey-") for p in pkgs):
+                    raise tx.ApplyError("dnf install failed with exit code 1")
+                super().install(set(pkgs) | ({"gpg-pubkey-abc-1"} if "appx" in pkgs else set()))
+        probe = self.probe()
+        tx.apply(self.build(enable={"app"}), probe, KeyBackend(probe, self.state))
+        probe = self.probe()
+        t = tx.apply(self.build(disable={"app"}), probe, KeyBackend(probe, self.state))
+        probe = self.probe()
+        tx.rollback(t, probe, KeyBackend(probe, self.state))
+        self.assertIn("appx", self.packages())
+
     def test_a_default_feature_turned_off_stays_off(self):
         prof = load_profile(self.write_manifest("d", self.BODY + '[features]\nenable = ["other"]\n'), "d")
         probe = self.probe()

@@ -431,7 +431,9 @@ def rollback(tx: Path, probe: Probe, backend, log=lambda line: None, ignore: set
                 log(done[-1])
         elif op == "remove":
             removed = step.get("removed", step["packages"])
-            if pkgs := sorted(set(removed) - installed):
+            # Signing keys are not installable by name: dnf imports them again
+            # from the restored repository file when its packages come back.
+            if pkgs := sorted(p for p in set(removed) - installed if not p.startswith("gpg-pubkey-")):
                 backend.install(pkgs)
             installed = probe.installed_packages()
         elif op in ("file", "kde", "delete"):

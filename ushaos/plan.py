@@ -246,10 +246,14 @@ def build(profile: Profile, probe: Probe, enable: set[str] = frozenset(),
     if to_remove:
         plan.actions.append({"op": "remove", "packages": to_remove})
     owned, installs, first_write = _ushaos_history(probe) if dropped else (set(), [], {})
-    # With each package the feature asked for go the dependencies and signing
-    # keys its install pulled in; Flatpak runtimes stay (other apps may use them).
+    # The dependencies and signing keys an install pulled in go too, but only
+    # from an install that asked for nothing but this feature's packages: one
+    # shared with the rest of the profile pulled in the whole desktop's
+    # dependencies (real dnf, vmsmoke 2026-12-29: unticking VSCodium took udisks2,
+    # btrfs-progs and ~190 more). Flatpak runtimes stay (other apps may use them).
+    feature_only = set(drop_pkgs)
     for requested, added in installs:
-        if set(requested) & drop_pkgs:
+        if requested and set(requested) <= feature_only:
             drop_pkgs.update(p for p in added if not p.startswith(FLATPAK))
     leaving = sorted((drop_pkgs - desired) & installed & owned)
     if leaving:
