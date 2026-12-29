@@ -11,11 +11,11 @@ physical hardware verified, human verified, blocked. A status is never raised be
 | 2 | Setup opened over the language page (05:24 to 05:50), then asked for the root password and failed (06:12) | Its first-run autostart also fired in the first-time-setup session, which runs as a system account before any person or administrator exists | e4333a9, 70b4b2b: first run waits for an account with uid >= UID_MIN (backlog 50) | automated test passed |
 | 3 | `sudo dnf update` waited on Setup's Brave install (08:50) | Setup and Discover/dnf compete for the package lock with no coordination; Setup gave no sign of what it was doing | 6a79548: Setup announces its work. The coordinator that queues UshaOS's package work is backlog 53 | partly fixed (6a79548 VM verified: boots pass) |
 | 4 | The Server edition became Desktop after a Setup change (16:18) | Setup always switched to `desktop` | 3236c72: Setup keeps the machine's edition (before this build was booted, after its source) | automated test passed |
-| 5 | Devices and Drivers was empty: "no PCI devices found" (22:48) | Hyper-V Gen 2 devices are on VMBus, not PCI | VMBus listing (backlog 52) | in progress |
+| 5 | Devices and Drivers was empty: "no PCI devices found" (22:48) | Hyper-V Gen 2 devices are on VMBus, not PCI | 2238655: VMBus devices with their drivers (backlog 52) | automated test passed (Linux); not run on Hyper-V |
 | 6 | Virtual Machine Manager seemed not to open | Unknown; no event in the recording index | needs the guest journal or the founder's notes (backlog 51) | proposed |
-| 7 | Lexe Builder opened a GTK-style folder window on KDE (16:02) | Not yet investigated; likely the file chooser portal or toolkit used by .LEXE | backlog 54 | proposed |
+| 7 | Lexe Builder opened a GTK-style folder window on KDE (16:02) | GTK 3's native chooser uses the KDE portal only with GTK_USE_PORTAL=1 (source-read) | 74b3ea2: the launcher sets it (backlog 54); .LEXE upstream changes proposed | implemented |
 | 8 | Shutdown after installation waited on a Plasma service, at least 12 s (04:40) | Not yet investigated | backlog 55 | proposed |
-| 9 | Installation took far too long: the founder's largest complaint | Not measured: no per-stage timing exists | instrument the installer, then optimize (backlog 56) | proposed |
+| 9 | Installation took far too long: the founder's largest complaint | Not measured yet | a335e0e, f08f15a: the install test times every stage; candidates in INSTALL_PERFORMANCE.md (backlog 56) | implemented (instrumentation); no measurement yet |
 | 10 | No sound device (12:24) | The VM had no audio device (Hyper-V Gen 2 offers none by default): environment, not UshaOS | none; documented in HARDWARE-ENVIRONMENT.md | not a defect |
 | 11 | A shared link first showed "This Link No Longer Works" on the host (29:12) | Host side, outside UshaOS | none | not a UshaOS defect |
 
