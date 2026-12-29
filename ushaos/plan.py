@@ -32,6 +32,7 @@ class Plan:
     released: list[str] = field(default_factory=list)
     managed: list[str] = field(default_factory=list)  # desired packages; not part of the plan id
     features: list[str] = field(default_factory=list)
+    disabled: list[str] = field(default_factory=list)  # profile defaults the user turned off
 
     @property
     def id(self) -> str:
@@ -131,11 +132,14 @@ def _unmanageable(probe: Probe, path: str) -> str | None:
     return None
 
 
-def _ushaos_history(probe: Probe) -> tuple[set[str], dict[str, dict]]:
-    """What UshaOS itself did, from the journals of transactions still in effect:
-    the packages its installs added, and the first write of each path together
-    with its transaction (that step's backup holds the file as it was before)."""
-    added, first = set(), {}
+def _ushaos_history(probe: Probe) -> tuple[set[str], list[tuple[list, list]], dict[str, dict]]:
+    """What UshaOS itself did, replayed in order from the journals of the
+    transactions still in effect: the packages it added and has not removed
+    since, each install's request with its real delta, and the first write of
+    each path since UshaOS last deleted it (that step's backup holds the file
+    as it was before UshaOS). A package or file the user brings back after
+    UshaOS removed it is the user's again."""
+    owned, installs, first = set(), [], {}
     d = probe.path(TX_DIR)
     for t in sorted(d.iterdir()) if d.is_dir() else []:
         try:
@@ -145,11 +149,17 @@ def _ushaos_history(probe: Probe) -> tuple[set[str], dict[str, dict]]:
         if j.get("status") in ("rolled-back", "rolling-back"):
             continue
         for s in j.get("steps", []):
-            if s.get("op") == "install":
-                added.update(s.get("added", []))
-            elif s.get("op") == "file" and s.get("path") not in first:
+            op = s.get("op")
+            if op in ("install", "remove"):
+                if op == "install":
+                    owned.update(s.get("added", []))
+                    installs.append((s.get("packages", []), s.get("added", [])))
+                owned.difference_update(s.get("removed", []))
+            elif op == "delete":
+                first.pop(s.get("path"), None)
+            elif op == "file" and s.get("path") not in first:
                 first[s["path"]] = {**s, "tx": t}
-    return added, first
+    return owned, installs, first
 
 
 def _drop_feature_files(probe: Probe, paths: set[str], first: dict[str, dict], plan: Plan) -> None:
@@ -183,10 +193,13 @@ def build(profile: Profile, probe: Probe, enable: set[str] = frozenset(),
     hw = capabilities(probe.hardware_raw()) if hardware else []
     prev = _previous_state(probe)
     # Features persist across runs once enabled, until explicitly disabled.
-    features = (set(profile.features) | set(prev.get("features", [])) | set(enable)) - set(disable)
+    # A profile default the user turned off stays off (Server's `vm`, unticked).
+    disabled = (set(prev.get("disabled_features", [])) | set(disable)) - set(enable)
+    features = ((set(profile.features) - disabled) | set(prev.get("features", [])) | set(enable)) - set(disable)
     caps = sorted(set(hw) | {f"feature.{f}" for f in features})
     plan = Plan(profile.id, list(profile.layers), caps, compatibility(profile, probe))
     plan.features = sorted(features)
+    plan.disabled = sorted(disabled & set(profile.features))
     # A misspelt feature would otherwise be remembered and silently do nothing.
     known = set(FEATURE_REQUIRES) | {c.capability[len("feature."):] for c in profile.conditionals
                                      if c.capability.startswith("feature.")}
@@ -232,8 +245,14 @@ def build(profile: Profile, probe: Probe, enable: set[str] = frozenset(),
     to_remove = sorted(profile.remove & installed)
     if to_remove:
         plan.actions.append({"op": "remove", "packages": to_remove})
-    added_by_us, first_write = _ushaos_history(probe) if dropped else (set(), {})
-    if leaving := sorted((drop_pkgs - desired) & installed & added_by_us):
+    owned, installs, first_write = _ushaos_history(probe) if dropped else (set(), [], {})
+    # With each package the feature asked for go the dependencies and signing
+    # keys its install pulled in; Flatpak runtimes stay (other apps may use them).
+    for requested, added in installs:
+        if set(requested) & drop_pkgs:
+            drop_pkgs.update(p for p in added if not p.startswith(FLATPAK))
+    leaving = sorted((drop_pkgs - desired) & installed & owned)
+    if leaving:
         # dnf would also remove whatever depends on them; apply removes only
         # the ones nothing else needs and keeps (and reports) the rest.
         plan.actions.append({"op": "remove", "packages": leaving, "unneeded_only": True})
@@ -291,9 +310,10 @@ def build(profile: Profile, probe: Probe, enable: set[str] = frozenset(),
     # longer wants are reported, never silently removed.
     if prev:
         managed = set(prev.get("managed_packages", []))
-        plan.released = sorted((managed - desired) & installed)
+        plan.released = sorted((managed - desired) & installed - set(leaving))
     # A feature change with no package/file effect must still be recorded.
-    if prev and sorted(prev.get("features", [])) != plan.features and not plan.actions:
+    if prev and (sorted(prev.get("features", [])) != plan.features
+                 or sorted(prev.get("disabled_features", [])) != plan.disabled) and not plan.actions:
         plan.actions.append({"op": "state"})
     return plan
 

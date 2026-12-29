@@ -105,7 +105,17 @@ class DnfBackend:
             return subprocess.run(["rpm", "-e", "--test", *names], check=False,
                                   capture_output=True).returncode == 0
         if rpms and not free(rpms):
-            rpms = [p for p in rpms if free([p])]
+            # Grow the removable set: packages free on their own first, then any
+            # that becomes free together with them (a dependency of one of them).
+            ok = [p for p in rpms if free([p])]
+            grown = True
+            while grown:
+                grown = False
+                for p in [p for p in rpms if p not in ok]:
+                    if free([*ok, p]):
+                        ok.append(p)
+                        grown = True
+            rpms = ok
         if go := [f"flatpak:{f}" for f in flat] + rpms:
             self.remove(go)
 
@@ -199,7 +209,7 @@ def apply(plan: Plan, probe: Probe, backend) -> Path:
             if a is None:  # finally record state; journaled like any file so rollback restores it
                 a = {"op": "file", "path": STATE_PATH, "mode": "0644", "content": json.dumps(
                     {"profile": plan.profile, "plan_id": plan.id, "managed_packages": plan.managed,
-                     "features": plan.features},
+                     "features": plan.features, "disabled_features": plan.disabled},
                     indent=2, sort_keys=True)}
             op = a["op"]
             if op in ("install", "remove"):
@@ -259,13 +269,18 @@ def revert(probe: Probe, backend, log=lambda line: None) -> list[str]:
     already rolled back, newest first. Each undo keeps rollback's guards (it
     refuses if packages changed since), and an interrupted revert is simply
     run again: finished transactions are skipped, a half-undone one resumes."""
-    done = []
+    done, ours = [], set()
     for t in reversed(list_transactions(probe)):
         status = json.loads((t / "journal.json").read_text(encoding="utf-8"))["status"]
         if status == "rolled-back":
             continue
         log(f"reverting {t.name}")
-        done += rollback(t, probe, backend, log)
+        before = probe.installed_packages()
+        done += rollback(t, probe, backend, log, ignore=ours)
+        # Undoing a newer transaction (a disabled feature reinstalled) changes
+        # packages the older ones recorded: those changes are revert's own,
+        # not the user's, so they do not block the older undo.
+        ours |= before ^ probe.installed_packages()
     return done
 
 
@@ -316,7 +331,7 @@ def unconfirmed(tx: Path) -> bool:
     return (tx / UNCONFIRMED).exists()
 
 
-def rollback(tx: Path, probe: Probe, backend, log=lambda line: None) -> list[str]:
+def rollback(tx: Path, probe: Probe, backend, log=lambda line: None, ignore: set[str] = frozenset()) -> list[str]:
     journal = json.loads((tx / "journal.json").read_text(encoding="utf-8"))
     if journal["status"] == "rolled-back":
         raise ApplyError("transaction already rolled back")
@@ -327,7 +342,7 @@ def rollback(tx: Path, probe: Probe, backend, log=lambda line: None) -> list[str
     # from its own journal instead of failing the "nothing changed since" check.
     resuming = journal["status"] == "rolling-back"
     if (not resuming and pkg_steps and "packages_after" in journal
-            and set(journal["packages_after"]) != installed):
+            and (set(journal["packages_after"]) ^ installed) - set(ignore)):
         # Something else changed the package set since: undoing this
         # transaction could take the user's newer software with it.
         raise ApplyError("installed packages changed since this transaction; "

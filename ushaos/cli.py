@@ -269,7 +269,7 @@ def _main(argv) -> int:
                     except Exception as undo:
                         print(f"could not undo it ({undo}); run `ushaos rollback {failed.name}`",
                               file=sys.stderr)
-                        return 1
+                        return 4  # distinct: the system is NOT back where it was
                     print(f"undone: transaction {failed.name} rolled back; nothing changed", file=sys.stderr)
                     return 1
                 if args.confirm is not None:
@@ -282,7 +282,8 @@ def _main(argv) -> int:
             print(f"applied; transaction {path.name}")
             steps = json.loads((path / "journal.json").read_text(encoding="utf-8"))["steps"]
             if kept := sorted({k for s in steps for k in s.get("kept", [])}):
-                print(f"kept, still needed by other software: {' '.join(kept)}")
+                print(f"kept, still needed by other software: {' '.join(kept)}"
+                      "\nnote: the feature's software source was removed, so these get no updates from it")
             if args.confirm is not None:
                 print(f"run `ushaos confirm` within {args.confirm} min to keep it; otherwise: {cmd}")
         return 0

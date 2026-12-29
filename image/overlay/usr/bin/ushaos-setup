@@ -30,14 +30,22 @@ label() { case $1 in
 # notice nothing shows until the end, and a `dnf` run meanwhile just waits on
 # the lock (owner's Hyper-V test, 2026-12-29).
 working() { kdialog --title "$title" --passivepopup "Working on your changes. Downloads can take several minutes; other installs wait until this finishes. A window opens when it is done." 20 & }
+failed() {  # failed <exit code> <log>: ushaos exits 4 when it could not undo a failed change
+	if [ "$1" = 4 ]; then
+		kdialog --title "$title" --error "That did not work, and it could not be fully undone. The details below say how to finish undoing it.
+$(tail -20 "$2")"
+	else
+		kdialog --title "$title" --error "That did not work. Anything already changed has been put back.
+$(tail -20 "$2")"
+	fi
+}
 run() {  # run <args...>: privileged ushaos, then show what happened
 	working
 	log=$(mktemp)
 	if pkexec /usr/bin/ushaos "$@" --yes >"$log" 2>&1; then
 		kdialog --title "$title" --textbox "$log" 700 450
 	else
-		kdialog --title "$title" --error "That did not work, so whatever part of it was done has been undone.
-$(tail -20 "$log")"
+		failed $? "$log"
 	fi
 	rm -f "$log"
 }
@@ -54,9 +62,10 @@ case $edition in
 apply_confirmed() {  # apply_confirmed <args...>: apply, then keep or undo
 	working
 	log=$(mktemp)
-	if ! pkexec /usr/bin/ushaos apply "$@" --confirm "$window" --yes >"$log" 2>&1; then
-		kdialog --title "$title" --error "That did not work, so whatever part of it was done has been undone.
-$(tail -20 "$log")"
+	pkexec /usr/bin/ushaos apply "$@" --confirm "$window" --yes >"$log" 2>&1
+	rc=$?
+	if [ "$rc" != 0 ]; then
+		failed "$rc" "$log"
 		rm -f "$log"; return
 	fi
 	t=$(sed -n 's/^applied; transaction //p' "$log"); rm -f "$log"

@@ -829,6 +829,57 @@ class FeatureRemovalTests(Sandbox):
         self.assertEqual([s.get("kept") for s in steps if s["op"] == "remove"], [["appx"]])
         self.assertEqual(self.build().actions, [], "a kept package is not retried")
 
+    def test_a_package_the_user_reinstalls_after_a_disable_is_theirs(self):
+        self.run_plan(self.build(enable={"app"}))
+        self.run_plan(self.build(disable={"app"}))
+        data = json.loads(self.state.read_text())
+        data["packages"].append("appx")  # the user's own `dnf install appx`
+        self.state.write_text(json.dumps(data))
+        (self.root / "etc" / "ushaos-app.conf").write_bytes(b"mine\n")
+        self.run_plan(self.build(enable={"app"}))
+        self.run_plan(self.build(disable={"app"}))
+        self.assertIn("appx", self.packages())
+        self.assertEqual((self.root / "etc" / "ushaos-app.conf").read_bytes(), b"mine\n")
+
+    def test_dependencies_and_signing_keys_the_feature_pulled_in_go_with_it(self):
+        class KeyBackend(tx.FixtureBackend):
+            def install(self, pkgs):
+                extra = {"gpg-pubkey-abc-1", "libappx"} if "appx" in pkgs else set()
+                super().install(set(pkgs) | extra)
+        probe = self.probe()
+        tx.apply(self.build(enable={"app"}), probe, KeyBackend(probe, self.state))
+        self.run_plan(self.build(disable={"app"}))
+        self.assertFalse({"gpg-pubkey-abc-1", "libappx", "appx"} & self.packages())
+
+    def test_a_default_feature_turned_off_stays_off(self):
+        prof = load_profile(self.write_manifest("d", self.BODY + '[features]\nenable = ["other"]\n'), "d")
+        probe = self.probe()
+        tx.apply(planner.build(prof, probe, hardware=False), probe, tx.FixtureBackend(probe, self.state))
+        probe = self.probe()
+        tx.apply(planner.build(prof, probe, disable={"other"}, hardware=False), probe,
+                 tx.FixtureBackend(probe, self.state))
+        again = planner.build(prof, self.probe(), hardware=False)
+        self.assertNotIn("other", again.features)
+        self.assertEqual(again.actions, [], "re-plan after turning a default off must be empty")
+        self.assertNotIn("libother", self.packages())
+        back = planner.build(prof, self.probe(), enable={"other"}, hardware=False)
+        self.assertIn("other", back.features)
+
+    def test_revert_after_a_disable_reaches_plain_fedora(self):
+        original = self.packages()
+        self.run_plan(self.build(enable={"app"}))
+        self.run_plan(self.build(disable={"app"}))
+        real_install = tx.FixtureBackend.install
+
+        def different_deps(backend, pkgs):  # reinstalling pulls a newer dependency set
+            real_install(backend, set(pkgs) | ({"libnew"} if "appx" in pkgs else set()))
+        with mock.patch.object(tx.FixtureBackend, "install", different_deps):
+            probe = self.probe()
+            tx.revert(probe, tx.FixtureBackend(probe, self.state))
+        self.assertEqual(self.packages(), original)
+        self.assertFalse((self.root / "etc" / "ushaos-app.conf").exists())
+        self.assertEqual((self.root / "etc" / "fedora-owned.conf").read_bytes(), b"fedora original\n")
+
     def test_a_failed_change_is_undone_by_the_cli(self):
         from ushaos.cli import main
         self.run_plan(self.build(enable={"app"}))
