@@ -20,7 +20,12 @@ label() { case $1 in
 	lexe) echo ".LEXE app runtime prerequisites" ;;
 	auto-updates) echo "Automatic updates (restarts 03:30-04:00, only when needed)" ;;
 	*) echo "$1" ;; esac; }
+# Installs can take minutes (Brave and Flathub apps download first). Without a
+# notice nothing shows until the end, and a `dnf` run meanwhile just waits on
+# the lock (owner's Hyper-V test, 2026-12-29).
+working() { kdialog --title "$title" --passivepopup "Working on your changes. Downloads can take several minutes; other installs wait until this finishes. A window opens when it is done." 20 & }
 run() {  # run <args...>: privileged ushaos, then show what happened
+	working
 	log=$(mktemp)
 	if pkexec /usr/bin/ushaos "$@" --yes >"$log" 2>&1; then
 		kdialog --title "$title" --textbox "$log" 700 450
@@ -41,6 +46,7 @@ edition=${edition:-desktop}
 case $edition in
 	server|network|absolute) confirm_changes=yes ;; *) confirm_changes=no ;; esac
 apply_confirmed() {  # apply_confirmed <args...>: apply, then keep or undo
+	working
 	log=$(mktemp)
 	if ! pkexec /usr/bin/ushaos apply "$@" --confirm "$window" --yes >"$log" 2>&1; then
 		kdialog --title "$title" --error "Nothing was left half-done: every change is journaled.
