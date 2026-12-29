@@ -34,7 +34,22 @@ not_idempotent() {  # name the owner of every file the re-plan wants to change a
   echo "FAIL: not idempotent" >&2; exit 1; }
 grep -q "no changes" /tmp/ushaos-replan.txt || not_idempotent
 if [[ -n "${USHAOS_SMOKE_CHECK:-}" ]]; then bash "$USHAOS_SMOKE_CHECK"; fi  # e.g. tools/vm-guest-check.sh
-if [[ -n "${USHAOS_SMOKE_SWITCH:-}" ]]; then  # profile switch away and back, then revert
+if [[ -n "${USHAOS_SMOKE_DISABLE:-}" ]]; then  # untick one feature (backlog 49), then revert to plain Fedora
+  pkgs_on="$(rpm -qa --queryformat '%{NAME}\n' | sort)"
+  u apply --profile "$profile" --disable "$USHAOS_SMOKE_DISABLE" --yes | tee /tmp/ushaos-disable.txt
+  u plan --profile "$profile" | tee /tmp/ushaos-replan.txt
+  grep -q "no changes" /tmp/ushaos-replan.txt || { echo "FAIL: disable $USHAOS_SMOKE_DISABLE not converged" >&2; exit 1; }
+  u features --profile "$profile" | grep -qx "$USHAOS_SMOKE_DISABLE off" \
+    || { echo "FAIL: $USHAOS_SMOKE_DISABLE still on" >&2; exit 1; }
+  # Only removals, and nothing the desktop needs: what dnf took must be a subset of what was there.
+  pkgs_off="$(rpm -qa --queryformat '%{NAME}\n' | sort)"
+  gained="$(comm -13 <(echo "$pkgs_on") <(echo "$pkgs_off"))"
+  [[ -z "$gained" ]] || { echo "FAIL: disabling installed: $gained" >&2; exit 1; }
+  rpm -q plasma-desktop >/dev/null 2>&1 || ! grep -qx plasma-desktop <<<"$pkgs_on" \
+    || { echo "FAIL: disabling removed plasma-desktop" >&2; exit 1; }
+  echo "disable $USHAOS_SMOKE_DISABLE removed: $(comm -23 <(echo "$pkgs_on") <(echo "$pkgs_off") | tr '\n' ' ')"
+  u revert --yes | tee /tmp/ushaos-rollback.txt
+elif [[ -n "${USHAOS_SMOKE_SWITCH:-}" ]]; then  # profile switch away and back, then revert
   for target in "$USHAOS_SMOKE_SWITCH" "$profile"; do
     u switch "$target" --yes
     u plan --profile "$target" | tee /tmp/ushaos-replan.txt
@@ -48,5 +63,5 @@ fi
 kept="$(sed -n 's/^kept by dnf //p' /tmp/ushaos-rollback.txt | tr ' ' '\n' | sed '/^$/d')"
 after="$(snap)"
 [[ -n "$kept" ]] && echo "dnf kept: $(echo $kept)"
-if [[ "$before" == "$after" ]]; then echo "PASS: apply, idempotent re-plan${USHAOS_SMOKE_SWITCH:+, switch to $USHAOS_SMOKE_SWITCH and back}, restore of packages and KDE defaults"
+if [[ "$before" == "$after" ]]; then echo "PASS: apply, idempotent re-plan${USHAOS_SMOKE_SWITCH:+, switch to $USHAOS_SMOKE_SWITCH and back}${USHAOS_SMOKE_DISABLE:+, disable $USHAOS_SMOKE_DISABLE and revert}, restore of packages and KDE defaults"
 else diff <(echo "$before") <(echo "$after") || true; echo "FAIL: rollback drift (dependency cleanup?)" >&2; exit 1; fi
