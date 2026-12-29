@@ -46,21 +46,46 @@
       "tools/build-iso.sh",
       "tools/image.py"
     ],
-    "container": "registry.fedoraproject.org/fedora:45 (tag; digest not recorded)",
+    "container": "registry.fedoraproject.org/fedora:45; image config ID sha256:b4552cfe9c45d3c6ac6b9e85218921720d3b69edde661daa1f88d642dfb424d3 (from build.log); registry manifest digest not recorded",
     "reported_duration_minutes": 31,
-    "host": "fleet worker; not inspected for this record",
-    "log": null,
-    "package_manifest": null,
-    "sbom": null
+    "host": "MrLAN worker on the Precision; snapshot 9b92b7c42602-62b5bc6f7a27, artifact .d404c62d",
+    "log": {
+      "file": "build.log (private build archive)",
+      "sha256": "fb64d8f4a9320e353e91371171a6af412553e1c4b8e29ac59708d69e3d0dbd9d"
+    },
+    "package_manifest": {
+      "file": "PACKAGES.txt (name version release arch, from the build's packages.txt)",
+      "source_sha256": "e4e5ec1e01fa5b38ecd776b4e4f9de8c9d0c7e2afba1e9d5828c64709b81734c",
+      "packages": 2487
+    },
+    "sbom": {
+      "note": "derived after the build from its packages.txt with tools/sbom.py; describes the build, not part of it",
+      "sha256": "27b16a0410fad98afca8d05109c006fb7ad604d3ed9dd5cb2278e32a45c1a3cb",
+      "validation": "PASS: SPDX 2.3, spdx-tools 0.8.5"
+    },
+    "rootfs_manifest_sha256": "987ade79c384d7d78388c1f91b4e65c9293665dc2156dc0c835be1ba42047693"
   },
   "reproduce": "Check out the tag and run USHAOS_EDITION=server tools/build-iso.sh in a disposable privileged Fedora 45 container. See docs/iso.md.",
   "reproducibility_limit": "Sources are pinned but Fedora package repositories are not, so a rebuild can differ. The archived ISO is the authoritative copy.",
   "unknown": [
-    "build log",
-    "package manifest",
-    "SBOM",
     "container image digest",
     "boot menu entry used",
     "guest system journal"
-  ]
+  ],
+  "versions": {
+    "kernel": "7.3.11-300.fc45",
+    "plasma": "6.8.4",
+    "kwin": "6.8.4",
+    "qt6": "6.12.1",
+    "systemd": "262.2",
+    "dnf5": "5.4.10",
+    "anaconda": "45.30",
+    "anaconda_webui": "90"
+  },
+  "automated_boots": {
+    "uefi": "PASS (.c97219dc)",
+    "secureboot": "PASS (.e7bc210d)",
+    "basicgfx": "PASS (.b5daab8c)",
+    "basis": "USHAOS-HEALTH: result PASS in each serial log; log sha256 d7e4bea6\u2026, 65a207b9\u2026, 8cb44bd5\u2026"
+  }
 }

@@ -26,6 +26,16 @@ Setup printed `reverting 20261229T003121000000Z-cc405cee903daa58`. Commit `9b92b
 29 December, and no other commit in the repository has that second. The hourly report for 07Z independently names
 `9b92b7c` as the server build.
 
+## Software versions
+
+From the build's own package list (2487 packages, [PACKAGES.txt](PACKAGES.txt)): kernel 7.3.11-300.fc45, KDE Plasma
+and KWin 6.8.4, Qt 6.12.1, systemd 262.2, dnf5 5.4.10, Anaconda 45.30 (web UI 90). The build log, rootfs manifest and a
+validated SPDX 2.3 SBOM derived afterwards from the package list are archived privately; checksums are in
+[BUILD-MANIFEST.json](BUILD-MANIFEST.json).
+
+**Automated boots of this exact build** (results came in after the founder had started): UEFI, Secure Boot and basic
+graphics all reached `USHAOS-HEALTH: result PASS` on the fleet worker.
+
 ## What happened
 
 1. The virtual machine started at 02:37:16 EST, under UEFI with Secure Boot on. Hyper-V logged a booted operating system at 02:37:31.
@@ -42,13 +52,14 @@ Successes, failures and surprises are in [OBSERVATIONS.md](OBSERVATIONS.md). The
 - **The first boot itself was not recorded.** The recordings begin at 02:58:02, about 21 minutes after the machine
   started. They do show the installed system's first boot.
 - No system journal from the guest has been extracted.
-- The build host's log, package list and SBOM for this ISO have not been collected.
+- The build container's registry manifest digest was not recorded (its image ID was).
 - The founder's interview has not been held.
 
 ## Other files
 
 [TIMELINE.md](TIMELINE.md) · [BUILD-MANIFEST.json](BUILD-MANIFEST.json) · [ARTIFACT-CHECKSUMS.sha256](ARTIFACT-CHECKSUMS.sha256) ·
-[HARDWARE-ENVIRONMENT.md](HARDWARE-ENVIRONMENT.md) · [FOUNDER-INTERVIEW.md](FOUNDER-INTERVIEW.md)
+[HARDWARE-ENVIRONMENT.md](HARDWARE-ENVIRONMENT.md) · [FOUNDER-INTERVIEW.md](FOUNDER-INTERVIEW.md) ·
+[FOUNDER-STATEMENT.md](FOUNDER-STATEMENT.md) · [HUMAN-BOOTS.md](../HUMAN-BOOTS.md)
 
 The recordings, screenshots, the founder's notes in their original wording and the illustrated PDF report are private.
 They are kept in the founder's archive and are identified here only by checksum.
