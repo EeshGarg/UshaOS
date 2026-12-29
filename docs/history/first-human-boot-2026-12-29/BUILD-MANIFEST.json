@@ -1,0 +1,66 @@
+{
+  "schema": "ushaos-historical-build/1",
+  "milestone": "first-human-boot",
+  "date": "2026-12-29",
+  "timezone": "America/Detroit (UTC-05:00)",
+  "source": {
+    "commit": "9b92b7c42602a150435a28537782a7c759710c16",
+    "commit_time": "2026-12-28T19:31:21-05:00",
+    "tag": "milestone/first-human-boot-2026-12-29",
+    "branch": "rapid-fire/experimental/iso",
+    "commit_verified_by": [
+      "image transaction 20261229T003121000000Z-cc405cee903daa58 equals the commit time and no other commit shares it",
+      "reports/2026-12-29T07Z.md"
+    ]
+  },
+  "image": {
+    "edition": "server",
+    "file": "UshaOS-server-live-x86_64.iso",
+    "bytes": 5975382016,
+    "sha256": "c0c5d8e2b23858e3c3cccb6a29c75b92caab30c75855df5f848d10526e5294f7",
+    "iso_volume_label": "UshaOS-KDE-Live-45",
+    "live_root": "EROFS (LiveOS/squashfs.img), 5605687296 bytes",
+    "kernel": "7.3.11-300.fc45.x86_64",
+    "kernel_sha256": "55ab4cdce90e775929e026bd124233b9bbab1dec8d1304614976453a2e1fd852",
+    "initrd_sha256": "3263d412c1d1c44a8b2b825b217f11c6497714379c2a909ed2dda12c0d134430"
+  },
+  "inputs": {
+    "fedora_release": 45,
+    "base_profile": "KDE-Desktop-Live",
+    "kiwi_descriptions": {
+      "url": "https://forge.fedoraproject.org/releng/fedora-kiwi-descriptions.git",
+      "branch": "f45",
+      "commit": "daf359394913068f4fc18a8b7aafc404caeb8257"
+    },
+    "lexe": {
+      "url": "https://github.com/EeshGarg/.lexe.git",
+      "branch": "main",
+      "commit": "331b09111fe34a8ba9f1fd1c7322c940ec5e5e63",
+      "version": "0.1.0",
+      "sample": "examples/native/cli-hello"
+    }
+  },
+  "build": {
+    "scripts": [
+      "tools/build-editions.sh",
+      "tools/build-iso.sh",
+      "tools/image.py"
+    ],
+    "container": "registry.fedoraproject.org/fedora:45 (tag; digest not recorded)",
+    "reported_duration_minutes": 31,
+    "host": "fleet worker; not inspected for this record",
+    "log": null,
+    "package_manifest": null,
+    "sbom": null
+  },
+  "reproduce": "Check out the tag and run USHAOS_EDITION=server tools/build-iso.sh in a disposable privileged Fedora 45 container. See docs/iso.md.",
+  "reproducibility_limit": "Sources are pinned but Fedora package repositories are not, so a rebuild can differ. The archived ISO is the authoritative copy.",
+  "unknown": [
+    "build log",
+    "package manifest",
+    "SBOM",
+    "container image digest",
+    "boot menu entry used",
+    "guest system journal"
+  ]
+}
