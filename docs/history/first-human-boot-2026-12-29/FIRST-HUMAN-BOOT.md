@@ -1,6 +1,6 @@
 # Historical milestone 001: first human boot
 
-On **29 December 2026, at about 02:37 EST (07:37 UTC)**, a person operated UshaOS for the first time. The founder started
+On **29 December 2026, at 02:37:16 EST (07:37:16 UTC)**, a person operated UshaOS for the first time. The founder started
 the Server live ISO in a virtual machine, installed it to a virtual disk, restarted into the installed system and used it
 until about 03:32 EST.
 
@@ -28,7 +28,7 @@ Setup printed `reverting 20261229T003121000000Z-cc405cee903daa58`. Commit `9b92b
 
 ## What happened
 
-1. The virtual machine started at about 02:37 EST, under UEFI with Secure Boot on.
+1. The virtual machine started at 02:37:16 EST, under UEFI with Secure Boot on. Hyper-V logged a booted operating system at 02:37:31.
 2. The founder ran the installer. It reported "Successfully installed" by 03:03:42.
 3. The machine restarted. The installed system reached a desktop session for first-time setup by about 03:05.
 4. The founder created an account, signed in at about 03:07 and used the system for about 25 minutes.
@@ -42,7 +42,6 @@ Successes, failures and surprises are in [OBSERVATIONS.md](OBSERVATIONS.md). The
 - **The first boot itself was not recorded.** The recordings begin at 02:58:02, about 21 minutes after the machine
   started. They do show the installed system's first boot.
 - No system journal from the guest has been extracted.
-- The virtual disk and Hyper-V's own logs still have to be copied to the archive.
 - The build host's log, package list and SBOM for this ISO have not been collected.
 - The founder's interview has not been held.
 

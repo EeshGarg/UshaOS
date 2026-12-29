@@ -27,18 +27,20 @@ and "recording" the founder's screen recordings.
 |---|---|---|
 | 01:35 to 01:41 | ISO written | ISO |
 | 02:01 | The project report says this build's automated boots are still in progress | `reports/2026-12-29T07Z.md` |
-| About 02:37 | **Virtual machine starts: first human-operated boot** | Host |
+| 02:37:16 | **Virtual machine starts: first human-operated boot** | Hyper-V log |
+| 02:37:31 | Hyper-V reports that an operating system booted | Hyper-V log |
 | About 02:42 | The guest answers on the network while the installation writes to disk | Host |
 | 02:58:02 | First recording starts; the installer is at "Installing boot loader" | Recording |
 | 02:59:40 | Main recording starts | Recording |
 | By 03:03:42 | "Successfully installed" | Recording |
-| About 03:04:45 | Hyper-V logo: first boot of the installed system | Recording |
+| 03:04:43 | The guest restarts after the installation | Hyper-V log |
+| 03:04:48 | Hyper-V reports the first boot of the installed system | Hyper-V log |
 | About 03:05 to 03:07 | First-time setup and account creation | Recording |
 | About 03:07 | First sign-in | Recording |
 | About 03:17 to 03:26 | The founder writes feedback inside UshaOS | Recording |
 | About 03:32 | The founder leaves the VM window | Recording |
 | 03:33:45 | Recording ends | Recording |
-| About 03:36 | Virtual machine shut down on the founder's request; its disk is kept | Host |
+| 03:36:18 | Virtual machine shut down on the founder's request; its disk is kept | Hyper-V log |
 
 At the time of the boot, this exact ISO's automated Secure Boot and basic graphics results were not known to the authors
 of this record.

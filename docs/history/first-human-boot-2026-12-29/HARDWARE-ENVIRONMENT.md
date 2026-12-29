@@ -7,14 +7,15 @@ UshaOS ran in a virtual machine. Nothing here is evidence about physical hardwar
 | Setting | Value | Basis |
 |---|---|---|
 | Hypervisor | Microsoft Hyper-V | Host |
-| Generation | 2 (UEFI) | Launcher script |
-| Secure Boot | On, Microsoft UEFI Certificate Authority template | Launcher script |
+| Generation | 2 (UEFI) | Hyper-V settings |
+| Secure Boot | On, Microsoft UEFI Certificate Authority template | Hyper-V settings |
 | Processors | 4 virtual | Host |
 | Memory | 6 GB, fixed | Host |
 | Disk | New dynamic VHDX, 40 GB maximum; 16.3 GB on the host afterwards | Launcher script; host |
 | Network | Hyper-V Default Switch (NAT) | Launcher script; host |
 | First boot device | The ISO, as a virtual DVD | Launcher script |
-| Checkpoints | Off | Launcher script |
+| Checkpoints | Off | Hyper-V settings |
+| Virtual TPM | Off | Hyper-V settings |
 | Guest sound | No input or output device found | Recording |
 
 UshaOS itself reported `virt.guest`, `virt.microsoft`, `cpu.vendor.intel` and x86-64 levels v2 to v4.
