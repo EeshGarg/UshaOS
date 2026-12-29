@@ -241,21 +241,35 @@ printf 'vm on\\nbrave off\\n\'''',
             p.write_text(body + "\n", encoding="utf-8")
             p.chmod(0o755)
 
-    def run_setup(self, edition, chosen, keep="yes"):
+    def run_setup(self, edition, chosen, keep="yes", args=(), **env_extra):
         import subprocess
         ed = self.tmp / "image-edition"
         ed.write_text(f"profile={edition}\n", encoding="utf-8")
         log = self.tmp / "log"
         log.write_text("", encoding="utf-8")
         env = dict(os.environ, PATH=f"{self.tmp}:{os.environ['PATH']}", LOG=str(log),
-                   CHOSEN=chosen, KEEP=keep, USHAOS_EDITION_FILE=str(ed))
-        subprocess.run(["sh", str(REPO / "image/overlay/usr/bin/ushaos-setup")], env=env, check=True)
+                   CHOSEN=chosen, KEEP=keep, USHAOS_EDITION_FILE=str(ed), **env_extra)
+        subprocess.run(["sh", str(REPO / "image/overlay/usr/bin/ushaos-setup"), *args], env=env, check=True)
         return [line.removeprefix("pkexec ") for line in log.read_text().splitlines()
                 if line.startswith("pkexec ")]
 
-    def test_unticking_keeps_the_machines_edition(self):
-        self.assertEqual(self.run_setup("server", ""),
-                         ["/usr/bin/ushaos switch server --disable vm --yes"])
+    def test_unticking_removes_only_that_feature_never_a_revert(self):
+        self.assertEqual(self.run_setup("desktop", ""), ["/usr/bin/ushaos apply --disable vm --yes"])
+        self.assertEqual(self.run_setup("server", "brave"),
+                         ["/usr/bin/ushaos apply --enable brave --disable vm --confirm 5 --yes",
+                          "/usr/bin/ushaos confirm T1"])
+
+    def test_first_run_waits_for_a_real_user_session(self):
+        defs = self.tmp / "login.defs"
+        cfg = self.tmp / "cfg"
+        for uid_min, expect_dialogs in ((os.getuid() + 1, False), (0, True)):
+            shutil.rmtree(cfg, ignore_errors=True)
+            defs.write_text(f"UID_MIN {uid_min}\n", encoding="utf-8")
+            self.run_setup("desktop", "vm", args=["--first-run"], USHAOS_LOGIN_DEFS=str(defs),
+                           XDG_CONFIG_HOME=str(cfg))
+            self.assertEqual("kdialog" in (self.tmp / "log").read_text(), expect_dialogs, uid_min)
+            # The first-time-setup account must not use up the person's first run.
+            self.assertEqual((cfg / "ushaos" / "setup-done").exists(), expect_dialogs)
 
     def test_server_changes_are_kept_only_when_confirmed(self):
         self.assertEqual(self.run_setup("network", "vm brave", keep="yes"),

@@ -765,11 +765,91 @@ class FeatureTests(Sandbox):
         again = planner.build(prof, self.probe())
         self.assertEqual(again.actions, [], "enabled feature must be remembered")
         off = planner.build(prof, self.probe(), disable={"lexe"})
-        self.assertIn("bubblewrap", off.released)
-        self.assertEqual(off.actions, [{"op": "state"}])
+        self.assertEqual(off.actions[0], {"op": "remove", "packages": ["bubblewrap", "libsodium"],
+                                          "unneeded_only": True})
         probe = self.probe()
         tx.apply(off, probe, tx.FixtureBackend(probe, self.state))
         self.assertEqual(planner.build(prof, self.probe()).actions, [])
+
+class FeatureRemovalTests(Sandbox):
+    """Unticking one app removes what that feature brought, and only that
+    (first human boot, backlog 49: it ran a full revert and stopped halfway)."""
+
+    BODY = ('[[conditional]]\nif = "feature.app"\ninstall = ["appx", "kate"]\nflatpak = ["org.x.App"]\n'
+            '[[conditional.files]]\npath = "/etc/ushaos-app.conf"\ncontent = "on\\n"\n'
+            '[[conditional.files]]\npath = "/etc/fedora-owned.conf"\ncontent = "ushaos\\n"\n'
+            '[[conditional]]\nif = "feature.other"\ninstall = ["libother"]\n')
+
+    def setUp(self):
+        super().setUp()
+        (self.root / "etc").mkdir(parents=True, exist_ok=True)
+        (self.root / "etc" / "fedora-owned.conf").write_bytes(b"fedora original\n")
+        self.prof = load_profile(self.write_manifest("p", self.BODY), "p")
+
+    def build(self, **kw):
+        return planner.build(self.prof, self.probe(), hardware=False, **kw)
+
+    def run_plan(self, p):
+        probe = self.probe()
+        return tx.apply(p, probe, tx.FixtureBackend(probe, self.state))
+
+    def packages(self):
+        return self.probe().installed_packages()
+
+    def test_disable_removes_only_what_the_feature_added_and_rolls_back_exactly(self):
+        self.run_plan(self.build(enable={"app", "other"}))
+        before = {p: (self.root / p).read_bytes() for p in ("etc/ushaos-app.conf", "etc/fedora-owned.conf")}
+        pkgs_before = self.packages()
+        off = self.build(disable={"app"})
+        self.assertEqual(off.errors, [])
+        # kate was installed before UshaOS: never UshaOS's to remove.
+        self.assertIn({"op": "remove", "packages": ["appx", "flatpak:org.x.App"], "unneeded_only": True},
+                      off.actions)
+        t = self.run_plan(off)
+        self.assertTrue({"kate", "libother"} <= self.packages())
+        self.assertFalse({"appx", "flatpak:org.x.App"} & self.packages())
+        self.assertFalse((self.root / "etc" / "ushaos-app.conf").exists())
+        self.assertEqual((self.root / "etc" / "fedora-owned.conf").read_bytes(), b"fedora original\n")
+        self.assertEqual(self.build().actions, [], "re-plan after disabling must be empty")
+        tx.rollback(t, self.probe(), tx.FixtureBackend(self.probe(), self.state))
+        self.assertEqual(self.packages(), pkgs_before)
+        for p, data in before.items():
+            self.assertEqual((self.root / p).read_bytes(), data)
+        self.assertEqual(self.build().actions, [])
+
+    def test_a_package_other_software_needs_is_kept_and_reported(self):
+        self.run_plan(self.build(enable={"app"}))
+        data = json.loads(self.state.read_text())
+        data["needed"] = ["appx"]
+        self.state.write_text(json.dumps(data))
+        t = self.run_plan(self.build(disable={"app"}))
+        self.assertIn("appx", self.packages())
+        self.assertNotIn("flatpak:org.x.App", self.packages())
+        steps = json.loads((t / "journal.json").read_text())["steps"]
+        self.assertEqual([s.get("kept") for s in steps if s["op"] == "remove"], [["appx"]])
+        self.assertEqual(self.build().actions, [], "a kept package is not retried")
+
+    def test_a_failed_change_is_undone_by_the_cli(self):
+        from ushaos.cli import main
+        self.run_plan(self.build(enable={"app"}))
+        pkgs = self.packages()
+        conf = (self.root / "etc" / "ushaos-app.conf").read_bytes()
+        real_remove = tx.FixtureBackend.remove
+
+        def flatpak_then_dnf_refuses(backend, names):  # what happened on the first human boot
+            real_remove(backend, [n for n in names if n.startswith("flatpak:")])
+            raise tx.ApplyError("dnf remove failed with exit code 1")
+        fx = ["--fixture", str(self.state), "--root", str(self.root), "--no-hardware",
+              "--manifests", str(self.tmp / "m")]
+        with mock.patch.object(tx.FixtureBackend, "remove_unneeded", flatpak_then_dnf_refuses), \
+                mock.patch("sys.stdout"), mock.patch("sys.stderr"):
+            code = main([*fx, "apply", "--profile", "p", "--disable", "app", "--yes"])
+        self.assertEqual(code, 1)
+        self.assertEqual(self.packages(), pkgs, "the flatpak removed before the failure is back")
+        self.assertEqual((self.root / "etc" / "ushaos-app.conf").read_bytes(), conf)
+        last = tx.list_transactions(self.probe())[-1]
+        self.assertEqual(json.loads((last / "journal.json").read_text())["status"], "rolled-back")
+
 
 if __name__ == "__main__":
     unittest.main()

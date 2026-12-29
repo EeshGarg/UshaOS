@@ -17,10 +17,9 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from . import kconfig
-from .plan import STATE_PATH, Plan
+from .plan import STATE_PATH, TX_DIR, Plan
 from .probe import FixtureProbe, Probe
 
-TX_DIR = "/var/lib/ushaos/transactions"
 LOCK_PATH = "/var/lib/ushaos/lock"
 
 
@@ -98,6 +97,18 @@ class DnfBackend:
                 for k in keys:  # gpg-pubkey-<keyid>-<release>
                     self._run("rpmkeys", ["--delete", k[len("gpg-pubkey-"):].rsplit("-", 1)[0]])
 
+    def remove_unneeded(self, pkgs):
+        """Remove only packages nothing else still requires: `dnf remove`
+        would take their dependents too (a desktop, on the first human boot)."""
+        rpms, flat = self._split(pkgs)
+        def free(names):
+            return subprocess.run(["rpm", "-e", "--test", *names], check=False,
+                                  capture_output=True).returncode == 0
+        if rpms and not free(rpms):
+            rpms = [p for p in rpms if free([p])]
+        if go := [f"flatpak:{f}" for f in flat] + rpms:
+            self.remove(go)
+
 
 class FixtureBackend:
     """Simulates dnf against a FixtureProbe and persists its state file."""
@@ -114,6 +125,9 @@ class FixtureBackend:
 
     def remove(self, pkgs):
         self._save(self.probe.installed_packages() - set(pkgs))
+
+    def remove_unneeded(self, pkgs):  # a fixture's "needed" list stands in for rpm's dependency check
+        self.remove(set(pkgs) - set(self.probe.state.get("needed", [])))
 
 
 @contextlib.contextmanager
@@ -193,7 +207,7 @@ def apply(plan: Plan, probe: Probe, backend) -> Path:
                 # after dnf but before the delta is recorded loses nothing.
                 before = probe.installed_packages()
                 step = {"op": op, "packages": a["packages"], "before": sorted(before)}
-            elif op in ("file", "kde"):
+            elif op in ("file", "kde", "delete"):
                 step = {"op": op, "path": a["path"], **backup(a["path"])}
             else:
                 raise ApplyError(f"unknown action {op!r}")
@@ -202,12 +216,21 @@ def apply(plan: Plan, probe: Probe, backend) -> Path:
             journal["steps"].append(step)
             save()
             if op in ("install", "remove"):
-                (backend.install if op == "install" else backend.remove)(a["packages"])
+                if op == "install":
+                    backend.install(a["packages"])
+                elif a.get("unneeded_only"):
+                    backend.remove_unneeded(a["packages"])
+                else:
+                    backend.remove(a["packages"])
                 after = probe.installed_packages()
                 # dnf adds dependencies and may remove dependents: record the real delta.
                 step["added"], step["removed"] = sorted(after - before), sorted(before - after)
+                if a.get("unneeded_only") and (kept := sorted(set(a["packages"]) & after)):
+                    step["kept"] = kept  # still needed by other software
             elif op == "file":
                 atomic_write(probe.path(a["path"]), a["content"].encode(), int(a["mode"], 8))
+            elif op == "delete":
+                probe.path(a["path"]).unlink(missing_ok=True)
             else:
                 target = probe.path(a["path"])
                 text = target.read_text(encoding="utf-8") if target.is_file() else ""
@@ -219,6 +242,7 @@ def apply(plan: Plan, probe: Probe, backend) -> Path:
     except Exception as e:
         journal["status"] = "failed"
         journal["error"] = str(e)
+        e.transaction = tx  # so the caller can undo the part that was done
         raise
     finally:
         save()
@@ -356,7 +380,7 @@ def rollback(tx: Path, probe: Probe, backend, log=lambda line: None) -> list[str
             if pkgs := sorted(set(removed) - installed):
                 backend.install(pkgs)
             installed = probe.installed_packages()
-        elif op in ("file", "kde"):
+        elif op in ("file", "kde", "delete"):
             target = probe.path(step["path"])
             if "link" in step:
                 tmp = tmp_path(target)

@@ -1,13 +1,19 @@
 #!/bin/sh
 # UshaOS Setup: choose the opt-in apps and features, or return to plain Fedora.
-# Adding only applies; removing anything runs `ushaos switch`, which reverts
-# and re-applies, so unticked apps really leave (apply alone never removes).
-# --first-run: once per user, never in the live session (changes would vanish).
+# Ticking applies; unticking runs `apply --disable`, which removes only what
+# that feature brought (backlog 49: a full revert-and-reapply here stopped
+# halfway on the first human boot and took every app with it).
+# --first-run: once per user, never in the live session (changes would vanish),
+# and never in the first-time-setup session: it runs as a system account before
+# any person or administrator exists, so pkexec could only ask for the root
+# password (backlog 50: Setup opened over the language page, then failed).
 set -u
 marker=${XDG_CONFIG_HOME:-$HOME/.config}/ushaos/setup-done
 if [ "${1:-}" = --first-run ]; then
 	[ -d /run/initramfs/live ] && exit 0
 	[ -e "$marker" ] && exit 0
+	uid_min=$(awk '$1 == "UID_MIN" {print $2}' "${USHAOS_LOGIN_DEFS:-/etc/login.defs}" 2>/dev/null)
+	[ "$(id -u)" -ge "${uid_min:-1000}" ] || exit 0
 	mkdir -p "${marker%/*}" && : >"$marker"
 fi
 title="UshaOS Setup"
@@ -30,7 +36,7 @@ run() {  # run <args...>: privileged ushaos, then show what happened
 	if pkexec /usr/bin/ushaos "$@" --yes >"$log" 2>&1; then
 		kdialog --title "$title" --textbox "$log" 700 450
 	else
-		kdialog --title "$title" --error "Nothing was left half-done: every change is journaled.
+		kdialog --title "$title" --error "That did not work, so whatever part of it was done has been undone.
 $(tail -20 "$log")"
 	fi
 	rm -f "$log"
@@ -49,7 +55,7 @@ apply_confirmed() {  # apply_confirmed <args...>: apply, then keep or undo
 	working
 	log=$(mktemp)
 	if ! pkexec /usr/bin/ushaos apply "$@" --confirm "$window" --yes >"$log" 2>&1; then
-		kdialog --title "$title" --error "Nothing was left half-done: every change is journaled.
+		kdialog --title "$title" --error "That did not work, so whatever part of it was done has been undone.
 $(tail -20 "$log")"
 		rm -f "$log"; return
 	fi
@@ -93,6 +99,5 @@ for f in $(printf '%s\n' "$features" | cut -d' ' -f1); do
 done
 [ -n "$enable$disable" ] || exit 0
 # shellcheck disable=SC2086  # word-split on purpose: names are [a-z0-9-]
-if [ -n "$disable" ]; then run switch "$edition" $enable $disable
-elif [ "$confirm_changes" = yes ]; then apply_confirmed $enable
-else run apply $enable; fi
+if [ "$confirm_changes" = yes ]; then apply_confirmed $enable $disable
+else run apply $enable $disable; fi

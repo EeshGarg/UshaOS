@@ -17,6 +17,7 @@ from .manifest import Profile
 from .probe import Probe, parse_os_release
 
 STATE_PATH = "/var/lib/ushaos/state.json"
+TX_DIR = "/var/lib/ushaos/transactions"
 XDG_DIR = "/etc/xdg"
 POSIX = os.name == "posix"  # file modes are only meaningful on the Linux target
 
@@ -130,6 +131,50 @@ def _unmanageable(probe: Probe, path: str) -> str | None:
     return None
 
 
+def _ushaos_history(probe: Probe) -> tuple[set[str], dict[str, dict]]:
+    """What UshaOS itself did, from the journals of transactions still in effect:
+    the packages its installs added, and the first write of each path together
+    with its transaction (that step's backup holds the file as it was before)."""
+    added, first = set(), {}
+    d = probe.path(TX_DIR)
+    for t in sorted(d.iterdir()) if d.is_dir() else []:
+        try:
+            j = json.loads((t / "journal.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if j.get("status") in ("rolled-back", "rolling-back"):
+            continue
+        for s in j.get("steps", []):
+            if s.get("op") == "install":
+                added.update(s.get("added", []))
+            elif s.get("op") == "file" and s.get("path") not in first:
+                first[s["path"]] = {**s, "tx": t}
+    return added, first
+
+
+def _drop_feature_files(probe: Probe, paths: set[str], first: dict[str, dict], plan: Plan) -> None:
+    """A disabled feature's files go back to how they were before UshaOS first
+    wrote them: deleted if it created them, else the original bytes restored."""
+    for path in sorted(paths):
+        step = first.get(path)
+        if step is None or probe.read_file(path) is None:
+            continue  # not UshaOS's, or already gone
+        if not step.get("existed"):
+            plan.actions.append({"op": "delete", "path": path})
+            continue
+        if "backup" not in step:
+            plan.errors.append(f"{path}: replaced a link before UshaOS wrote it; use `ushaos switch` to restore it")
+            continue
+        raw = (step["tx"] / "backup" / step["backup"]).read_bytes()
+        try:
+            content = raw.decode("utf-8")
+        except UnicodeDecodeError:
+            plan.errors.append(f"{path}: its original is not text; use `ushaos switch` to restore it")
+            continue
+        plan.actions.append({"op": "file", "path": path, "mode": f"{step['mode']:04o}", "sha256": _sha(raw),
+                             "exists": True, "content": content})
+
+
 def build(profile: Profile, probe: Probe, enable: set[str] = frozenset(),
           disable: set[str] = frozenset(), hardware: bool = True) -> Plan:
     # hardware=False plans for no particular machine: an image build must not
@@ -164,6 +209,17 @@ def build(profile: Profile, probe: Probe, enable: set[str] = frozenset(),
                 files[spec.path] = spec
     desired -= profile.remove
     plan.managed = sorted(desired)
+    # Features enabled before and disabled now (first human boot, backlog 49:
+    # unticking one app ran a full revert). What the feature brought goes, and
+    # only that: packages UshaOS itself added that nothing still wanted needs,
+    # and files it wrote that no remaining layer declares.
+    dropped = set(prev.get("features", [])) - features
+    drop_pkgs, drop_files = set(), set()
+    for c in profile.conditionals:
+        if c.capability.startswith("feature.") and c.capability[len("feature."):] in dropped:
+            drop_pkgs.update(c.install)
+            drop_pkgs.update(f"{FLATPAK}{app}" for app in c.flatpak)
+            drop_files.update(s.path for s in c.files)
 
     # Only regular files are managed: replacing a symlink or a directory would
     # not be restored exactly by rollback, so such targets are refused up front.
@@ -176,6 +232,11 @@ def build(profile: Profile, probe: Probe, enable: set[str] = frozenset(),
     to_remove = sorted(profile.remove & installed)
     if to_remove:
         plan.actions.append({"op": "remove", "packages": to_remove})
+    added_by_us, first_write = _ushaos_history(probe) if dropped else (set(), {})
+    if leaving := sorted((drop_pkgs - desired) & installed & added_by_us):
+        # dnf would also remove whatever depends on them; apply removes only
+        # the ones nothing else needs and keeps (and reports) the rest.
+        plan.actions.append({"op": "remove", "packages": leaving, "unneeded_only": True})
     if to_install:
         plan.actions.append({"op": "install", "packages": to_install})
 
@@ -191,6 +252,8 @@ def build(profile: Profile, probe: Probe, enable: set[str] = frozenset(),
                 "op": "file", "path": path, "mode": f"{spec.mode:04o}", "sha256": _sha(new),
                 "exists": current is not None, "content": spec.content,
             })
+
+    _drop_feature_files(probe, drop_files - set(files), first_write, plan)
 
     if profile.identity:
         base = probe.read_file(OS_RELEASE_BASE)
@@ -244,9 +307,12 @@ def summary(plan: Plan) -> str:
         lines.append("no changes: system already matches the profile")
     for a in plan.actions:
         if a["op"] in ("install", "remove"):
-            lines.append(f"{a['op']:8} {' '.join(a['packages'])}")
+            lines.append(f"{a['op']:8} {' '.join(a['packages'])}"
+                         + (" (only if nothing else needs it)" if a.get("unneeded_only") else ""))
         elif a["op"] == "file":
             lines.append(f"file     {a['path']} ({'update' if a['exists'] else 'create'}, mode {a['mode']})")
+        elif a["op"] == "delete":
+            lines.append(f"delete   {a['path']} (UshaOS created it)")
         elif a["op"] == "state":
             lines.append(f"state    record features: {', '.join(plan.features) or '(none)'}")
         elif a["op"] == "kde":

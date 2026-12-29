@@ -255,7 +255,23 @@ def _main(argv) -> int:
                 return 0
             _guard_live(args, live)
             with tx.exclusive(probe):
-                path = tx.apply(p, probe, backend)
+                try:
+                    path = tx.apply(p, probe, backend)
+                except Exception as e:
+                    # Never leave a change half done (first human boot, backlog 49):
+                    # undo what this transaction managed before it failed.
+                    failed = getattr(e, "transaction", None)
+                    if failed is None:
+                        raise
+                    print(f"apply failed: {e}; undoing the part already done", file=sys.stderr)
+                    try:
+                        tx.rollback(failed, probe, backend, log=lambda line: print(line, flush=True))
+                    except Exception as undo:
+                        print(f"could not undo it ({undo}); run `ushaos rollback {failed.name}`",
+                              file=sys.stderr)
+                        return 1
+                    print(f"undone: transaction {failed.name} rolled back; nothing changed", file=sys.stderr)
+                    return 1
                 if args.confirm is not None:
                     try:
                         cmd = tx.require_confirmation(path, args.confirm, live)
@@ -264,6 +280,9 @@ def _main(argv) -> int:
                         tx.rollback(path, probe, backend, log=lambda line: print(line, flush=True))
                         return 1
             print(f"applied; transaction {path.name}")
+            steps = json.loads((path / "journal.json").read_text(encoding="utf-8"))["steps"]
+            if kept := sorted({k for s in steps for k in s.get("kept", [])}):
+                print(f"kept, still needed by other software: {' '.join(kept)}")
             if args.confirm is not None:
                 print(f"run `ushaos confirm` within {args.confirm} min to keep it; otherwise: {cmd}")
         return 0
@@ -276,12 +295,16 @@ def _main(argv) -> int:
         j = json.loads((t / "journal.json").read_text(encoding="utf-8"))
         print(f"{t.name}  {j['status']}  profile={j['profile']}")
         for step in j["steps"]:  # after VyOS `compare`: what this transaction changed
-            if "path" in step:
+            if step["op"] == "delete":
+                what = f"{step['path']} (deleted)"
+            elif "path" in step:
                 what = f"{step['path']} ({'changed' if step.get('existed') else 'created'})"
             else:
                 what = " ".join(step.get("added", step.get("packages", [])))
-                if step.get("removed"):
+                if step.get("removed") and step["op"] == "install":
                     what += f" (also removed: {' '.join(step['removed'])})"
+                if step.get("kept"):
+                    what += f" (kept, still needed: {' '.join(step['kept'])})"
             print(f"{step['op']:8} {what}{'' if step.get('done') else '  [not done]'}")
         return 0
 
