@@ -52,7 +52,7 @@ if [[ -n "${USHAOS_SMOKE_DISABLE:-}" ]]; then  # untick one feature (backlog 49)
   [[ -z "$(comm -13 <(echo "$apps_on") <(echo "$apps_off"))" ]] || { echo "FAIL: disabling added a Flatpak app" >&2; exit 1; }
   echo "disable $USHAOS_SMOKE_DISABLE removed: $(comm -23 <(echo "$pkgs_on") <(echo "$pkgs_off") | tr '\n' ' ')" \
     "apps: $(comm -23 <(echo "$apps_on") <(echo "$apps_off") | tr '\n' ' ')"
-  [[ -n "$(comm -23 <(echo "$pkgs_on$apps_on") <(echo "$pkgs_off$apps_off"))" ]] \
+  [[ -n "$(comm -23 <(printf '%s\n%s\n' "$pkgs_on" "$apps_on" | sort) <(printf '%s\n%s\n' "$pkgs_off" "$apps_off" | sort))" ]] \
     || { echo "FAIL: disabling $USHAOS_SMOKE_DISABLE removed nothing" >&2; exit 1; }
   u revert --yes | tee /tmp/ushaos-rollback.txt
 elif [[ -n "${USHAOS_SMOKE_SWITCH:-}" ]]; then  # profile switch away and back, then revert
