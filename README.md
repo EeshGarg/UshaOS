@@ -16,6 +16,8 @@ ushaos apply --enable vm --yes        # opt in: USHA VM (KVM/libvirt, virt-manag
 ushaos history [TRANSACTION]          # transactions, or what one changed
 ushaos rollback [TRANSACTION] --yes   # undo, latest by default
 ushaos revert --yes                   # undo everything: back to plain Fedora
+ushaos apply --confirm 10 --yes       # undone automatically unless `ushaos confirm` runs within 10 min
+ushaos boot-health                    # boot checks; rolls back a transaction that keeps failing boots (ADR 0014)
 ushaos switch base --yes              # change profile (revert, then apply), keeping enabled features
 ushaos mcp                            # read-only MCP server on stdio (plan, hardware, history)
 ```
