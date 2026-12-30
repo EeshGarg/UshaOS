@@ -13,10 +13,10 @@ REPO = Path(__file__).resolve().parent.parent
 
 LIVE = '''<image>
 	<preferences profiles="LiveInstall" arch="x86_64">
-		<type image="iso" publisher="Fedora Project" kernelcmdline="quiet rhgb"/>
+		<type image="iso" publisher="Fedora Project" kernelcmdline="quiet rhgb" erofscompression="lzma,level=6"/>
 	</preferences>
 	<preferences profiles="LiveInstall" arch="aarch64">
-		<type image="iso" publisher="Fedora Project" kernelcmdline="quiet rhgb"/>
+		<type image="iso" publisher="Fedora Project" kernelcmdline="quiet rhgb" erofscompression="lzma,level=6"/>
 	</preferences>
 </image>
 '''
@@ -87,6 +87,9 @@ class ImageTests(unittest.TestCase):
         live = (self.desc / "components" / "liveinstall.xml").read_text()
         self.assertEqual(live.count("console=ttyS0"), 1, "serial console on x86_64 only")
         self.assertNotIn("Fedora Project", live)
+        if image.EROFS_COMPRESSION:  # every live type, not only the first
+            self.assertNotIn("lzma,level=6", live)
+            self.assertEqual(live.count(image.EROFS_COMPRESSION), 2)
         cfg = (self.desc / "config.sh").read_text()
         self.assertTrue(cfg.endswith("fi\n\nexit 0\n"))
         self.assertIn("/usr/libexec/ushaos/image-config.sh", cfg)
