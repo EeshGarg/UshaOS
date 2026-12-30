@@ -69,7 +69,7 @@ the harness also stamped each streamed log line (2,844 lines, negligible).
 |---|---|---|
 | ISO size | 4.05 GB | 5.28 GB (+30%) |
 | Copy the system | 327 s | **609 s** (1.9x slower) |
-| Anaconda | 484 s | 756 s |
+| Anaconda | 484 s | 766 s (host clock 776) |
 
 On this VM the copy is bound by reading the install medium (QEMU's emulated
 DVD drive delivered about 12 MB/s of compressed data), not by decompression:
