@@ -29,6 +29,29 @@ EROFS lzma decompression, to be tested by the zstd candidate below. The boot
 loader's 95 s is the third and is not yet explained (program.log, now
 streamed, names its commands).
 
+### Second measurement: ROCm out of the image (4cf7e00, ADR 0016)
+
+Same worker, same settings, one run each. Guest clock, Anaconda progress lines.
+
+| Stage | 577170b (s) | 4cf7e00 (s) | Change |
+|---|---|---|---|
+| Live boot to health check | 181 | 176 | |
+| Anaconda, start to "Complete!" | 685 | **484** (host clock 501) | -29% |
+| - copy the system | 524 | **327** | -38% |
+| - boot loader | 95 | 99 | unchanged |
+| - initramfs | 35 | 37 | unchanged |
+| Installed boot to health check | unknown | 76 | |
+| ISO start to installed system healthy | unknown | 791 (13.2 min) | |
+| Installed kernel to desktop | unknown | 7.3 | |
+
+The installed system passed every health check. The job itself reported
+failure (exit 127) only because the stage report used awk, which the worker's
+job container lacks; the report is now a shell loop. The copy is now about 40%
+of the 10-minute target. Next lever: the boot loader stage. No command appears
+for it in program.log, so the next run also streams storage.log, where
+Anaconda's boot loader module logs. After that, one variable at a time: EROFS
+compression (`EROFS_COMPRESSION` in tools/image.py).
+
 ## 1. What we know (first human boot)
 
 Sources: [record](history/first-human-boot-2026-12-29/FIRST-HUMAN-BOOT.md),

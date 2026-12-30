@@ -76,9 +76,16 @@ mark() { printf '%s\t%s\n' "$1" "$((SECONDS - ${2:-0}))" >>"$timing"; }
 timing_report() {
 	echo "INSTALL-TIMING phases (host clock):"; sed 1d "$timing" | sed 's/^/  /'
 	echo "INSTALL-TIMING Anaconda stages (guest clock, seconds until the next line):"
-	tr -d '\r' <"$dir/serial-live.log" | sed -n 's/^IT \([0-9]\{9,\}\) \(.*\)/\1\t\2/p' | awk -F'\t' '
-		NR > 1 { printf "  %5d  %s\n", $1 - t, l }  { t = $1; l = $2 }
-		END { if (NR) printf "  %5s  %s\n", "-", l }'
+	tr -d '\r' <"$dir/serial-live.log" | sed -n 's/^IT \([0-9]\{9,\}\) \(.*\)/\1 \2/p' | {
+		# No awk on the worker (it is absent from the job container).
+		t=; l=
+		while read -r n rest; do
+			[ -n "$t" ] && printf '  %5d  %s\n' "$((n - t))" "$l"
+			t=$n; l=$rest
+		done
+		[ -n "$t" ] && printf '  %5s  %s\n' - "$l"
+		true
+	}
 	grep -ah "USHAOS-HEALTH: boot-time" "$dir"/serial-installed.log 2>/dev/null | tr -d '\r' | sed 's/^/  installed /'
 }
 
@@ -101,7 +108,7 @@ type_serial "echo $(printf '%s\n' "$ks" | base64 -w0) | base64 -d > /tmp/ks.cfg"
 # exactly what was booted and checked.
 type_serial "img=\$(ls /run/initramfs/live/LiveOS/*.img | head -1); echo \"payload \$img\"; echo \"liveimg --url=file://\$img\" >> /tmp/ks.cfg" 2
 # Anaconda's own logs stream to the serial console, so a stall shows where.
-type_serial "sudo sh -c 'touch /tmp/anaconda.log /tmp/packaging.log /tmp/storage.log /tmp/program.log; tail -n0 -F /tmp/anaconda.log /tmp/packaging.log /tmp/program.log > /dev/ttyS0 2>&1 &'" 2
+type_serial "sudo sh -c 'touch /tmp/anaconda.log /tmp/packaging.log /tmp/storage.log /tmp/program.log; tail -n0 -F /tmp/anaconda.log /tmp/packaging.log /tmp/program.log /tmp/storage.log > /dev/ttyS0 2>&1 &'" 2
 t1=$SECONDS
 type_serial "sudo setenforce 0; sudo dbus-run-session -- anaconda --cmdline --kickstart=/tmp/ks.cfg 2>&1 | while IFS= read -r l; do printf 'IT %s %s\\n' \"\$(date +%s)\" \"\$l\"; done | tee /tmp/inst.out; rc=\${PIPESTATUS[0]}; sudo tail -30 /tmp/storage.log; echo \"INSTALL-\"\"DONE rc=\$rc\"" 5
 # A kickstart without a reboot directive ends at "Installation complete. Press
