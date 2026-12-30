@@ -83,6 +83,23 @@ Boot loader stage, now timed per line: `kernel-install add` takes 89 s of its
 those 89 s are the generic rescue initramfs (dracut-config-rescue). Backlog 59
 moves it off the critical path.
 
+### Fourth measurement: rescue entry after first boot (1d458d9, ADR 0017)
+
+| Stage | 4cf7e00 (s) | 1d458d9 (s) |
+|---|---|---|
+| Copy the system | 327 | 325 |
+| Boot loader | 99 | **44** |
+| Initramfs | 37 | 35 |
+| Anaconda (guest clock) | 484 | **425** |
+| ISO start to healthy installed system | 785 to 791 | **720** (12.0 min) |
+
+The installed system started without a rescue entry; its service built one in
+44 s (idle priority). The 44 s left in the boot loader stage are mostly
+kernel-install's own host-only initramfs (39 s), which Anaconda's
+"Generating initramfs" step then builds again (35 s). Skipping one of the two
+would have to apply to the install only, because kernel updates rely on
+kernel-install's build; not done.
+
 ## 1. What we know (first human boot)
 
 Sources: [record](history/first-human-boot-2026-12-29/FIRST-HUMAN-BOOT.md),

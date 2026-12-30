@@ -1,7 +1,8 @@
 # 0017: The rescue boot entry is built after first boot, not during the install
 
 Status: accepted, 2026-12-30 (Operation Second Boot, P0 installation speed).
-Not yet measured in a timed install.
+Measured 2026-12-30 (1d458d9): boot loader stage 99 to 44 s; the deferred
+build took 44 s and created the entry.
 
 ## Context
 In timed installs the boot loader stage took 93 to 99 s. With each log line
@@ -27,8 +28,7 @@ entry. Fedora keeps the rescue entry for recovery, and so do we.
   the timer is enabled.
 
 ## Consequences
-- About a minute less install time, expected; to be confirmed by the next
-  timed install.
+- 55 s less install time (timed install, 1d458d9).
 - Until about 5 minutes after first boot plus the build time, the machine has
   no rescue entry. The normal kernel entry and Fedora's kernel fallback (the
   previous kernel after an update) still exist.
