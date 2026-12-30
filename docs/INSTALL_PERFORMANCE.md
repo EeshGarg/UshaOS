@@ -52,6 +52,14 @@ for it in program.log, so the next run also streams storage.log, where
 Anaconda's boot loader module logs. After that, one variable at a time: EROFS
 compression (`EROFS_COMPRESSION` in tools/image.py).
 
+A repeat of the same ISO with the fixed harness (806aef9) passed with exit 0
+and agreed within 1%: Anaconda 496 s host clock, ISO start to healthy
+installed system 785 s. The boot loader stage ran, in order: the rescue image
+task (machine-id setup, then dracut-config-rescue's script, whose output is
+not logged), `kernel-install add`, `grub2-mkconfig` three times, and
+`efibootmgr`. The console copy of the logs carries no times, so the next run
+stamps each line (c301651); the generic rescue initramfs is the main suspect.
+
 ## 1. What we know (first human boot)
 
 Sources: [record](history/first-human-boot-2026-12-29/FIRST-HUMAN-BOOT.md),
