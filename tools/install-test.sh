@@ -166,6 +166,19 @@ echo "BH-""ARMED"; systemctl reboot'
 	echo "verdict: boot-health rolled back the failing transaction"
 }
 
+rescue_test() { # ADR 0017: the deferred rescue entry is built by its service.
+	# The timer waits 5 minutes after boot; start the service now instead.
+	login
+	as_root 'n0=$(ls /boot/loader/entries | grep -c -- -0-rescue.conf); s=$(date +%s)
+systemctl start ushaos-rescue-image.service; rc=$?
+echo "RI-""CHECK before=$n0 after=$(ls /boot/loader/entries | grep -c -- -0-rescue.conf) rc=$rc seconds=$(( $(date +%s) - s ))"'
+	wait_log "RI-CHECK " 900 || { echo "verdict: rescue image service did not finish"; return 1; }
+	local l; l=$(grep -a "RI-CHECK " "$serial" | grep -v '"' | tail -1 | tr -d '\r')
+	echo "$l"
+	[[ "$l" == *"before=0 after=1 rc=0"* ]] || { echo "verdict: rescue entry not deferred and then built"; return 1; }
+	echo "verdict: rescue entry deferred past the install, then built"
+}
+
 # 3. Installed boot: the disk alone.
 t2=$SECONDS
 vm installed -boot c
@@ -176,6 +189,7 @@ health
 timing_report
 if ! installed_pass; then stop_vm; echo "verdict: installed system did not pass"; exit 1; fi
 echo "verdict: installed system PASS"
+rescue_test || { stop_vm; exit 1; }
 if [ "${USHAOS_UPDATE_TEST:-0}" != 1 ]; then rc=0; boot_health_test || rc=1; stop_vm; exit "$rc"; fi
 
 # 4. Update the installed system from Fedora's mirrors, reboot, check again.
