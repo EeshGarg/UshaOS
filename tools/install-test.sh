@@ -107,8 +107,9 @@ type_serial "echo $(printf '%s\n' "$ks" | base64 -w0) | base64 -d > /tmp/ks.cfg"
 # The payload is the live medium's own root image, so the installed system is
 # exactly what was booted and checked.
 type_serial "img=\$(ls /run/initramfs/live/LiveOS/*.img | head -1); echo \"payload \$img\"; echo \"liveimg --url=file://\$img\" >> /tmp/ks.cfg" 2
-# Anaconda's own logs stream to the serial console, so a stall shows where.
-type_serial "sudo sh -c 'touch /tmp/anaconda.log /tmp/packaging.log /tmp/storage.log /tmp/program.log; tail -n0 -F /tmp/anaconda.log /tmp/packaging.log /tmp/program.log /tmp/storage.log > /dev/ttyS0 2>&1 &'" 2
+# Anaconda's own logs stream to the serial console, stamped "LG <epoch>", so a
+# stall shows where and for how long (its logs carry no time on the console).
+type_serial "sudo sh -c 'touch /tmp/anaconda.log /tmp/packaging.log /tmp/storage.log /tmp/program.log; tail -n0 -F /tmp/anaconda.log /tmp/packaging.log /tmp/program.log /tmp/storage.log 2>&1 | while IFS= read -r l; do printf \"LG %s %s\\n\" \"\$(date +%s)\" \"\$l\"; done > /dev/ttyS0 &'" 2
 t1=$SECONDS
 type_serial "sudo setenforce 0; sudo dbus-run-session -- anaconda --cmdline --kickstart=/tmp/ks.cfg 2>&1 | while IFS= read -r l; do printf 'IT %s %s\\n' \"\$(date +%s)\" \"\$l\"; done | tee /tmp/inst.out; rc=\${PIPESTATUS[0]}; sudo tail -30 /tmp/storage.log; echo \"INSTALL-\"\"DONE rc=\$rc\"" 5
 # A kickstart without a reboot directive ends at "Installation complete. Press
