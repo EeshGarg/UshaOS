@@ -62,3 +62,5 @@ test -e /usr/local/share/icons/breeze/apps/48/org.fedoraproject.AnacondaInstalle
 systemctl enable ushaos-healthcheck.service
 systemctl --global enable lexe-integrate.service
 systemctl is-enabled ushaos-healthcheck.service
+systemctl enable ushaos-rescue-image.timer
+systemctl is-enabled ushaos-rescue-image.timer

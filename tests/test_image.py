@@ -285,3 +285,42 @@ printf 'vm on\\nbrave off\\n\'''',
     def test_desktop_changes_apply_without_a_confirm_window(self):
         self.assertEqual(self.run_setup("desktop", "vm brave"),
                          ["/usr/bin/ushaos --wait 3600 apply --enable brave --yes"])
+
+
+@unittest.skipIf(os.name == "nt", "POSIX shell script")
+class RescueImageTests(unittest.TestCase):
+    """ADR 0017: the install skips the rescue initramfs; a timer builds it once later."""
+    OVERLAY = REPO / "image" / "overlay"
+
+    def test_deferred_build_overrides_the_install_time_no_and_cleans_up(self):
+        import subprocess
+        with tempfile.TemporaryDirectory() as d:
+            d = Path(d)
+            confdir, mid = d / "conf.d", d / "machine-id"
+            mid.write_text("abc123\n")
+            plugin = d / "plugin"
+            # The plugin sources every conf file in name order (51-dracut-rescue.install):
+            # record what it would decide, and its arguments.
+            plugin.write_text(
+                "#!/bin/sh\n"
+                f"for f in '{self.OVERLAY}'/etc/dracut.conf.d/*.conf '{confdir}'/*.conf; do"
+                ' printf "%s\\t%s\\n" "${f##*/}" "$f"; done | sort | cut -f2 |'
+                ' { while IFS= read -r f; do . "$f"; done\n'
+                f"  echo \"$dracut_rescue_image $*\" > '{d}/ran'; }}\n")
+            plugin.chmod(0o755)
+            env = dict(os.environ, USHAOS_RESCUE_PLUGIN=str(plugin), USHAOS_RESCUE_CONFDIR=str(confdir),
+                       USHAOS_MACHINE_ID_FILE=str(mid))
+            subprocess.run(["sh", str(self.OVERLAY / "usr/libexec/ushaos/rescue-image")], env=env, check=True,
+                           capture_output=True)
+            kver = os.uname().release
+            self.assertEqual((d / "ran").read_text().split(),
+                             ["yes", "add", kver, f"/boot/abc123/{kver}", f"/lib/modules/{kver}/vmlinuz"])
+            self.assertEqual(list(confdir.iterdir()), [], "the temporary yes is removed")
+
+    def test_install_defers_and_the_timer_is_enabled(self):
+        conf = (self.OVERLAY / "etc/dracut.conf.d/90-ushaos-rescue-deferred.conf").read_text()
+        self.assertIn('dracut_rescue_image="no"', conf)
+        self.assertIn("enable ushaos-rescue-image.timer",
+                      (self.OVERLAY / "usr/lib/systemd/system-preset/80-ushaos.preset").read_text())
+        unit = (self.OVERLAY / "usr/lib/systemd/system/ushaos-rescue-image.service").read_text()
+        self.assertIn("ExecStart=/usr/libexec/ushaos/rescue-image", unit)

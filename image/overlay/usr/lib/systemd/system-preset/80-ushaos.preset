@@ -2,3 +2,5 @@
 enable ushaos-healthcheck.service
 # UshaOS: boot health rollback (ADR 0014); with no checks installed every boot is healthy
 enable ushaos-boot-health.service
+# UshaOS: rescue boot entry built after first boot, not during the install (ADR 0017)
+enable ushaos-rescue-image.timer

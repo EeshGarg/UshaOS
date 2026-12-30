@@ -98,6 +98,13 @@ check integrity integrity
 # including the installed-disk test, has the whole list. Reported only.
 journalctl -b -t ushaos-verify -o cat --no-pager 2>/dev/null | grep '^unexpected:' | head -10 \
 	| while read -r line; do say "integrity-detail $line"; done
+# ADR 0017: the install defers the rescue entry to a timer after first boot.
+rescue_image() {
+	if ls /boot/loader/entries/*-0-rescue.conf >/dev/null 2>&1; then echo present
+	elif [ "$live" = yes ]; then echo "live session: built after installation"
+	else systemctl is-enabled --quiet ushaos-rescue-image.timer && echo "deferred: ushaos-rescue-image.timer"; fi
+}
+check rescue-image rescue_image
 check lexe-runtime sh -c 'test -x /usr/bin/lexe && test -x /usr/bin/lexe-ui && echo /usr/bin/lexe'
 session lexe-integration wait_for 120 as_user lexe integrate --verify
 if [ "$live" = yes ]; then

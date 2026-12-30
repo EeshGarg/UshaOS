@@ -1,0 +1,13 @@
+[Unit]
+Description=UshaOS: build the rescue boot entry (moved off the install, ADR 0017)
+# Installed systems only; done once: the plugin skips an existing entry.
+ConditionPathExists=!/run/initramfs/live
+ConditionPathExistsGlob=!/boot/loader/entries/*-0-rescue.conf
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/ushaos/rescue-image
+Nice=19
+CPUWeight=idle
+IOSchedulingClass=idle
+TimeoutStartSec=30min

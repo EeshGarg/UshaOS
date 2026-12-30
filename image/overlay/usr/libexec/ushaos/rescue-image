@@ -1,0 +1,16 @@
+#!/bin/sh
+# Build the rescue boot entry once, after first boot (ADR 0017). The install
+# skips it (/etc/dracut.conf.d/90-ushaos-rescue-deferred.conf); this runs
+# dracut-config-rescue's own kernel-install plugin, which does nothing when the
+# entry already exists, with a name that sorts after the deferral and says yes.
+set -eu
+plugin=${USHAOS_RESCUE_PLUGIN:-/usr/lib/kernel/install.d/51-dracut-rescue.install}
+confdir=${USHAOS_RESCUE_CONFDIR:-/run/initramfs/dracut.conf.d}
+[ -x "$plugin" ] || { echo "no rescue plugin installed; nothing to do"; exit 0; }
+read -r mid <"${USHAOS_MACHINE_ID_FILE:-/etc/machine-id}"
+k=$(uname -r)
+mkdir -p "$confdir"
+conf="$confdir/91-ushaos-rescue-now.conf"
+echo 'dracut_rescue_image="yes"' >"$conf"
+trap 'rm -f "$conf"' EXIT
+KERNEL_INSTALL_VERBOSE=1 "$plugin" add "$k" "/boot/$mid/$k" "/lib/modules/$k/vmlinuz"

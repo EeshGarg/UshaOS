@@ -1,0 +1,10 @@
+[Unit]
+Description=UshaOS: build the rescue boot entry after the first boot settles (ADR 0017)
+ConditionPathExists=!/run/initramfs/live
+
+[Timer]
+# After login and the first-run Setup, not during them.
+OnBootSec=5min
+
+[Install]
+WantedBy=timers.target
