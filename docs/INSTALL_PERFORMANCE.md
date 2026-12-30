@@ -60,6 +60,29 @@ not logged), `kernel-install add`, `grub2-mkconfig` three times, and
 `efibootmgr`. The console copy of the logs carries no times, so the next run
 stamps each line (c301651); the generic rescue initramfs is the main suspect.
 
+### Third measurement: lz4hc EROFS (3431ebd, c301651), rejected
+
+Only the live root's compression changed (lzma level 6 to lz4hc level 12);
+the harness also stamped each streamed log line (2,844 lines, negligible).
+
+| | 4cf7e00 (lzma) | c301651 (lz4hc) |
+|---|---|---|
+| ISO size | 4.05 GB | 5.28 GB (+30%) |
+| Copy the system | 327 s | **609 s** (1.9x slower) |
+| Anaconda | 484 s | 756 s |
+
+On this VM the copy is bound by reading the install medium (QEMU's emulated
+DVD drive delivered about 12 MB/s of compressed data), not by decompression:
+a bigger image is slower. The switch is back to Fedora's lzma (None). Two
+consequences: these VM copy times probably overstate real USB installs, so a
+faster virtual medium (virtio) and a timed install on hardware are needed for
+realistic numbers; and stronger compression may help here rather than hurt.
+
+Boot loader stage, now timed per line: `kernel-install add` takes 89 s of its
+~93 s. The explicit host-only `dracut -f` that follows takes 22 s, so most of
+those 89 s are the generic rescue initramfs (dracut-config-rescue). Backlog 59
+moves it off the critical path.
+
 ## 1. What we know (first human boot)
 
 Sources: [record](history/first-human-boot-2026-12-29/FIRST-HUMAN-BOOT.md),

@@ -97,7 +97,7 @@ def profile_xml(features=None) -> str:
     )
 
 
-EROFS_COMPRESSION = "lz4hc,12"  # experiment (backlog 56); None keeps Fedora's "lzma,level=6"
+EROFS_COMPRESSION = None  # lz4hc,12 measured slower (INSTALL_PERFORMANCE.md); None keeps Fedora's "lzma,level=6"
 
 
 def _edit(path: Path, old: str, new: str, count: int = 1) -> None:
