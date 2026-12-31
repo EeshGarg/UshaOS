@@ -91,18 +91,17 @@ timing_report() {
 
 # 1. Live boot.
 t0=$SECONDS
-# The install medium. QEMU's emulated SATA DVD drive delivered about 12 MB/s of
-# compressed data, far below a USB 3 stick, and bounded the copy. virtio-scsi
-# is the default since 2026-12-30; USHAOS_INSTALL_MEDIUM=cdrom gives the old
-# figures (docs/INSTALL_PERFORMANCE.md).
-case "${USHAOS_INSTALL_MEDIUM:-virtio}" in
+# The install medium: QEMU's emulated SATA DVD drive (default, the figures in
+# docs/INSTALL_PERFORMANCE.md) or virtio-scsi. Measured the same (copy 325 vs
+# 344 s on one ISO), so the medium does not bound the copy.
+case "${USHAOS_INSTALL_MEDIUM:-cdrom}" in
 	cdrom) medium=(-cdrom "$iso") ;;
 	virtio) medium=(-device virtio-scsi-pci,id=scsi0
 		-drive if=none,id=cd0,media=cdrom,readonly=on,format=raw,file="$iso"
 		-device scsi-cd,drive=cd0,bus=scsi0.0,bootindex=0) ;;
 	*) echo "USHAOS_INSTALL_MEDIUM: cdrom or virtio" >&2; exit 2 ;;
 esac
-echo "install medium: ${USHAOS_INSTALL_MEDIUM:-virtio}"
+echo "install medium: ${USHAOS_INSTALL_MEDIUM:-cdrom}"
 vm live "${medium[@]}" -boot d
 if ! wait_log "USHAOS-HEALTH: result" 1200; then health; stop_vm; exit 1; fi
 health

@@ -71,12 +71,9 @@ the harness also stamped each streamed log line (2,844 lines, negligible).
 | Copy the system | 327 s | **609 s** (1.9x slower) |
 | Anaconda | 484 s | 766 s (host clock 776) |
 
-On this VM the copy is bound by reading the install medium (QEMU's emulated
-DVD drive delivered about 12 MB/s of compressed data), not by decompression:
-a bigger image is slower. The switch is back to Fedora's lzma (None). Two
-consequences: these VM copy times probably overstate real USB installs, so a
-faster virtual medium (virtio) and a timed install on hardware are needed for
-realistic numbers; and stronger compression may help here rather than hurt.
+The switch is back to Fedora's lzma (None). Why lz4hc was slower is not
+known: a later run (fifth measurement) rules out the install medium as the
+limit, which was the first explanation given here.
 
 Boot loader stage, now timed per line: `kernel-install add` takes 89 s of its
 ~93 s. The explicit host-only `dracut -f` that follows takes 22 s, so most of
@@ -99,6 +96,17 @@ kernel-install's own host-only initramfs (39 s), which Anaconda's
 "Generating initramfs" step then builds again (35 s). Skipping one of the two
 would have to apply to the install only, because kernel updates rely on
 kernel-install's build; not done.
+
+### Fifth measurement: virtio-scsi install medium (1d458d9 ISO, a90d0b7)
+
+Same ISO as the fourth measurement; only the virtual drive changed (SATA DVD
+to virtio-scsi). Copy 344 s (was 325), Anaconda 445 s guest clock (was 425),
+ISO start to healthy installed system 745 s (was 720). Within run-to-run
+noise or slightly worse: the medium does not bound the copy. The test keeps
+the SATA drive as its default; `USHAOS_INSTALL_MEDIUM=virtio` selects the
+other. Remaining suspects for the copy's ~30 MB/s: rsync's per-file cost
+(261,508 files with SELinux labels), writes to the qcow2 disk, the worker's
+own storage. Not measured.
 
 ## 1. What we know (first human boot)
 
