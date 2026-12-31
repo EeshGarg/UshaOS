@@ -20,7 +20,12 @@ iso=$1; dir=$(mkdir -p "$2" && cd "$2" && pwd)
 # shim and signed boot loader Anaconda writes, not only the medium's.
 code=/usr/share/OVMF/OVMF_CODE_4M.ms.fd
 cp /usr/share/OVMF/OVMF_VARS_4M.ms.fd "$dir/install-vars.fd"
-qemu-img create -q -f qcow2 "$dir/disk.qcow2" 24G
+# The target disk: qcow2 (default, the figures in docs/INSTALL_PERFORMANCE.md)
+# or a sparse raw file, to tell qcow2 write cost apart from the copy itself.
+fmt=${USHAOS_INSTALL_DISK:-qcow2}
+case $fmt in qcow2|raw) ;; *) echo "USHAOS_INSTALL_DISK: qcow2 or raw" >&2; exit 2 ;; esac
+qemu-img create -q -f "$fmt" "$dir/disk.$fmt" 24G
+echo "install disk: $fmt"
 accel=tcg; [ -w /dev/kvm ] && accel=kvm
 
 vm() { # vm <phase> [extra qemu args...]
@@ -30,7 +35,7 @@ vm() { # vm <phase> [extra qemu args...]
 		-global driver=cfi.pflash01,property=secure,value=on \
 		-drive if=pflash,format=raw,unit=0,readonly=on,file="$code" \
 		-drive if=pflash,format=raw,unit=1,file="$dir/install-vars.fd" \
-		-drive if=virtio,format=qcow2,file="$dir/disk.qcow2" "$@" \
+		-drive if=virtio,format=$fmt,file="$dir/disk.$fmt" "$@" \
 		-netdev user,id=n0 -device virtio-net-pci,netdev=n0 -device virtio-vga -display none \
 		-chardev socket,id=ser0,path="$sock",server=on,wait=off,logfile="$serial" -serial chardev:ser0 \
 		-monitor unix:"$dir/mon-$phase.sock",server,nowait -daemonize -pidfile "$dir/qemu.pid"
