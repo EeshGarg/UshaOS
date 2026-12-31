@@ -22,7 +22,7 @@ code=/usr/share/OVMF/OVMF_CODE_4M.ms.fd
 cp /usr/share/OVMF/OVMF_VARS_4M.ms.fd "$dir/install-vars.fd"
 # The target disk: qcow2 (default, the figures in docs/INSTALL_PERFORMANCE.md)
 # or a sparse raw file, to tell qcow2 write cost apart from the copy itself.
-fmt=${USHAOS_INSTALL_DISK:-qcow2}
+fmt=${USHAOS_INSTALL_DISK:-raw}  # TEMPORARY: raw-disk measurement
 case $fmt in qcow2|raw) ;; *) echo "USHAOS_INSTALL_DISK: qcow2 or raw" >&2; exit 2 ;; esac
 qemu-img create -q -f "$fmt" "$dir/disk.$fmt" 24G
 echo "install disk: $fmt"
