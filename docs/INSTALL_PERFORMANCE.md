@@ -108,6 +108,14 @@ other. Remaining suspects for the copy's ~30 MB/s: rsync's per-file cost
 (261,508 files with SELinux labels), writes to the qcow2 disk, the worker's
 own storage. Not measured.
 
+### Sixth measurement: raw target disk (1d458d9 ISO, 76cf50a)
+
+Same ISO again; only the target disk changed (qcow2 to a sparse raw file,
+`USHAOS_INSTALL_DISK=raw`). Copy 345 s (qcow2: 325), Anaconda 466 s host
+clock, ISO start to healthy installed system 750 s (qcow2: 720). No faster:
+qcow2 does not bound the copy either. Left: rsync's per-file cost and the
+worker's own storage; neither measured. The test keeps qcow2 as its default.
+
 ## 1. What we know (first human boot)
 
 Sources: [record](history/first-human-boot-2026-12-29/FIRST-HUMAN-BOOT.md),
