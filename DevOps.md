@@ -45,14 +45,13 @@ awaiting worker".
 
 ## Compute placement
 - Development workstation (coordinator): coordination and single test files
-  being changed. RAM at most 70% while workers have room; full suites run in
-  CI. Never builds images, never runs apply/rollback live.
-- ISO builds: free GitHub-hosted runners, in a disposable privileged
-  container. Cost: none (public repository).
-- MrLAN fleet workers (within their operating windows): the dispatcher runs npm jobs on
-  Windows workers only, so no UshaOS job is eligible today. Re-check when
-  Linux/container jobs are supported. Never claim distribution from
-  connectivity alone.
+  being changed. RAM at most 70% (hard ceiling 90%). Never builds images,
+  never runs apply/rollback live.
+- ISO builds, boot tests and the timed install: the MrLAN worker (Precision),
+  in a disposable container, from PowerShell (`fleet.mjs start precision
+  <snapshot> ushaos-build|ushaos-boot|ushaos-install ...`). GitHub Actions is
+  off for billing (owner, 2026-12-27): commits only, with `[skip ci]`.
+- Full suite and soak: the MrLAN worker as above (`offload-test.ps1`).
 
 ## Storage
 - Images, VM disks and build output never enter git (`.gitignore`).
@@ -64,3 +63,25 @@ awaiting worker".
 Remix branding verified; boot test PASS under UEFI and Secure Boot; checksums
 and package manifest; known limitations documented (`docs/iso.md`); owner
 approval. Only then publish.
+
+## DevOps Doctrine v3 compliance (backlog 71, 2027-01-01)
+Measured against the public edition, `docs/DevOps-Doctrine-v3.md`. "Met"
+means something in this repository does it today. Each gap has a backlog row.
+
+| Requirement (section) | State | Evidence or gap | Backlog |
+|---|---|---|---|
+| Five stages with gates (2) | partial | Backlog rows carry a done-when test and a state; no stage field per item | 73 |
+| Rollback path for every deployment (2) | met | Journal, `ushaos revert`, rescue entry (ADR 0017) | - |
+| Required live folders (7) | partial | Present: competitors, tools, reports, tests, docs, questions. Missing: ai-ops (AI_OPS.md at the top), research, history (under docs/history), scripts (under tools), demos (outside the repo, by size), roadmap (docs/roadmap.md), crossbreeding, release | 74 |
+| Push at ten commits ahead (8) | met | Every commit is pushed (`[skip ci]`) | - |
+| Move on while compute runs (8) | met | Builds run on the worker while the next item is worked | - |
+| Offload mechanical work (8) | met | Builds, boots, installs, full suite on MrLAN | - |
+| Competitor list with missing features (8) | partial | `competitors/` lists competitors; the founder asks for their features to be implemented: no table of feature, owner and state | 75 |
+| Heartbeat and hourly report (8) | met | MrManager registration, `reports/` hourly, legislature ticker | - |
+| Orders from an uploaded PDF, with receipts (8) | partial | Postmortems are recorded (docs/history); no acknowledgment and completion receipt per order item | 76 |
+| Backup verification (8) | partial | Demo images are hashed and checked on copy; no restore test | 77 |
+| Budget per item (8) | gap | No unit or maximum on backlog items | 73 |
+| Independent verification (8) | partial | Tests are machine checks; no separate verifier agent reviews changes | 78 |
+| Shared test cache (8) | met | `tools/testcache.py` | - |
+| Persistent historians (8) | partial | `docs/history/` kept by hand at milestones; no historian role | 74 |
+| Critical measurements (8) | partial | Install and boot times measured (docs/INSTALL_PERFORMANCE.md); cost per feature, regression rate, time blocked not tracked | 79 |
