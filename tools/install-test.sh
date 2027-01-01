@@ -305,7 +305,7 @@ echo "MX-""SETUP"'
 	echo "screendump $dir/screen-maximize.ppm" | socat - UNIX-CONNECT:"$m" >/dev/null 2>&1 || true
 	local l; l=$(grep -a "MX-OPEN \|MX-UP \|MX-UPAGAIN \|MX-SHIFTUP " "$serial" | grep -v '"MX-' | tr -d '\r')
 	echo "$l"
-	full() { printf '%s\n' "$l" | grep -a "MX-$1 " | tail -1 | awk '{print ($(NF-2) == $NF) ? "yes" : "no"}'; }
+	full() { printf '%s\n' "$l" | grep -a "MX-$1 " | tail -1 | awk '{print (($(NF-2) == $NF) ? "yes" : "no")}'; }  # parenthesized for mawk
 	if ! printf '%s\n' "$l" | grep -q "USHA-MAX"; then
 		echo "verdict: maximize probe gave no reading (KWin script output not captured)"; return 1; fi
 	if [ "$(full OPEN)" = no ] && [ "$(full UP)" = yes ] && [ "$(full UPAGAIN)" = no ] && [ "$(full SHIFTUP)" = yes ]; then
