@@ -118,7 +118,7 @@ mark live-boot-to-health "$t0"
 # read and decompression alone); 2) Anaconda's own rsync onto the target disk
 # as Btrfs zstd:1, Fedora's default; 3) the same files through tar without
 # ACLs or xattrs (write cost without rsync's per-file work and labels).
-if [ "${USHAOS_INSTALL_BENCH:-}" = copy ]; then
+if [ "${USHAOS_INSTALL_BENCH:-copy}" = copy ]; then  # TEMPORARY: one benchmark run
 	type_serial "" 2; type_serial liveuser 8
 	type_serial "echo $(base64 -w0 <<'BENCH'
 set -u
