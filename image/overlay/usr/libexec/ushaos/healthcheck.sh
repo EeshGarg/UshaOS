@@ -198,20 +198,25 @@ check flatpak-icons flatpak_icons
 if grep -q '^features=.*\bvm\b' /usr/lib/ushaos/image-edition; then
 check usha-vm sh -c 'command -v virt-manager >/dev/null && virsh --version >/dev/null &&
 	ushaos features | grep -qx "vm on" && { [ -c /dev/kvm ] && echo "vm on, kvm" || echo "vm on, no /dev/kvm: guests run emulated"; }'
-# Backlog 65: the stack works with no manual step (no service to enable, no
-# network to start): a VM is created, boots and is deleted, KVM or emulated.
-# Run as root; how the desktop user reaches qemu:///system is an open owner
-# decision (Fedora prompts for the admin password).
-vm_life() { c="virsh -q -c qemu:///system"; t=kvm; [ -c /dev/kvm ] || t=qemu
+# Backlog 65: a VM is created, boots and is deleted with no manual step (no
+# service to enable, no network to start, no group, no password), KVM or
+# emulated. As root on the system connection (the stack, and its default
+# network); as the desktop user on the user's own connection (ADR 0022).
+vm_life() { # vm_life <connection-uri> [runner...]
+	local uri=$1; shift
+	"$@" sh -c 'c="virsh -q -c $1"; t=kvm; [ -r /dev/kvm ] && [ -w /dev/kvm ] || t=qemu
 	x=$(mktemp)
-	printf '<domain type="%s"><name>ushaos-healthcheck</name><memory unit="MiB">128</memory><os><type>hvm</type></os><devices><console type="pty"/></devices></domain>' "$t" >"$x"
+	printf "<domain type=\"%s\"><name>ushaos-healthcheck</name><memory unit=\"MiB\">128</memory><os><type>hvm</type></os><devices><console type=\"pty\"/></devices></domain>" "$t" >"$x"
 	$c destroy ushaos-healthcheck >/dev/null 2>&1; $c undefine ushaos-healthcheck >/dev/null 2>&1
-	$c net-info default | grep -q "^Active: *yes" || { echo "default network inactive"; rm -f "$x"; return 1; }
+	case $1 in *system) $c net-info default | grep -q "^Active: *yes" || { echo "default network inactive"; rm -f "$x"; exit 1; } ;; esac
 	$c define "$x" >/dev/null && $c start ushaos-healthcheck >/dev/null && sleep 3 &&
 	s=$($c domstate ushaos-healthcheck) && $c destroy ushaos-healthcheck >/dev/null &&
 	$c undefine ushaos-healthcheck >/dev/null; r=$?; rm -f "$x"
-	[ $r = 0 ] && echo "created, $s ($t), deleted" && [ "$s" = running ]; }
-check usha-vm-lifecycle vm_life
+	[ $r = 0 ] && echo "created, $s ($t), deleted on $1" && [ "$s" = running ]' _ "$uri"; }
+check usha-vm-lifecycle vm_life qemu:///system
+session usha-vm-user vm_life qemu:///session as_user
+grep -q "qemu:///session" /usr/local/share/applications/virt-manager.desktop 2>/dev/null &&
+	say "usha-vm-launcher ok opens qemu:///session" || { say "usha-vm-launcher FAIL not set to the user session"; fails=$((fails + 1)); }
 else
 check usha-vm sh -c 'echo "not in the $(sed -n "s/^profile=//p" /usr/lib/ushaos/image-edition) edition"'
 fi

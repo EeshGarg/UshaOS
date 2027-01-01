@@ -255,3 +255,21 @@ GPGKey=mQINBFlD2sABEADsiUZUOYBg1UdDaWkEdJYkTSZD68214m8Q1fbrP5AptaUfCl8KYKFMNoAJR
 [[conditional]]
 if = "feature.vm"
 install = ["qemu-kvm", "libvirt", "virt-manager"]
+
+# USHA VM opens the user's own connection (ADR 0022): no administrator password,
+# no group. This launcher shadows Fedora's virt-manager.desktop (/usr/local/share
+# comes first in XDG_DATA_DIRS); the system connection stays one click away.
+[[conditional.files]]
+path = "/usr/local/share/applications/virt-manager.desktop"
+mode = "0644"
+content = """[Desktop Entry]
+Type=Application
+Name=USHA VM
+GenericName=Virtual Machine Manager
+Comment=Create and run virtual machines; no administrator password needed
+Icon=virt-manager
+Exec=virt-manager --connect qemu:///session
+Terminal=false
+Categories=System;Emulator;
+Keywords=vm;virtual;machine;kvm;qemu;virt-manager;
+"""
