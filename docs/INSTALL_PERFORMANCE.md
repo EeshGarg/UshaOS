@@ -135,6 +135,31 @@ the medium (ruled out as the drive type, not as the backing file's
 throughput) or decompressing it. Next: time a plain sequential read of
 the image file, which separates the two.
 
+### Eighth measurement: decompression is the bound (34cfd1d, same image inputs as 1d458d9)
+
+`USHAOS_INSTALL_BENCH=read`, a fresh Desktop build (nothing under `image/`,
+`ushaos/` or the build tools changed since 1d458d9), caches dropped before each:
+
+| Step | Seconds |
+|---|---|
+| Read the 4.06 GB image file sequentially (the medium, no decompression) | 9 |
+| Read every file, one reader (as rsync does) | 251 |
+| Read every file, 4 readers | 96 |
+
+The medium delivers ~450 MB/s, so it is not the bound. Reading the files
+costs 251 s with one reader and 96 s with four: the copy is bound by
+decompressing the image's `lzma,level=6` on one CPU, which rsync's single
+reader imposes. Two directions, not yet tried:
+
+1. A faster-decompressing EROFS algorithm. zstd decompresses several times
+   faster than LZMA at a similar ratio (kernel support since 6.10; F45
+   ships 7.3). The lz4hc result (slower) conflicts with this reasoning and
+   its cause is still unknown; this benchmark, run on an lz4hc build, would
+   explain it.
+2. Parallel decompression ahead of rsync: a prefetcher reading files in
+   rsync's order with several readers, so rsync reads from cache. Saving
+   up to ~150 s; needs care with the VM's memory (9.9 GB payload, 6 GB RAM).
+
 ## 1. What we know (first human boot)
 
 Sources: [record](history/first-human-boot-2026-12-29/FIRST-HUMAN-BOOT.md),
