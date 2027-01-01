@@ -1,0 +1,39 @@
+# 0019: Third Boot defaults, Docker, and what Chameleon means
+
+Status: accepted, 2027-01-01 (owner answers after the second human boot).
+
+## Context
+The founder's second boot postmortem (docs/history/second-human-boot-2027-01-01)
+says UshaOS ships Fedora's choices and then asks the user to install
+UshaOS's own; that the Fedora alternatives to chosen apps must go; and that
+Chameleon was built as edition layering when it is meant to be switching
+desktop environments.
+
+## Decision
+1. **Defaults are installed, not offered.** The desktop image ships Brave
+   Origin, VLC, qBittorrent, VSCodium, Vim, 7-Zip, Docker, Git, ONLYOFFICE and
+   a display brightness control. UshaOS Setup is for optional software only.
+2. **Removed from the default install** (owner): Firefox; LibreOffice; the KDE
+   PIM suite (KMail, Kontact, KOrganizer, KAddressBook, Akregator and their
+   connectors); the card and puzzle games (KPatience, KMahjongg, KMines);
+   NeoChat, Qrca, KMouth, Dragon Player and Elisa (VLC covers video and
+   music); the Fedora-branded tools (Fedora Media Writer, Fedora Account
+   Settings). Shared libraries and desktop dependencies stay; each removal is
+   checked against what still requires it.
+3. **Docker is Fedora's `moby-engine`** (with the `docker` CLI), from Fedora's
+   own repositories: no third-party repository.
+4. **Chameleon is desktop-environment switching.** `ushaos desktop
+   kde|gnome|i3` downloads the chosen environment on demand, switches the
+   login session, keeps the user's files and settings, and can be undone.
+   Switching between editions (Desktop, Server, Minima, Embedded, Network,
+   Absolute) moves to its own command, `ushaos edition`. They may share the
+   transaction journal; their interfaces and tests stay separate.
+
+## Consequences
+- The ISO changes size (more apps in, several suites out); measured at the
+  next build.
+- `ushaos revert` still returns to plain Fedora, which brings Fedora's
+  defaults back.
+- The current `ushaos profiles`/`plan` profile layering is renamed in the
+  docs as edition management; Chameleon's new command is designed before it
+  is built (backlog 69).
