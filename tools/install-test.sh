@@ -113,7 +113,7 @@ health
 mark live-boot-to-health "$t0"
 
 # Copy benchmark (backlog 56), USHAOS_INSTALL_BENCH=copy (or read: the read steps
-# only): instead of installing,
+# only; prefetch: rsync with 4 readers decompressing ahead of it): instead of installing,
 # time the three parts of Anaconda's copy separately in the live session, with
 # caches dropped before each. 0) read the image file itself, sequentially
 # (the medium without decompression); 1) read every file of the payload image (source
@@ -121,7 +121,7 @@ mark live-boot-to-health "$t0"
 # as Btrfs zstd:1, Fedora's default; 3) the same files through tar without
 # ACLs or xattrs (write cost without rsync's per-file work and labels).
 bench=${USHAOS_INSTALL_BENCH:-}
-if [ "$bench" = copy ] || [ "$bench" = read ]; then
+if [ "$bench" = copy ] || [ "$bench" = read ] || [ "$bench" = prefetch ]; then
 	type_serial "" 2; type_serial liveuser 8
 	type_serial "echo $(base64 -w0 <<'BENCH'
 set -u
@@ -131,6 +131,15 @@ files=$(find /mnt/src -xdev -type f | wc -l); bytes=$(du -sxb /mnt/src | cut -f1
 echo "CB-""INFO img=$img files=$files bytes=$bytes"
 t() { sync; echo 3 >/proc/sys/vm/drop_caches; s=$(date +%s); "$@"; rc=$?; sync; echo "$(( $(date +%s) - s )) rc=$rc"; }
 fresh() { umount /mnt/dst 2>/dev/null; wipefs -qa /dev/vda; mkfs.btrfs -qf /dev/vda >/dev/null && mount -o compress=zstd:1 /dev/vda /mnt/dst; }
+if [ "${1:-}" = prefetch ]; then
+	# Anaconda's rsync while 4 readers decompress the same files ahead of it,
+	# in rsync's (sorted) order, so rsync mostly reads from the page cache.
+	fresh; sync; echo 3 >/proc/sys/vm/drop_caches; s=$(date +%s)
+	( cd /mnt/src && find . -xdev -type f -print0 | LC_ALL=C sort -z | xargs -0 -P4 -n200 cat >/dev/null; echo $(( $(date +%s) - s )) >/tmp/pf.done ) &
+	rsync -pogAXtlHrDx --no-inc-recursive /mnt/src/ /mnt/dst/; rc=$?; sync; e=$(( $(date +%s) - s )); wait
+	echo "CB-""PREFETCH rsync_seconds=$e rc=$rc prefetch_seconds=$(cat /tmp/pf.done) used=$(du -sxb /mnt/dst | cut -f1)"
+	umount /mnt/dst /mnt/src; wipefs -qa /dev/vda; echo "CB-""DONE"; exit 0
+fi
 r=$(t sh -c 'cat "$1" >/dev/null' _ "$img"); echo "CB-""SEQ seconds=$r (image file, sequential, no decompression)"
 r=$(t sh -c 'find /mnt/src -xdev -type f -print0 | xargs -0 cat >/dev/null'); echo "CB-""READ seconds=$r"
 r=$(t sh -c 'find /mnt/src -xdev -type f -print0 | xargs -0 -P4 -n500 cat >/dev/null'); echo "CB-""READ4 seconds=$r (4 readers)"
