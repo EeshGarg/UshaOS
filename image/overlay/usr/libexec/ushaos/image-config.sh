@@ -32,6 +32,13 @@ command -v flatpak >/dev/null && flatpak config --system --set languages "en"
 ushaos "${args[@]}" apply "${feat[@]}" --yes
 command -v flatpak >/dev/null && flatpak config --system --unset languages
 ushaos "${args[@]}" plan | grep -q "no changes"  # bare plan: the applied profile
+# Boot entries written when the image's kernel was installed predate the
+# identity and say "Fedora Linux" (Third Boot identity check, backlog 67).
+# Later kernels take the name from /etc/os-release on their own.
+name=$(. /etc/os-release && echo "$NAME")
+for e in /boot/loader/entries/*.conf; do
+	[ -e "$e" ] && sed -i "s/^title Fedora Linux /title $name /" "$e"
+done
 # Bytecode that validates by source hash, not mtime, so rebuilds match.
 python3 -m compileall -q -f --invalidation-mode checked-hash /usr/lib/ushaos
 # Usha+A, I opens the AI launcher. kglobalaccel registers application shortcuts
