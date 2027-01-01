@@ -171,8 +171,11 @@ Both tried. Same benchmark, caches dropped before each step:
 
 zstd decompresses the payload 4.3x faster with one reader, and the live
 session reaches its desktop 9 s sooner. The zstd image booted with every
-health check passing (UEFI). ISO size, a timed install and the other boot
-modes: measuring.
+health check passing in all three modes (UEFI 27.9 s, Secure Boot 29.5 s,
+basic graphics 12.9 s). Timed install (4ec12a9, same VM): copy 101 s (was
+325), Anaconda 216 s (was 441), ISO start to healthy installed system 474 s
+(was 720); installed system PASS, rescue entry deferred then built. ISO
+4.71 GB (was 4.06). Adopted as ADR 0018.
 
 Prefetch (LZMA image, 15ad6ad): 4 readers in sorted order finished in
 120 s, but rsync still took 313 s (308 s without). It gains nothing: rsync
