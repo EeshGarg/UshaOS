@@ -1,7 +1,8 @@
 # 0020: Chameleon's `ushaos desktop` command (design)
 
-Status: proposed, 2027-01-01. Awaiting the owner; nothing is built yet (ADR 0019: "designed before it is
-built"; the founder: "ask or hold your piece on the architecture").
+Status: accepted, 2027-01-01 (owner: "go with your recommendations"). The three questions below are
+answered as recommended: Sway is offered as the i3-style environment, the previous environment stays
+installed after a switch (`--remove` takes it away), and the default session is machine-wide.
 
 ## Goal
 Switch the desktop environment (KDE, GNOME, i3) in one command, keep the user's files and settings, and be

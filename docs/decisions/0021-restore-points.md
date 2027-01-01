@@ -1,7 +1,7 @@
 # 0021: Restore points before every update (design)
 
-Status: proposed, 2027-01-01. Awaiting the owner (it adds a btrfs subvolume and uses disk space on every
-installed system). Backlog 80; competitors/FEATURES.md row 1 (Linux Mint's Timeshift, openSUSE's snapper).
+Status: accepted, 2027-01-01 (owner: "go with your recommendations"): on by default, 10 transaction
+pairs, at most 20% of the file system. Backlog 80; competitors/FEATURES.md row 1 (Linux Mint's Timeshift, openSUSE's snapper).
 
 ## Problem
 `ushaos rollback` undoes UshaOS's own changes exactly, but it doesn't cover anything else. A Fedora update
