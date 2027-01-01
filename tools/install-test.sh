@@ -244,9 +244,10 @@ new_user_test() { # Backlog 62, 63: a user created the way Plasma Setup does (Ac
 	as_root 'set -e
 busctl call org.freedesktop.Accounts /org/freedesktop/Accounts org.freedesktop.Accounts CreateUser ssi setuptest "Setup Test" 1 >/dev/null
 echo setuptest:ushaos-test-only | chpasswd
-mkdir -p /etc/sddm.conf.d
-printf "[Autologin]\nUser=setuptest\nSession=plasma\n" >/etc/sddm.conf.d/zz-install-test.conf
-systemctl restart sddm
+# Plasma Login Manager (Fedora 45 KDE) reads [Autologin] from /etc/plasmalogin.conf.d/.
+mkdir -p /etc/plasmalogin.conf.d
+printf "[Autologin]\nUser=setuptest\nSession=plasma\n" >/etc/plasmalogin.conf.d/zz-install-test.conf
+systemctl restart display-manager
 for i in $(seq 120); do pgrep -u setuptest -x plasmashell >/dev/null && break; sleep 2; done
 sleep 30
 u=$(id -u setuptest)
