@@ -354,6 +354,18 @@ Wants=snapper-cleanup.timer
 if = "feature.vm"
 install = ["qemu-kvm", "libvirt", "virt-manager"]
 
+# libvirt owns its bridges. Left to NetworkManager, the live session's virbr0
+# was saved by the installer and recreated at the installed system's first
+# boot, so the default network could not start ("Network is already in use by
+# interface virbr0"; Third Boot install test, 2027-01-01).
+[[conditional.files]]
+path = "/etc/NetworkManager/conf.d/50-ushaos-vm.conf"
+mode = "0644"
+content = """# UshaOS USHA VM: libvirt manages its own bridges and guest taps.
+[keyfile]
+unmanaged-devices=interface-name:virbr*;interface-name:vnet*
+"""
+
 # USHA VM opens the user's own connection (ADR 0022): no administrator password,
 # no group. This launcher shadows Fedora's virt-manager.desktop (/usr/local/share
 # comes first in XDG_DATA_DIRS); the system connection stays one click away.
