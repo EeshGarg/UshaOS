@@ -25,6 +25,10 @@ desktop environments.
    music); the Fedora-branded tools (Fedora Media Writer, Fedora Account
    Settings). Shared libraries and desktop dependencies stay; each removal is
    checked against what still requires it.
+   They are the desktop profile's `packages.remove`, applied through the
+   journal at image build like everything else the profile does, so `ushaos
+   revert` reinstalls them; the boot health check (`chameleon-converged`)
+   fails if a removal took anything the profile installs.
 3. **Docker is Fedora's `moby-engine`** (with the `docker` CLI), from Fedora's
    own repositories: no third-party repository.
 4. **Chameleon is desktop-environment switching.** `ushaos desktop

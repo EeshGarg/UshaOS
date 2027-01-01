@@ -14,12 +14,13 @@ args=(--no-hardware)
 feat=(--profile "$profile")
 for f in "${names[@]}"; do feat+=(--enable "$f"); done
 ushaos "${args[@]}" plan "${feat[@]}"
-# Every package must already come from the image definition: no network dnf
-# from inside the build chroot.
+# Every package to install must already come from the image definition: no
+# network dnf install from inside the build chroot. Removing the profile's
+# Fedora alternatives (ADR 0019) is expected and goes through the journal.
 ushaos "${args[@]}" plan "${feat[@]}" --json | python3 -c '
 import json, sys
 acts = json.load(sys.stdin)["actions"]
-pk = [a for a in acts if a["op"] in ("install", "remove")]
+pk = [a for a in acts if a["op"] == "install" or (a["op"] == "remove" and a.get("unneeded_only"))]
 sys.exit(f"image definition is missing packages: {pk}" if pk else 0)'
 ushaos "${args[@]}" apply "${feat[@]}" --yes
 ushaos "${args[@]}" plan | grep -q "no changes"  # bare plan: the applied profile

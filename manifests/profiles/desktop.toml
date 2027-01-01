@@ -16,6 +16,29 @@ install = [
   "vlc", "qbittorrent", "obs-studio", "ollama-base", "ollama-vulkan",
   "python3", "gcc", "gcc-c++", "make",
   "vim-enhanced", "moby-engine", "docker-cli",
+  # The founder's defaults (ADR 0019): 7-Zip, Git, and ddcutil, which lets
+  # Plasma's brightness control reach external monitors (DDC/CI).
+  "7zip", "git", "ddcutil",
+]
+# Fedora's alternatives to the defaults above, removed (ADR 0019): Firefox
+# (Brave Origin), LibreOffice (ONLYOFFICE), the KDE PIM suite, card and puzzle
+# games, NeoChat, Qrca, KMouth, Dragon Player, Elisa and Fedora-branded tools.
+# Applied through the journal, so `ushaos revert` brings them back.
+remove = [
+  "firefox", "firefox-langpacks",
+  "libreoffice-calc", "libreoffice-core", "libreoffice-data", "libreoffice-draw",
+  "libreoffice-emailmerge", "libreoffice-graphicfilter", "libreoffice-gtk3",
+  "libreoffice-gtk4", "libreoffice-help-en", "libreoffice-impress", "libreoffice-kf6",
+  "libreoffice-langpack-en", "libreoffice-math", "libreoffice-ogltrans",
+  "libreoffice-opensymbol-fonts", "libreoffice-pdfimport", "libreoffice-pyuno",
+  "libreoffice-ure", "libreoffice-ure-common", "libreoffice-writer",
+  "akregator", "akregator-libs", "kaddressbook", "kaddressbook-libs", "kmail",
+  "kmail-libs", "kmail-account-wizard", "kontact", "kontact-libs", "korganizer",
+  "korganizer-libs", "pim-sieve-editor", "pim-data-exporter", "pim-data-exporter-libs",
+  "ktnef", "akonadi-import-wizard", "kdepim-addons", "kdepim-runtime", "kdepim-runtime-libs",
+  "kpat", "kmahjongg", "kmines", "libkmahjongg", "libkmahjongg-data", "libkdegames",
+  "neochat", "qrca", "kmouth", "dragon", "dragon-media-backend", "elisa-player",
+  "mediawriter", "kaccounts-fedora",
 ]
 
 # System-wide KDE defaults under /etc/xdg; user settings in $HOME still win.
