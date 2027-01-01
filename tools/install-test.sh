@@ -238,6 +238,38 @@ echo "RI-""CHECK before=$n0 after=$(ls /boot/loader/entries | grep -c -- -0-resc
 	echo "verdict: rescue entry deferred past the install, then built"
 }
 
+new_user_test() { # Backlog 62, 63: a user created the way Plasma Setup does (AccountsService)
+	# gets the text-only Start, a fixed panel and Usha+A, I on the installed system.
+	login
+	as_root 'set -e
+busctl call org.freedesktop.Accounts /org/freedesktop/Accounts org.freedesktop.Accounts CreateUser ssi setuptest "Setup Test" 1 >/dev/null
+echo setuptest:ushaos-test-only | chpasswd
+mkdir -p /etc/sddm.conf.d
+printf "[Autologin]\nUser=setuptest\nSession=plasma\n" >/etc/sddm.conf.d/zz-install-test.conf
+systemctl restart sddm
+for i in $(seq 120); do pgrep -u setuptest -x plasmashell >/dev/null && break; sleep 2; done
+sleep 30
+u=$(id -u setuptest)
+js='"'"'var o = []; panels().forEach(function (p) { p.widgets().forEach(function (w) { if (w.type == "org.kde.plasma.kickoff") { w.currentConfigGroup = ["General"]; o.push("label=" + w.readConfig("menuLabel", "unset") + " icon=[" + w.readConfig("icon", "unset") + "] floating=" + p.floating); } }); }); print(o.join(";"));'"'"'
+p=$(runuser -u setuptest -- env DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$u/bus busctl --user call org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell evaluateScript s "$js" || true)
+echo "NU-""PANEL $p"
+echo "NU-""SHORTCUT $(grep -A1 "ushaos-ai" /home/setuptest/.config/kglobalshortcutsrc | tr "\n" " ")"
+echo "NU-""READY"'
+	wait_log "NU-READY" 600 || { echo "verdict: new user session did not start"; return 1; }
+	local m=$dir/mon-installed.sock c
+	for c in "sendkey meta_l-a" "sendkey i"; do echo "$c" | socat - UNIX-CONNECT:"$m" >/dev/null 2>&1 || true; sleep 1; done
+	sleep 8
+	echo "screendump $dir/screen-new-user.ppm" | socat - UNIX-CONNECT:"$m" >/dev/null 2>&1 || true
+	as_root 'echo "NU-""KEY $(journalctl -b -t ushaos-ai --no-pager -o cat | grep -c "ushaos-ai: launched")"'
+	wait_log "NU-KEY " 120 || return 1
+	grep -a "NU-PANEL \|NU-SHORTCUT \|NU-KEY " "$serial" | grep -v '"NU-' | tr -d '\r'
+	local rc=0
+	grep -aq 'NU-PANEL .*label=Start icon=\[\] floating=false' "$serial" || { echo "verdict: new user's panel is not text-only and fixed"; rc=1; }
+	grep -aq 'NU-KEY [1-9]' "$serial" || { echo "verdict: Usha+A, I did not start UshaOS AI for the new user"; rc=1; }
+	[ $rc = 0 ] && echo "verdict: new user has Start, a fixed panel and Usha+A, I"
+	return $rc
+}
+
 # 3. Installed boot: the disk alone.
 t2=$SECONDS
 vm installed -boot c
@@ -249,6 +281,7 @@ timing_report
 if ! installed_pass; then stop_vm; echo "verdict: installed system did not pass"; exit 1; fi
 echo "verdict: installed system PASS"
 rescue_test || { stop_vm; exit 1; }
+new_user_test || { stop_vm; exit 1; }
 if [ "${USHAOS_UPDATE_TEST:-0}" != 1 ]; then rc=0; boot_health_test || rc=1; stop_vm; exit "$rc"; fi
 
 # 4. Update the installed system from Fedora's mirrors, reboot, check again.
