@@ -720,7 +720,8 @@ class IdentityTests(Sandbox):
         base = (self.root / "usr/lib/os-release").read_text()
         out = planner.parse_os_release(planner.rebrand(base, "UshaOS"))
         self.assertEqual(out["NAME"], "UshaOS")
-        self.assertEqual(out["PRETTY_NAME"], "UshaOS on Fedora Linux 41 (KDE Plasma)")
+        self.assertEqual(out["PRETTY_NAME"], "UshaOS 41 (KDE Plasma)")  # no "Fedora" (backlog 67)
+        self.assertEqual(out["DEFAULT_HOSTNAME"], "ushaos")
         self.assertEqual((out["ID"], out["VERSION_ID"], out["VARIANT_ID"]), ("fedora", "41", "kde"))
         self.assertNotIn("LOGO", out)
 
@@ -736,7 +737,7 @@ class IdentityTests(Sandbox):
         base.write_text(base.read_text().replace("41", "42"))
         (a,) = self.plan().actions
         self.assertEqual(a["path"], "/etc/os-release")
-        self.assertIn("UshaOS on Fedora Linux 42", a["content"])
+        self.assertIn('PRETTY_NAME="UshaOS 42 (KDE Plasma)"', a["content"])
 
     @unittest.skipUnless(hasattr(os, "symlink") and os.name == "posix", "Fedora's link: POSIX only")
     def test_replaces_fedoras_link_and_rollback_restores_the_link(self):

@@ -9,6 +9,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 from dataclasses import dataclass, field
 
 from . import kconfig
@@ -86,24 +87,31 @@ def _quote(value: str) -> str:
 
 
 def rebrand(base: str, name: str) -> str:
-    """Fedora's os-release with NAME and PRETTY_NAME naming UshaOS. ID,
-    VERSION_ID and VARIANT_ID stay Fedora's, so tools, upgrades and this
-    planner still recognise the system. LOGO goes: the branding is text only."""
+    """Fedora's os-release naming UshaOS: NAME, PRETTY_NAME (what the installer
+    title and boot entries show) and DEFAULT_HOSTNAME. ID, VERSION_ID and
+    VARIANT_ID stay Fedora's, so tools, upgrades and this planner still
+    recognise the system. LOGO goes: the branding is text only."""
     fields = parse_os_release(base)
-    pretty = fields.get("PRETTY_NAME")
+    version = fields.get("VERSION") or fields.get("VERSION_ID")
+    pretty = f"{name} {version}" if version else name
+    host = re.sub(r"[^a-z0-9-]", "", name.lower()) or "localhost"
     out = [f"# {name} identity over {OS_RELEASE_BASE}, written by ushaos; `ushaos revert` restores Fedora's."]
-    seen_pretty = False
+    seen = set()
     for line in base.splitlines():
         key = line.split("=", 1)[0].strip()
         if key == "NAME":
             out.append(f"NAME={_quote(name)}")
         elif key == "PRETTY_NAME":
-            out.append(f"PRETTY_NAME={_quote(f'{name} on {pretty}' if pretty else name)}")
-            seen_pretty = True
+            out.append(f"PRETTY_NAME={_quote(pretty)}")
+        elif key == "DEFAULT_HOSTNAME":
+            out.append(f"DEFAULT_HOSTNAME={_quote(host)}")
         elif key != "LOGO":
             out.append(line)
-    if not seen_pretty:
-        out.append(f"PRETTY_NAME={_quote(name)}")
+        seen.add(key)
+    if "PRETTY_NAME" not in seen:
+        out.append(f"PRETTY_NAME={_quote(pretty)}")
+    if "DEFAULT_HOSTNAME" not in seen:
+        out.append(f"DEFAULT_HOSTNAME={_quote(host)}")
     return "\n".join(out) + "\n"
 
 

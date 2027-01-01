@@ -42,8 +42,11 @@ as_user() { local u; u=$(session_user); [ -n "$u" ] || { echo "no desktop sessio
 
 . /etc/os-release
 say "begin $PRETTY_NAME, kernel $(uname -r), $(systemd-detect-virt 2>/dev/null || echo unknown-virt), live=$live"
-# Text identity (ADR 0012): the name is UshaOS, the ID stays Fedora's.
-check identity sh -c '. /etc/os-release; echo "$PRETTY_NAME"; [ "$NAME" = UshaOS ] && [ "$ID" = fedora ]'
+# Text identity (ADR 0012, backlog 67): the shown name is UshaOS with no
+# "Fedora" (installer title, login banner, boot entries); the ID stays Fedora's.
+check identity sh -c '. /etc/os-release; echo "$PRETTY_NAME; boot entries: $(grep -h "^title" /boot/loader/entries/*.conf 2>/dev/null | sort -u | tr "\n" ";")"
+	[ "$NAME" = UshaOS ] && [ "$ID" = fedora ] && case "$PRETTY_NAME" in *Fedora*) exit 1 ;; esac &&
+	! grep -qh "^title.*Fedora" /boot/loader/entries/*.conf 2>/dev/null'
 check uefi test -d /sys/firmware/efi
 check secure-boot sh -c 'mokutil --sb-state 2>/dev/null || echo "state unknown"'
 check display-manager wait_for 120 systemctl is-active --quiet display-manager.service

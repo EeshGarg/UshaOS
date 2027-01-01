@@ -27,8 +27,11 @@ The owner decided (2026-12-26):
 - The text identity (added 2026-12-26, backlog 41): the base profile's
   `[identity] name = "UshaOS"` makes the planner write `/etc/os-release` as
   Fedora's `/usr/lib/os-release` with `NAME="UshaOS"` and
-  `PRETTY_NAME="UshaOS on Fedora Linux <version> (<edition>)"`. `LOGO` is
-  dropped, because the branding is text only.
+  `PRETTY_NAME="UshaOS <version> (<edition>)"` (until 2027-01-01 "UshaOS on
+  Fedora Linux <version> (<edition>)"; the founder, second human boot: "rip
+  out all fedora naming", backlog 67) and `DEFAULT_HOSTNAME="ushaos"`.
+  `PRETTY_NAME` is what the installer title, the login banner and the boot
+  entries show. `LOGO` is dropped, because the branding is text only.
   - `ID`, `VERSION_ID` and `VARIANT_ID` stay Fedora's. Tools, `dnf
     system-upgrade` and the planner's own compatibility check keep working.
   - Fedora ships `/etc/os-release` as a symbolic link. The journal records
