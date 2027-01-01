@@ -38,8 +38,20 @@ remove = [
   "ktnef", "akonadi-import-wizard", "kdepim-addons", "kdepim-runtime", "kdepim-runtime-libs",
   "kpat", "kmahjongg", "kmines", "libkmahjongg", "libkmahjongg-data", "libkdegames",
   "neochat", "qrca", "kmouth", "dragon", "dragon-media-backend", "elisa-player",
-  "mediawriter", "kaccounts-fedora",
+  "mediawriter", "kaccounts-fedora", "plasma-welcome-fedora",
 ]
+
+# Discover lists one app source, Flathub, not a second "Fedora Flatpaks" remote
+# that Fedora's service adds at every boot (ADR 0019, Fedora-branded tools).
+# A drop-in, not a mask: it is a regular file, journaled, and `ushaos revert`
+# brings the service back. A remote the service already added stays.
+[[files]]
+path = "/etc/systemd/system/flatpak-add-fedora-repos.service.d/50-ushaos.conf"
+mode = "0644"
+content = """# UshaOS (ADR 0019): Flathub is the Flatpak source; `ushaos revert` removes this.
+[Unit]
+ConditionPathExists=/nonexistent/ushaos-keeps-flathub-only
+"""
 
 # System-wide KDE defaults under /etc/xdg; user settings in $HOME still win.
 [[kde]]

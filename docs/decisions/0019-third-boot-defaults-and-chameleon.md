@@ -35,6 +35,10 @@ desktop environments.
    journal at image build like everything else the profile does, so `ushaos
    revert` reinstalls them; the boot health check (`chameleon-converged`)
    fails if a removal took anything the profile installs.
+   Two more Fedora-branded items were found in the image's file list and
+   follow the same rule: `plasma-welcome-fedora` (Fedora pages in the Welcome
+   Center) is removed, and a journaled drop-in stops the "Fedora Flatpaks"
+   remote being added at boot, so Discover lists Flathub only.
 3. **Docker is Fedora's `moby-engine`** (with the `docker` CLI), from Fedora's
    own repositories: no third-party repository.
 4. **Chameleon is desktop-environment switching.** `ushaos desktop
