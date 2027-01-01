@@ -189,7 +189,8 @@ flatpak_icons() { local e=/var/lib/flatpak/exports/share a n=0
 		[ -e "$e/applications/$a.desktop" ] || { echo "$a: no launcher"; return 1; }
 		ls "$e"/icons/hicolor/*/apps/"$a".* >/dev/null 2>&1 || { echo "$a: no icon"; return 1; }
 		n=$((n + 1)); done
-	echo "$n apps, each with a launcher and an icon"; }
+	echo "$n apps, each with a launcher and an icon"
+	[ "$n" -gt 0 ] || ! grep -qE '^features=.*\b(onlyoffice|handbrake|vscodium)\b' /usr/lib/ushaos/image-edition; }
 check flatpak-icons flatpak_icons
 # USHA VM ships in the image (ADR 0010). Hardware virtualization is reported,
 # not required: without /dev/kvm, guests still run, emulated.
