@@ -5,7 +5,7 @@ Every boot of UshaOS operated by a person. Automated boots are in the reports an
 | # | Date | Build | Where | Result | Record |
 |---|---|---|---|---|---|
 | 1 | 2026-12-29 02:37 EST | Server, `9b92b7c` (tag `milestone/first-human-boot-2026-12-29`), ISO c0c5d8e2… | Hyper-V Gen 2, Secure Boot, on the Precision | Installed and used about 25 minutes; defects in backlog 49-52 | [first-human-boot-2026-12-29](first-human-boot-2026-12-29/FIRST-HUMAN-BOOT.md) |
-| 2 | not yet | Desktop, `1d458d9`, ISO 3c02198c… (Operation Second Boot image, shipped 2026-12-31 to demos and the Precision) | | Awaiting the human boot; VM verified (3 live boot modes, install, deferred rescue entry) | release notes ship with the ISO (`README-SECOND-BOOT.txt`) |
+| 2 | 2027-01-01 00:42 EST | Desktop, `1d458d9`, ISO 3c02198c… (Operation Second Boot image, LZMA) | Hyper-V, 10 vCPU, 10 GB (founder) | Installed in about 6 min 30 s and used about 50 minutes; a definite improvement; defects in backlog 60-72 | [second-human-boot-2027-01-01](second-human-boot-2027-01-01/SECOND-HUMAN-BOOT.md) |
 
 ## Reproduce boot 1
 
