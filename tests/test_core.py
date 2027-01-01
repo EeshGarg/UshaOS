@@ -225,16 +225,20 @@ class KConfigTests(unittest.TestCase):
         self.assertEqual(kconfig.set_value(t, "A/B", "k", "2"), "[A][B]\nk=2\n")
 
 
+def installs(plan) -> list[str]:
+    return [p for a in plan.actions if a["op"] == "install" for p in a["packages"]]
+
+
 class PlanApplyTests(Sandbox):
     def test_plan_is_deterministic(self):
         self.assertEqual(self.plan().to_dict(), self.plan().to_dict())
 
     def test_conditional_follows_hardware(self):
-        self.assertIn("powertop", self.plan().actions[0]["packages"])
+        self.assertIn("powertop", installs(self.plan()))
         data = json.loads(self.state.read_text())
         data["hardware"] = {"chassis_type": "3"}
         self.state.write_text(json.dumps(data))
-        self.assertNotIn("powertop", self.plan().actions[0]["packages"])
+        self.assertNotIn("powertop", installs(self.plan()))
 
     def test_apply_then_idempotent_then_rollback(self):
         before_pkgs = self.probe().installed_packages()
@@ -259,10 +263,13 @@ class PlanApplyTests(Sandbox):
         p = planner.build(load_profile(MANIFESTS, "desktop"), probe, {"brave"})
         ops = [(a["op"], a.get("path")) for a in p.actions]
         first_pkg = next(i for i, (op, _) in enumerate(ops) if op in ("install", "remove"))
-        self.assertEqual(ops[:first_pkg], [("file", "/etc/pki/rpm-gpg/ushaos-brave-origin.asc"),
-                                           ("file", "/etc/yum.repos.d/brave-browser.repo")])
-        self.assertIn("brave-origin", p.actions[first_pkg]["packages"])
-        self.assertNotIn("brave-origin", str(self.plan().actions), "opt-in only")
+        self.assertLess(ops.index(("file", "/etc/pki/rpm-gpg/ushaos-brave-origin.asc")), first_pkg)
+        self.assertLess(ops.index(("file", "/etc/yum.repos.d/brave-browser.repo")), first_pkg)
+        self.assertIn("brave-origin", installs(p))
+        # A default since ADR 0019, and the user can still turn it off.
+        self.assertIn("brave-origin", installs(self.plan()))
+        off = planner.build(load_profile(MANIFESTS, "desktop"), self.probe(), disable={"brave"})
+        self.assertNotIn("brave-origin", str(off.actions))
         t = tx.apply(p, probe, tx.FixtureBackend(probe, self.state))
         self.assertEqual(self.plan().actions, [], "brave stays enabled: re-plan empty")
         tx.rollback(t, self.probe(), tx.FixtureBackend(self.probe(), self.state))
@@ -749,7 +756,7 @@ class FeatureTests(Sandbox):
     def test_hardware_neutral_plan_for_image_builds(self):
         p = planner.build(load_profile(MANIFESTS, "desktop"), self.probe(), {"lexe"}, hardware=False)
         self.assertEqual(p.errors, [])
-        installs = p.actions[0]["packages"]
+        installs = [q for a in p.actions if a["op"] == "install" for q in a["packages"]]
         self.assertNotIn("powertop", installs, "build-host hardware must not leak into an image")
         self.assertIn("bubblewrap", installs)
         self.assertFalse(any(c.startswith(("cpu.", "gpu.", "virt.", "chassis.")) for c in p.capabilities))

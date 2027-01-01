@@ -16,11 +16,13 @@ for f in "${names[@]}"; do feat+=(--enable "$f"); done
 ushaos "${args[@]}" plan "${feat[@]}"
 # Every package to install must already come from the image definition: no
 # network dnf install from inside the build chroot. Removing the profile's
-# Fedora alternatives (ADR 0019) is expected and goes through the journal.
+# Fedora alternatives (ADR 0019) is expected and goes through the journal, as
+# do the bundled Flathub apps (the build has network; their remote is pinned).
 ushaos "${args[@]}" plan "${feat[@]}" --json | python3 -c '
 import json, sys
 acts = json.load(sys.stdin)["actions"]
-pk = [a for a in acts if a["op"] == "install" or (a["op"] == "remove" and a.get("unneeded_only"))]
+rpm = lambda a: [p for p in a["packages"] if not p.startswith("flatpak:")]
+pk = [a for a in acts if (a["op"] == "install" and rpm(a)) or (a["op"] == "remove" and a.get("unneeded_only"))]
 sys.exit(f"image definition is missing packages: {pk}" if pk else 0)'
 ushaos "${args[@]}" apply "${feat[@]}" --yes
 ushaos "${args[@]}" plan | grep -q "no changes"  # bare plan: the applied profile

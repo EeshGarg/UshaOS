@@ -67,6 +67,22 @@ class ImageTests(unittest.TestCase):
         self.assertNotIn("<ignore", xml, "KIWI 11.1.31 + dnf5 fail with excludes")
         self.assertNotIn('<package name="fedora-logos"/>', xml)
 
+    def test_bundled_repository_trusts_only_the_pinned_keys(self):
+        # ADR 0019 bundles Brave Origin: the image installs it from Brave's
+        # repository, verified with exactly the keys the feature pins.
+        profile = load_profile(image.REPO / "manifests", "desktop")
+        pinned = next(f.content for c in profile.conditionals if c.capability == "feature.brave"
+                      for f in c.files if f.path.endswith(".asc"))
+        with tempfile.TemporaryDirectory() as d:
+            xml = image.profile_xml(keydir=Path(d))
+            keys = sorted(Path(d).glob("brave-browser-*.asc"))
+            self.assertEqual(len(keys), 3)
+            self.assertEqual("".join(k.read_text() for k in keys).split(), pinned.split())
+            self.assertIn('package_gpgcheck="true"', xml)
+            self.assertEqual(xml.count("<signing key="), 3)
+            self.assertIn('<package name="brave-origin"/>', xml)
+        self.assertNotIn("<repository", image.profile_xml(), "no keys, no repository")
+
     def test_layer_uses_fedoras_profile_name(self):
         # upstream config.sh sets up the KDE live session by matching "KDE" in
         # the profile name; a new name silently skipped it (no desktop).

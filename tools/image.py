@@ -13,10 +13,12 @@ change upstream fails the build loudly instead of being silently ignored.
 from __future__ import annotations
 
 import argparse
+import configparser
 import gzip
 import hashlib
 import json
 import os
+import platform
 import stat
 import shutil
 import sys
@@ -86,13 +88,56 @@ def packages(features=None, profile_id=None) -> list[str]:
     return sorted(want - profile.remove)
 
 
-def profile_xml(features=None) -> str:
+def feature_repos(features=None, profile_id=None, arch=None) -> list[tuple[str, str, list[str]]]:
+    """(alias, baseurl, [armored key, ...]) for every dnf repository an enabled
+    feature writes, such as Brave Origin's (ADR 0019: bundled). The image build
+    installs from it with the same pinned keys the feature installs, so the
+    image and `ushaos apply` trust exactly the same signers."""
+    profile = load_profile(REPO / "manifests", profile_id or edition())
+    if features is None:
+        features = image_features(profile)
+    caps = {f"feature.{f}" for f in set(features) | profile.features}
+    arch = arch or platform.machine()  # the build is native (tools/build-iso.sh)
+    repos = []
+    for c in profile.conditionals:
+        if c.capability not in caps:
+            continue
+        files = {f.path: f.content for f in c.files}
+        for path, text in sorted(files.items()):
+            if not (path.startswith("/etc/yum.repos.d/") and path.endswith(".repo")):
+                continue
+            cfg = configparser.ConfigParser(interpolation=None)
+            cfg.read_string(text)
+            for alias in cfg.sections():
+                sec = cfg[alias]
+                key = sec.get("gpgkey", "")
+                if not key.startswith("file://") or key[len("file://"):] not in files:
+                    raise SystemExit(f"{path} [{alias}]: gpgkey must be a file the same feature pins")
+                blocks = files[key[len("file://"):]].split("-----END PGP PUBLIC KEY BLOCK-----")
+                keys = [b.strip() + "\n-----END PGP PUBLIC KEY BLOCK-----\n" for b in blocks if b.strip()]
+                repos.append((alias, sec["baseurl"].replace("$basearch", arch), keys))
+    return repos
+
+
+def profile_xml(features=None, keydir: Path | None = None) -> str:
+    """The UshaOS layer. With keydir, feature repositories (feature_repos)
+    are added and their keys written there for KIWI to import."""
     if lock()["base_profile"] != PROFILE:
         raise SystemExit("upstream.lock.json base_profile must match tools/image.py PROFILE")
     pkgs = "".join(f"\t\t<package name={quoteattr(p)}/>\n" for p in packages(features))
+    repos = ""
+    for alias, url, keys in feature_repos(features) if keydir else ():
+        signing = ""
+        for n, key in enumerate(keys, 1):
+            kf = Path(keydir) / f"{alias}-{n}.asc"
+            kf.write_text(key, encoding="ascii")
+            signing += f"\t\t\t<signing key={quoteattr(kf.resolve().as_uri())}/>\n"
+        repos += (f"\t<repository type=\"rpm-md\" alias={quoteattr('ushaos-' + alias)} imageinclude=\"false\""
+                  f" package_gpgcheck=\"true\" profiles=\"{PROFILE}\">\n"
+                  f"\t\t<source path={quoteattr(url)}>\n{signing}\t\t</source>\n\t</repository>\n")
     return (
         "<image>\n\t<!-- UshaOS layer (a Fedora Remix) on Fedora's KDE live profile -->\n"
-        f"\t<packages type=\"image\" patternType=\"plusRecommended\" profiles=\"{PROFILE}\">\n"
+        f"{repos}\t<packages type=\"image\" patternType=\"plusRecommended\" profiles=\"{PROFILE}\">\n"
         f"{pkgs}\t</packages>\n</image>\n"
     )
 
@@ -137,7 +182,7 @@ def assemble(desc: Path, lexe_stage: Path) -> None:
     _edit(top, '<image schemaversion="7.4" name="Fedora">', '<image schemaversion="7.4" name="UshaOS">')
     _edit(top, '\t<packages type="bootstrap">', '\t<include from="this://./ushaos/ushaos.xml"/>\n\t<packages type="bootstrap">')
     (desc / "ushaos").mkdir(exist_ok=True)
-    (desc / "ushaos" / "ushaos.xml").write_text(profile_xml(), encoding="utf-8")
+    (desc / "ushaos" / "ushaos.xml").write_text(profile_xml(keydir=desc / "ushaos"), encoding="utf-8")
     # 2. x86_64 live ISO: serial console for VM verification, own publisher.
     live = desc / "components" / "liveinstall.xml"
     _edit(live, 'publisher="Fedora Project"', 'publisher="UshaOS"', count=_count(live, 'publisher="Fedora Project"'))

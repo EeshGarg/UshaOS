@@ -56,20 +56,23 @@ install = ["powertop"]
 if = "gpu.amd"
 install = ["ollama-rocm"]
 
-# .LEXE (Developer Preview): opt-in until .LEXE declares a stable version.
+# The founder's default applications (ADR 0019): installed, and bundled in the
+# image, not offered. Each stays a feature, so `ushaos apply --disable NAME`
+# takes one away and `ushaos revert` takes them all.
+# .LEXE (Developer Preview) stays opt-in until .LEXE declares a stable version.
 # UshaOS installs only the Fedora prerequisites; the runtime installs per user
 # and generates its own desktop/MIME integration (see ADR 0003).
 [features]
-enable = []
+enable = ["brave", "handbrake", "onlyoffice", "vscodium"]
 
 [[conditional]]
 if = "feature.lexe"
 install = ["bubblewrap", "libsodium"]
 
-# Brave Origin (ADR 0007): opt-in, installed from Brave's own repository on the
-# user's machine, never bundled. The repository's signing keys are pinned here
-# (all three published on brave.com/signing-keys/), so dnf never fetches a key
-# at apply time. Rollback removes the package, the imported keys and both files.
+# Brave Origin (ADR 0007, bundled since ADR 0019): from Brave's own repository.
+# The repository's signing keys are pinned here (all three published on
+# brave.com/signing-keys/), so dnf never fetches a key at apply time; the image
+# build installs it from the same repository with the same keys. Rollback removes the package, the imported keys and both files.
 [[conditional]]
 if = "feature.brave"
 install = ["brave-origin"]
@@ -178,8 +181,8 @@ rmdktfo7KacwszjHBfKr4us/8epykbRQuVgamiiUQxXFTKl9as07JA==
 -----END PGP PUBLIC KEY BLOCK-----
 '''
 
-# Flathub apps (ADR 0007): opt-in, installed system-wide from Flathub on the
-# user's machine. Flathub is configured as a static remote whose signing key is
+# Flathub apps (ADR 0007, bundled since ADR 0019): installed system-wide from
+# Flathub, by the image build or on the user's machine. Flathub is configured as a static remote whose signing key is
 # pinned here (identical from dl.flathub.org and flathub.org, checked
 # 2026-12-24); rollback removes the app, the runtimes it brought and the file.
 

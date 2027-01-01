@@ -18,6 +18,12 @@ desktop environments.
    VSCodium and HandBrake Flatpaks with their runtimes, all added at build
    time, so an install needs no network. This reverses ADR 0007's rule that
    Brave is never bundled. Expected cost: the ISO grows by roughly 1-1.5 GB.
+   Mechanism: the four are the desktop profile's default features
+   (`ushaos apply --disable NAME` still takes one away). `tools/image.py`
+   turns each dnf repository an enabled feature writes into a KIWI
+   repository that verifies packages with the same pinned keys; the Flatpaks
+   install through the journal in the build chroot from the pinned Flathub
+   remote.
 2. **Removed from the default install** (owner): Firefox; LibreOffice; the KDE
    PIM suite (KMail, Kontact, KOrganizer, KAddressBook, Akregator and their
    connectors); the card and puzzle games (KPatience, KMahjongg, KMines);
