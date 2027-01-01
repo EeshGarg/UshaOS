@@ -11,3 +11,9 @@ out/
 
 # Local test-result cache (tools/testcache.py)
 .testcache/
+
+# Repositories that live with UshaOS but keep their own history and remote
+# (owner directive 2027-01-01; tools/sync-repos.sh). Never commit them here:
+# Patent Purge is private, and .LEXE is pinned by commit (image/upstream.lock.json).
+/lexe/
+/patentpurge/
