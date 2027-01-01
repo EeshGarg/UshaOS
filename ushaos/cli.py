@@ -15,6 +15,7 @@ from pathlib import Path
 
 from . import __version__
 from . import apply as tx
+from . import kconfig
 from . import plan as planner
 from .hardware import capabilities
 from .manifest import ManifestError, list_profiles, load_profile
@@ -162,6 +163,11 @@ def _main(argv) -> int:
     sw.add_argument("--enable", action="append", default=[], metavar="FEATURE")
     sw.add_argument("--disable", action="append", default=[], metavar="FEATURE")
     sw.add_argument("--yes", action="store_true")
+    de = sub.add_parser("desktop", help="Chameleon: list desktop environments, or switch the default "
+                        "login session to kde, gnome or sway (i3-style); installs it on demand (ADR 0020)")
+    de.add_argument("name", nargs="?")
+    de.add_argument("--remove", action="store_true", help="remove NAME (not the default, not kde)")
+    de.add_argument("--yes", action="store_true")
     rs = sub.add_parser("restore", help="list restore points, or undo the system's changes since one (ADR 0021)")
     rs.add_argument("number", nargs="?", type=int)
     rs.add_argument("--yes", action="store_true")
@@ -261,6 +267,36 @@ def _main(argv) -> int:
         print("--confirm: 1 to 1440 minutes", file=sys.stderr)
         return 2
 
+    session = None
+    if args.cmd == "desktop":
+        args.profile = _applied_profile(probe) or "desktop"
+        raw = probe.read_file(planner.LOGIN_CONF)
+        default = kconfig.get(raw.decode("utf-8") if raw is not None else "", "Greeter", "PreselectedSession")
+        on = set(json.loads(probe.read_file(planner.STATE_PATH) or b"{}").get("features", []))
+        name = {"i3": "sway"}.get(args.name, args.name)
+        if name is None:
+            for n, (feature, sfile) in planner.DESKTOPS.items():
+                state = "installed" if feature is None or feature in on else "available (downloads on demand)"
+                mark = "  (default)" if sfile == default or (n == "kde" and not default) else ""
+                print(f"{n:6} {state}{mark}")
+            return 0
+        if name not in planner.DESKTOPS:
+            print(f"unknown desktop {args.name!r}; choose one of: {', '.join(planner.DESKTOPS)} (i3 is sway)",
+                  file=sys.stderr)
+            return 2
+        if args.name == "i3":
+            print("i3 is X11-only; UshaOS offers Sway, its Wayland twin with the same configuration (ADR 0020)")
+        feature, sfile = planner.DESKTOPS[name]
+        if args.remove:
+            if feature is None or sfile == default:
+                print(f"refusing: {name} is {'the base' if feature is None else 'the default'}; "
+                      "switch to another desktop first", file=sys.stderr)
+                return 2
+            args.enable, args.disable = [], [feature]
+        else:
+            args.enable, args.disable, session = ([feature] if feature else []), [], sfile
+        args.cmd, args.json, args.confirm = "apply", False, None
+
     if args.cmd in ("plan", "apply"):
         try:
             profile = load_profile(args.manifests, args.profile)
@@ -268,7 +304,7 @@ def _main(argv) -> int:
             print(f"manifest error: {e}", file=sys.stderr)
             return 2
         p = planner.build(profile, probe, set(args.enable), set(args.disable),
-                          hardware=not args.no_hardware)
+                          hardware=not args.no_hardware, session=session)
         print(json.dumps(p.to_dict(), indent=2, sort_keys=True) if args.json else planner.summary(p))
         if p.errors:
             return 3

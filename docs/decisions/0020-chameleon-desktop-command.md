@@ -24,8 +24,12 @@ able to undo it.
   list: GNOME Shell, its session, Files, Settings and portal; i3 with its status bar, locker and launcher.
   KDE is the base and is always installed. The features go through the same plan, journal, rollback and
   `ushaos revert` as everything else.
-- The display manager stays SDDM. The default session is a journaled configuration file. On the login
-  screen, users can still choose any installed session.
+- The display manager stays Fedora's Plasma Login Manager (KDE's SDDM fork in Fedora 45). The default
+  session is one journaled key, `[Greeter] PreselectedSession` in `/etc/plasmalogin.conf`; the greeter
+  prefers it over the last session used (checked in its source, `GreeterState.qml`). On the login screen,
+  users can still choose any installed session.
+- Built 2027-01-01: `ushaos desktop`, `ushaos desktop kde|gnome|sway|i3` (i3 is Sway), and
+  `ushaos desktop NAME --remove`.
 - Home directories are not touched. Each environment keeps its own settings side by side.
 
 ## Owner questions

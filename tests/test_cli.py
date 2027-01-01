@@ -103,6 +103,29 @@ class CliTests(unittest.TestCase):
         self.assertEqual(sorted(json.loads((self.tmp / "fx" / "state.json").read_bytes())["packages"]),
                          sorted(json.loads(before)["packages"]))
 
+    def test_desktop_switch_installs_sets_session_and_reverts(self):
+        # Chameleon (ADR 0020): one transaction installs the environment and
+        # sets the login default; switching back keeps it; revert undoes all.
+        conf = self.tmp / "fx" / "root" / "etc" / "plasmalogin.conf"
+        self.assertEqual(run(*self.fx, "apply")[0], 0)
+        code, out = run(*self.fx, "desktop")
+        self.assertEqual(code, 0)
+        self.assertIn("kde    installed  (default)", out.splitlines())
+        code, out = run(*self.fx, "desktop", "i3")
+        self.assertEqual(code, 0, out)
+        self.assertIn("Sway", out)
+        self.assertIn("PreselectedSession=sway.desktop", conf.read_text())
+        self.assertIn("sway", json.loads((self.tmp / "fx" / "state.json").read_bytes())["packages"])
+        self.assertEqual(run(*self.fx, "desktop", "sway", "--remove")[0], 2, "the default is never removed")
+        self.assertEqual(run(*self.fx, "desktop", "kde")[0], 0)
+        self.assertIn("PreselectedSession=plasma.desktop", conf.read_text())
+        self.assertIn("sway   installed", run(*self.fx, "desktop")[1])
+        self.assertEqual(run(*self.fx, "desktop", "sway", "--remove")[0], 0)
+        self.assertNotIn("sway", json.loads((self.tmp / "fx" / "state.json").read_bytes())["packages"])
+        self.assertEqual(run(*self.fx, "desktop", "plan9")[0], 2)
+        self.assertEqual(run(*self.fx, "revert")[0], 0)
+        self.assertFalse(conf.exists(), "revert removes the file UshaOS created")
+
     def test_features_lists_opt_ins_and_follows_apply(self):
         code, out = run(*self.fx, "features")
         self.assertEqual(code, 0)

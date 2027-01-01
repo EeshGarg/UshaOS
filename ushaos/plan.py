@@ -20,6 +20,14 @@ from .probe import Probe, parse_os_release
 STATE_PATH = "/var/lib/ushaos/state.json"
 TX_DIR = "/var/lib/ushaos/transactions"
 XDG_DIR = "/etc/xdg"
+# Chameleon (ADR 0020): the login screen's machine-wide default session, read by
+# Plasma Login Manager's greeter from [Greeter] PreselectedSession.
+LOGIN_CONF = "/etc/plasmalogin.conf"
+DESKTOPS = {  # name: (feature that installs it, session file); KDE is the base
+    "kde": (None, "plasma.desktop"),
+    "gnome": ("desktop-gnome", "gnome.desktop"),
+    "sway": ("desktop-sway", "sway.desktop"),
+}
 POSIX = os.name == "posix"  # file modes are only meaningful on the Linux target
 
 
@@ -194,7 +202,7 @@ def _drop_feature_files(probe: Probe, paths: set[str], first: dict[str, dict], p
 
 
 def build(profile: Profile, probe: Probe, enable: set[str] = frozenset(),
-          disable: set[str] = frozenset(), hardware: bool = True) -> Plan:
+          disable: set[str] = frozenset(), hardware: bool = True, session: str | None = None) -> Plan:
     # hardware=False plans for no particular machine: an image build must not
     # bake in the build host's capabilities. Hardware-conditional packages are
     # then left to the first plan on the real machine.
@@ -321,6 +329,19 @@ def build(profile: Profile, probe: Probe, enable: set[str] = frozenset(),
                 "op": "kde", "path": path, "group": s.group, "key": s.key,
                 "value": s.value, "from": current,
             })
+
+    # `ushaos desktop NAME` (ADR 0020): one journaled key, so rollback and
+    # revert put the previous default session back. Not remembered: a later
+    # plain plan leaves the login screen's choice alone.
+    if session:
+        if problem := _unmanageable(probe, LOGIN_CONF):
+            plan.errors.append(f"{LOGIN_CONF}: {problem}")
+        else:
+            raw = probe.read_file(LOGIN_CONF)
+            current = kconfig.get(raw.decode("utf-8") if raw is not None else "", "Greeter", "PreselectedSession")
+            if current != session:
+                plan.actions.append({"op": "kde", "path": LOGIN_CONF, "group": "Greeter",
+                                     "key": "PreselectedSession", "value": session, "from": current})
 
     # Upgrade handling: packages a previous run managed that the profile no
     # longer wants are reported, never silently removed.
