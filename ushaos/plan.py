@@ -203,14 +203,18 @@ def build(profile: Profile, probe: Probe, enable: set[str] = frozenset(),
     # Features persist across runs once enabled, until explicitly disabled.
     # A profile default the user turned off stays off (Server's `vm`, unticked).
     disabled = (set(prev.get("disabled_features", [])) | set(disable)) - set(enable)
-    features = ((set(profile.features) - disabled) | set(prev.get("features", [])) | set(enable)) - set(disable)
+    known = set(FEATURE_REQUIRES) | {c.capability[len("feature."):] for c in profile.conditionals
+                                     if c.capability.startswith("feature.")}
+    # A remembered feature this profile does not offer stays behind: `switch`
+    # from Desktop (Brave and the Flathub apps on by default, ADR 0019) to Base
+    # must not fail on them. Asked-for and default features are still checked.
+    remembered = set(prev.get("features", [])) & known
+    features = ((set(profile.features) - disabled) | remembered | set(enable)) - set(disable)
     caps = sorted(set(hw) | {f"feature.{f}" for f in features})
     plan = Plan(profile.id, list(profile.layers), caps, compatibility(profile, probe))
     plan.features = sorted(features)
     plan.disabled = sorted(disabled & set(profile.features))
     # A misspelt feature would otherwise be remembered and silently do nothing.
-    known = set(FEATURE_REQUIRES) | {c.capability[len("feature."):] for c in profile.conditionals
-                                     if c.capability.startswith("feature.")}
     for f in sorted((set(profile.features) | set(enable)) - known):
         plan.errors.append(f"unknown feature {f!r}; this profile offers: {', '.join(sorted(known)) or 'none'}")
     for f in sorted(features):

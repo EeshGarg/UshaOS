@@ -106,7 +106,7 @@ class CliTests(unittest.TestCase):
     def test_features_lists_opt_ins_and_follows_apply(self):
         code, out = run(*self.fx, "features")
         self.assertEqual(code, 0)
-        self.assertIn("brave off", out.splitlines())
+        self.assertIn("brave on", out.splitlines(), "a desktop default (ADR 0019)")
         self.assertIn("vm off", out.splitlines())
         self.assertEqual(run(*self.fx, "apply", "--enable", "vm")[0], 0)
         self.assertIn("vm on", run(*self.fx, "features")[1].splitlines())
@@ -213,7 +213,8 @@ class CliTests(unittest.TestCase):
         self.assertEqual(code, 0)
         without = json.loads(out)
         self.assertIn("power.battery", with_hw["capabilities"])
-        self.assertEqual(without["capabilities"], [])
+        self.assertFalse([c for c in without["capabilities"] if not c.startswith("feature.")],
+                         "only features, never the build host's hardware")
         pkgs = lambda doc: {p for a in doc["actions"] if a["op"] == "install" for p in a["packages"]}
         self.assertIn("powertop", pkgs(with_hw) - pkgs(without))
 
