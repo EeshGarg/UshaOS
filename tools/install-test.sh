@@ -270,6 +270,40 @@ echo "NU-""READY"'
 	return $rc
 }
 
+maximize_test() { # Backlog 64: Usha+Up maximizes (and toggles back), Usha+Shift+Up maximizes.
+	# KWin's own scripting reads the active window's size against the maximize area.
+	as_root 'u=$(id -u setuptest); cat >/tmp/max.js <<"J"
+var w = workspace.activeWindow; var a = workspace.clientArea(KWin.MaximizeArea, w);
+print("USHA-MAX " + (w ? w.resourceClass : "none") + " " + (w ? w.frameGeometry.width + "x" + w.frameGeometry.height : "-") + " area " + a.width + "x" + a.height);
+J
+chmod 644 /tmp/max.js
+cat >/tmp/maxcheck.sh <<S
+label=\$1; k="runuser -u setuptest -- env DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$u/bus busctl --user"
+\$k call org.kde.KWin /Scripting org.kde.kwin.Scripting unloadScript s ushaosmax >/dev/null 2>&1
+id=\$(\$k call org.kde.KWin /Scripting org.kde.kwin.Scripting loadScript ss /tmp/max.js ushaosmax | cut -d" " -f2)
+\$k call org.kde.KWin /Scripting/Script\$id org.kde.kwin.Script run >/dev/null; sleep 2
+echo "MX-""\$label \$(journalctl -b _UID=$u -g USHA-MAX -o cat --no-pager | tail -1)"
+S
+echo "MX-""SETUP"'
+	wait_log "MX-SETUP" 60 || return 1
+	local m=$dir/mon-installed.sock
+	key() { echo "sendkey $1" | socat - UNIX-CONNECT:"$m" >/dev/null 2>&1 || true; sleep 3; }
+	key esc; key ctrl-alt-t; sleep 5  # Konsole opens in its own, smaller window
+	as_root 'bash /tmp/maxcheck.sh OPEN'; key meta_l-up
+	as_root 'bash /tmp/maxcheck.sh UP'; key meta_l-up
+	as_root 'bash /tmp/maxcheck.sh UPAGAIN'; key meta_l-shift-up
+	as_root 'bash /tmp/maxcheck.sh SHIFTUP'
+	wait_log "MX-SHIFTUP " 60 || return 1
+	echo "screendump $dir/screen-maximize.ppm" | socat - UNIX-CONNECT:"$m" >/dev/null 2>&1 || true
+	local l; l=$(grep -a "MX-OPEN \|MX-UP \|MX-UPAGAIN \|MX-SHIFTUP " "$serial" | grep -v '"MX-' | tr -d '\r')
+	echo "$l"
+	full() { printf '%s\n' "$l" | grep -a "MX-$1 " | tail -1 | awk '{print ($(NF-2) == $NF) ? "yes" : "no"}'; }
+	if [ "$(full OPEN)" = no ] && [ "$(full UP)" = yes ] && [ "$(full UPAGAIN)" = no ] && [ "$(full SHIFTUP)" = yes ]; then
+		echo "verdict: Usha+Up and Usha+Shift+Up maximize"; return 0; fi
+	echo "verdict: maximize shortcuts did not behave (open, up, up again, shift+up: $(full OPEN) $(full UP) $(full UPAGAIN) $(full SHIFTUP); expected no yes no yes)"
+	return 1
+}
+
 # 3. Installed boot: the disk alone.
 t2=$SECONDS
 vm installed -boot c
@@ -282,6 +316,7 @@ if ! installed_pass; then stop_vm; echo "verdict: installed system did not pass"
 echo "verdict: installed system PASS"
 rescue_test || { stop_vm; exit 1; }
 new_user_test || { stop_vm; exit 1; }
+maximize_test || { stop_vm; exit 1; }
 if [ "${USHAOS_UPDATE_TEST:-0}" != 1 ]; then rc=0; boot_health_test || rc=1; stop_vm; exit "$rc"; fi
 
 # 4. Update the installed system from Fedora's mirrors, reboot, check again.
