@@ -160,6 +160,26 @@ reader imposes. Two directions, not yet tried:
    rsync's order with several readers, so rsync reads from cache. Saving
    up to ~150 s; needs care with the VM's memory (9.9 GB payload, 6 GB RAM).
 
+### Ninth measurement: zstd EROFS, and prefetch (2027-01-01)
+
+Both tried. Same benchmark, caches dropped before each step:
+
+| Image | Medium, sequential | Files, 1 reader | Files, 4 readers | Live kernel to desktop |
+|---|---|---|---|---|
+| LZMA (`lzma,level=6`, 34cfd1d) | 9 s | 251 s | 96 s | 36.9 s |
+| zstd (`zstd,level=3`, caab4d7 build) | 9 s | **59 s** | 34 s | **27.9 s** |
+
+zstd decompresses the payload 4.3x faster with one reader, and the live
+session reaches its desktop 9 s sooner. The zstd image booted with every
+health check passing (UEFI). ISO size, a timed install and the other boot
+modes: measuring.
+
+Prefetch (LZMA image, 15ad6ad): 4 readers in sorted order finished in
+120 s, but rsync still took 313 s (308 s without). It gains nothing: rsync
+walks its own order, and with 6 GB of RAM against a 9.9 GB payload the
+prefetched pages are evicted before rsync reaches them. Dropped; zstd
+removes the bound instead.
+
 ## 1. What we know (first human boot)
 
 Sources: [record](history/first-human-boot-2026-12-29/FIRST-HUMAN-BOOT.md),
