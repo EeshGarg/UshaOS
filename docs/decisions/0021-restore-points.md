@@ -11,11 +11,15 @@ or a `dnf install` that breaks the system has no undo, and Windows users expect 
 - **Tooling:** Fedora's own `snapper` and dnf5's `actions` plugin (both in Fedora's repositories; no fork, no
   third-party repository). Each dnf transaction takes a pre and a post snapshot of the root, labelled with
   the command.
-- **Setup:** on the first boot of an installed system (not the live image, not the build chroot), a one-shot
-  service creates snapper's root configuration, which adds the `/.snapshots` subvolume. The service is
-  journaled like the rest of UshaOS, so `ushaos revert` removes the configuration and its snapshots.
-- **Cleanup:** keep the last 10 transaction pairs and never use more than 20% of the file system
-  (snapper's number and space limits). /home is not snapshotted: user files aren't rolled back.
+- **Setup:** every piece is a journaled file of the default-on `restore-points` feature: snapper's root
+  configuration, the actions file and a small helper. On the first transaction on an installed btrfs
+  system, the helper creates the `/.snapshots` subvolume. It does nothing in the live session, in the build
+  chroot or off btrfs. `ushaos apply --disable restore-points` and `ushaos revert` remove the files.
+  Snapshots already taken stay until deleted (`snapper delete`), because deleting them is destructive.
+- **Cleanup:** keep the last 10 transaction pairs (snapper's number limit, 20 snapshots). btrfs quotas
+  stay off because they slow every write. Without them snapper can't measure what its snapshots use, so
+  the space guard is a free-space floor instead: cleanup also runs while less than 20% of the file system
+  is free. /home is not snapshotted: user files aren't rolled back.
 - **User interface:** `ushaos history` lists the restore points beside UshaOS's transactions.
   `ushaos restore <n>` undoes the changes since snapshot n (`snapper undochange`), after a plan and a
   confirmation. Booting into a snapshot from the boot menu is out of scope for now.

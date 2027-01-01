@@ -162,6 +162,9 @@ def _main(argv) -> int:
     sw.add_argument("--enable", action="append", default=[], metavar="FEATURE")
     sw.add_argument("--disable", action="append", default=[], metavar="FEATURE")
     sw.add_argument("--yes", action="store_true")
+    rs = sub.add_parser("restore", help="list restore points, or undo the system's changes since one (ADR 0021)")
+    rs.add_argument("number", nargs="?", type=int)
+    rs.add_argument("--yes", action="store_true")
     sub.add_parser("mcp", help="read-only MCP server on stdio (plan, hardware, history, profiles)")
     args = ap.parse_args(argv)
 
@@ -351,6 +354,27 @@ def _main(argv) -> int:
         for t in tx.list_transactions(probe):
             j = json.loads((t / "journal.json").read_text(encoding="utf-8"))
             print(f"{t.name}  {j['status']:12} profile={j['profile']} steps={len(j['steps'])}")
+        if live and (points := tx.restore_points()):
+            print("\nrestore points (undo with `ushaos restore NUMBER`):")
+            print(points, end="")
+        return 0
+
+    if args.cmd == "restore":
+        if not live:
+            print("restore points exist only on a live btrfs system (snapper), not in a fixture", file=sys.stderr)
+            return 1
+        listing = tx.restore_points()
+        if listing is None:
+            print("no restore points: this system has none configured (not btrfs, or restore-points is off)",
+                  file=sys.stderr)
+            return 1
+        if args.number is None:
+            print(listing, end="")
+            return 0
+        _guard_live(args, live)
+        with tx.exclusive(probe, args.wait, log=lambda line: print(line, flush=True)):
+            tx.restore(args.number)
+        print(f"restored the system to restore point {args.number}; files in /home were not touched")
         return 0
 
     if args.cmd == "boot-health":

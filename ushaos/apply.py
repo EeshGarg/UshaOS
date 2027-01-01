@@ -298,6 +298,26 @@ def apply(plan: Plan, probe: Probe, backend) -> Path:
     return tx
 
 
+SNAPPER = ["snapper", "-c", "root"]  # restore points (ADR 0021)
+
+
+def restore_points() -> str | None:
+    """The root's before/after snapshot pairs, as snapper lists them; None
+    when this system has none configured (not btrfs, feature off)."""
+    if not Path("/etc/snapper/configs/root").exists():
+        return None
+    r = subprocess.run([*SNAPPER, "list", "--type", "pre-post"], capture_output=True, text=True, check=False)
+    return r.stdout if r.returncode == 0 else None
+
+
+def restore(number: int) -> None:
+    """Undo every root change made since snapshot NUMBER (snapper undochange);
+    /home is a separate subvolume and is not touched."""
+    r = subprocess.run([*SNAPPER, "undochange", f"{number}..0"], check=False)
+    if r.returncode != 0:
+        raise ApplyError(f"snapper undochange {number}..0 failed (exit {r.returncode})")
+
+
 def list_transactions(probe: Probe) -> list[Path]:
     d = probe.path(TX_DIR)
     return sorted(p for p in d.iterdir() if (p / "journal.json").is_file()) if d.is_dir() else []
