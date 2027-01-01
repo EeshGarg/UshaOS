@@ -112,13 +112,16 @@ if ! wait_log "USHAOS-HEALTH: result" 1200; then health; stop_vm; exit 1; fi
 health
 mark live-boot-to-health "$t0"
 
-# Copy benchmark (backlog 56), USHAOS_INSTALL_BENCH=copy: instead of installing,
+# Copy benchmark (backlog 56), USHAOS_INSTALL_BENCH=copy (or read: the read steps
+# only): instead of installing,
 # time the three parts of Anaconda's copy separately in the live session, with
-# caches dropped before each. 1) read every file of the payload image (source
-# read and decompression alone); 2) Anaconda's own rsync onto the target disk
+# caches dropped before each. 0) read the image file itself, sequentially
+# (the medium without decompression); 1) read every file of the payload image (source
+# read and decompression alone), then with 4 readers; 2) Anaconda's own rsync onto the target disk
 # as Btrfs zstd:1, Fedora's default; 3) the same files through tar without
 # ACLs or xattrs (write cost without rsync's per-file work and labels).
-if [ "${USHAOS_INSTALL_BENCH:-}" = copy ]; then
+bench=${USHAOS_INSTALL_BENCH:-}
+if [ "$bench" = copy ] || [ "$bench" = read ]; then
 	type_serial "" 2; type_serial liveuser 8
 	type_serial "echo $(base64 -w0 <<'BENCH'
 set -u
@@ -128,13 +131,16 @@ files=$(find /mnt/src -xdev -type f | wc -l); bytes=$(du -sxb /mnt/src | cut -f1
 echo "CB-""INFO img=$img files=$files bytes=$bytes"
 t() { sync; echo 3 >/proc/sys/vm/drop_caches; s=$(date +%s); "$@"; rc=$?; sync; echo "$(( $(date +%s) - s )) rc=$rc"; }
 fresh() { umount /mnt/dst 2>/dev/null; wipefs -qa /dev/vda; mkfs.btrfs -qf /dev/vda >/dev/null && mount -o compress=zstd:1 /dev/vda /mnt/dst; }
+r=$(t sh -c 'cat "$1" >/dev/null' _ "$img"); echo "CB-""SEQ seconds=$r (image file, sequential, no decompression)"
 r=$(t sh -c 'find /mnt/src -xdev -type f -print0 | xargs -0 cat >/dev/null'); echo "CB-""READ seconds=$r"
+r=$(t sh -c 'find /mnt/src -xdev -type f -print0 | xargs -0 -P4 -n500 cat >/dev/null'); echo "CB-""READ4 seconds=$r (4 readers)"
+[ "${1:-}" = read ] && { umount /mnt/src; echo "CB-""DONE"; exit 0; }
 fresh; r=$(t rsync -pogAXtlHrDx --no-inc-recursive /mnt/src/ /mnt/dst/); echo "CB-""RSYNC seconds=$r used=$(du -sxb /mnt/dst | cut -f1)"
 fresh; r=$(t sh -c 'tar -C /mnt/src -cf - . | tar -C /mnt/dst -xf -'); echo "CB-""TAR seconds=$r"
 umount /mnt/dst /mnt/src; wipefs -qa /dev/vda
 echo "CB-""DONE"
 BENCH
-) | base64 -d > /tmp/bench.sh; sudo bash /tmp/bench.sh 2>&1 | tail -20" 5
+) | base64 -d > /tmp/bench.sh; sudo bash /tmp/bench.sh $bench 2>&1 | tail -20" 5
 	if ! wait_log "CB-DONE" 5400; then grep -a "CB-" "$serial" | tr -d '\r'; stop_vm; echo "verdict: copy benchmark failed"; exit 1; fi
 	grep -a "^CB-" "$serial" | tr -d '\r' | tee -a "$timing"
 	stop_vm; echo "verdict: copy benchmark PASS"; exit 0
