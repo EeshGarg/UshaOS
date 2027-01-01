@@ -116,6 +116,25 @@ clock, ISO start to healthy installed system 750 s (qcow2: 720). No faster:
 qcow2 does not bound the copy either. Left: rsync's per-file cost and the
 worker's own storage; neither measured. The test keeps qcow2 as its default.
 
+### Seventh measurement: the copy taken apart (1d458d9 ISO, e3a41f3)
+
+`USHAOS_INSTALL_BENCH=copy` times the copy's parts in the live session, no
+install, caches dropped before each. Payload: 189,959 regular files,
+9.91 GB (9,914,822,838 bytes).
+
+| Step | Seconds | Rate |
+|---|---|---|
+| Read every file, write nothing | 256 | 39 MB/s |
+| Anaconda's rsync onto Btrfs zstd:1 | 308 | 32 MB/s |
+| tar (no ACLs or xattrs) onto Btrfs zstd:1 | 293 | 34 MB/s |
+
+Reading the payload alone is 83% of the copy. rsync's per-file work and
+the SELinux labels cost about 15 s over tar; writing and zstd on the target
+cost about 40-50 s. So the copy is bound by reading the source image:
+the medium (ruled out as the drive type, not as the backing file's
+throughput) or decompressing it. Next: time a plain sequential read of
+the image file, which separates the two.
+
 ## 1. What we know (first human boot)
 
 Sources: [record](history/first-human-boot-2026-12-29/FIRST-HUMAN-BOOT.md),
