@@ -25,6 +25,9 @@ label() { case $1 in
 	vm) echo "USHA VM: virtual machines (KVM)" ;;
 	lexe) echo ".LEXE app runtime prerequisites" ;;
 	auto-updates) echo "Automatic updates (restarts 03:30-04:00, only when needed)" ;;
+	restore-points) echo "Restore points before every update (undo with ushaos restore)" ;;
+	desktop-gnome) echo "GNOME desktop, to choose at login (ushaos desktop gnome makes it the default)" ;;
+	desktop-sway) echo "Sway, an i3-style desktop, to choose at login (ushaos desktop sway)" ;;
 	*) echo "$1" ;; esac; }
 # Installs can take minutes (Brave and Flathub apps download first). Without a
 # notice nothing shows until the end, and a `dnf` run meanwhile just waits on
