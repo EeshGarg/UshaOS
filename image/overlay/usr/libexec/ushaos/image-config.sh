@@ -34,7 +34,10 @@ printf '[services][ushaos-ai.desktop]\n_launch=Meta+A, I\n' >/etc/skel/.config/k
 # Usha+Tab opens the Overview, as Win+Tab opens Task View on Windows. Plasma's
 # default sends it to "walk through activities", which few users have set up.
 # Format: active shortcuts (tab-separated), default, friendly name.
-printf '\n[kwin]\nOverview=Meta+W\tMeta+Tab,Meta+W,Toggle Overview\n\n[plasmashell]\nnext activity=none,Meta+Tab,Walk through activities\n' \
+# Usha+Up and Usha+Shift+Up maximize (owner, second human boot: Usha+Shift+Up
+# works where Usha+Up is often taken). Plasma gives Meta+Up to quick tiling to
+# the top, so that binding moves to none; Meta+PgUp, KWin's default, stays.
+printf '\n[kwin]\nOverview=Meta+W\tMeta+Tab,Meta+W,Toggle Overview\nWindow Maximize=Meta+PgUp\tMeta+Up\tMeta+Shift+Up,Meta+PgUp,Maximize Window\nWindow Quick Tile Top=none,Meta+Up,Quick Tile Window to the Top\n\n[plasmashell]\nnext activity=none,Meta+Tab,Walk through activities\n' \
 	>>/etc/skel/.config/kglobalshortcutsrc
 # Ctrl+Shift+Esc opens System Monitor, as it opens Task Manager on Windows;
 # Plasma's own Ctrl+Esc stays.

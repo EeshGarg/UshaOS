@@ -1,17 +1,21 @@
 #!/bin/sh
-# The application launcher reads "Start" (owner decision 2026-12-26, ADR 0012).
-# Plasma has no system-wide default for the launcher's label, so this asks the
-# running shell, through its own scripting interface, once per user. A user
-# who changes the label afterwards keeps their choice.
+# The application launcher reads "Start" with no icon (owner decisions
+# 2026-12-26, ADR 0012, and 2027-01-01: the generic-logos start-here icon,
+# "Hot Dog Man", is gone), and the panel does not float (second human boot).
+# Plasma has no system-wide default for these, so this asks the running shell,
+# through its own scripting interface, once per user. Kickoff shows no icon
+# when it has a label and an empty icon. A user who changes any of them
+# afterwards keeps their choice.
 set -u
 marker=${XDG_CONFIG_HOME:-$HOME/.config}/ushaos/start-label-done
 [ -e "$marker" ] && exit 0
 # The script prints how many launchers it labelled. plasmashell accepts it
 # before the panel exists (the suspected cause of the ISO 51989199030
 # failure), so a run that labelled nothing is retried, never marked done.
-js='var n = 0; panels().forEach(function (p) { p.widgets().forEach(function (w) {
-	if (w.type == "org.kde.plasma.kickoff") {
-		w.currentConfigGroup = ["General"]; w.writeConfig("menuLabel", "Start"); w.reloadConfig(); n++; } }); });
+js='var n = 0; panels().forEach(function (p) { var k = false; p.widgets().forEach(function (w) {
+	if (w.type == "org.kde.plasma.kickoff") { k = true;
+		w.currentConfigGroup = ["General"]; w.writeConfig("menuLabel", "Start"); w.writeConfig("icon", "");
+		w.reloadConfig(); n++; } }); if (k) p.floating = false; });
 print("labelled=" + n);'
 i=0
 until busctl --user call org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell evaluateScript s "$js" 2>/dev/null |

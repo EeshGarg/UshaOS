@@ -172,6 +172,13 @@ session setup-live-skip setup_live_skip
 start_label() { local f; f="$(getent passwd "$(session_user)" | cut -d: -f6)/.config/plasma-org.kde.plasma.desktop-appletsrc"
 	grep -m1 '^menuLabel=Start$' "$f"; }
 session start-label wait_for 90 start_label
+# Backlog 60, 62: the launcher has no icon and the taskbar does not float. Read
+# back from the running shell, the same interface start-label writes through.
+panel_js='var o = []; panels().forEach(function (p) { p.widgets().forEach(function (w) { if (w.type == "org.kde.plasma.kickoff") {
+	w.currentConfigGroup = ["General"]; o.push("icon=[" + w.readConfig("icon", "unset") + "] floating=" + p.floating); } }); }); print(o.join(";"));'
+panel_style() { as_user busctl --user call org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell evaluateScript s "$panel_js" |
+	grep -o 'icon=\[\] floating=false'; }
+session panel-style wait_for 90 panel_style
 # USHA VM ships in the image (ADR 0010). Hardware virtualization is reported,
 # not required: without /dev/kvm, guests still run, emulated.
 # Editions without USHA VM (Minima, Embedded) report that instead.
