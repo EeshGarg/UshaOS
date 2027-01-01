@@ -14,6 +14,7 @@ ushaos apply --enable brave --yes     # opt in: Brave Origin from Brave's reposi
 ushaos apply --enable onlyoffice --yes  # opt in: ONLYOFFICE, HandBrake (handbrake), VSCodium (vscodium) from Flathub
 ushaos apply --enable vm --yes        # opt in: USHA VM (KVM/libvirt, virt-manager)
 ushaos history [TRANSACTION]          # transactions, or what one changed
+ushaos apply --enable vpn --yes       # opt in: Proton VPN CLI from Proton's repository, for Rapid Auto VPN
 ushaos rollback [TRANSACTION] --yes   # undo, latest by default
 ushaos revert --yes                   # undo everything: back to plain Fedora
 ushaos apply --confirm 10 --yes       # undone automatically unless `ushaos confirm` runs within 10 min
