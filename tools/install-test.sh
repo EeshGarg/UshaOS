@@ -275,15 +275,22 @@ maximize_test() { # Backlog 64: Usha+Up maximizes (and toggles back), Usha+Shift
 	# KWin's own scripting reads the active window's size against the maximize area.
 	as_root 'u=$(id -u setuptest); cat >/tmp/max.js <<"J"
 var w = workspace.activeWindow; var a = workspace.clientArea(KWin.MaximizeArea, w);
-print("USHA-MAX " + (w ? w.resourceClass : "none") + " " + (w ? w.frameGeometry.width + "x" + w.frameGeometry.height : "-") + " area " + a.width + "x" + a.height);
+var s = "USHA-MAX " + (w ? w.resourceClass : "none") + " " + (w ? w.frameGeometry.width + "x" + w.frameGeometry.height : "-") + " area " + a.width + "x" + a.height;
+console.info(s); print(s);
+callDBus("org.kde.KWin", "/UshaProbe", "org.ushaos.MaxProbe", "Report", s);
 J
 chmod 644 /tmp/max.js
 cat >/tmp/maxcheck.sh <<S
-label=\$1; k="runuser -u setuptest -- env DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$u/bus busctl --user"
+# print() logs under kwin_scripting, which shows warnings only by default, so
+# the probe also reports through console.info and a D-Bus call watched here.
+label=\$1; r="runuser -u setuptest -- env DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$u/bus"; k="\$r busctl --user"
 \$k call org.kde.KWin /Scripting org.kde.kwin.Scripting unloadScript s ushaosmax >/dev/null 2>&1
+\$r stdbuf -oL timeout 8 busctl --user monitor >/tmp/mx-\$label.out 2>&1 & sleep 1
 id=\$(\$k call org.kde.KWin /Scripting org.kde.kwin.Scripting loadScript ss /tmp/max.js ushaosmax | cut -d" " -f2)
-\$k call org.kde.KWin /Scripting/Script\$id org.kde.kwin.Script run >/dev/null; sleep 2
-echo "MX-""\$label \$(journalctl -b _UID=$u -g USHA-MAX -o cat --no-pager | tail -1)"
+\$k call org.kde.KWin /Scripting/Script\$id org.kde.kwin.Script run >/dev/null; sleep 3; wait
+v=\$(journalctl -b _UID=$u -g USHA-MAX -o cat --no-pager | tail -1)
+[ -n "\$v" ] || v=\$(grep -ao "USHA-MAX[^\\"]*" /tmp/mx-\$label.out | tail -1)
+echo "MX-""\$label \$v"
 S
 echo "MX-""SETUP"'
 	wait_log "MX-SETUP" 60 || return 1
@@ -299,6 +306,8 @@ echo "MX-""SETUP"'
 	local l; l=$(grep -a "MX-OPEN \|MX-UP \|MX-UPAGAIN \|MX-SHIFTUP " "$serial" | grep -v '"MX-' | tr -d '\r')
 	echo "$l"
 	full() { printf '%s\n' "$l" | grep -a "MX-$1 " | tail -1 | awk '{print ($(NF-2) == $NF) ? "yes" : "no"}'; }
+	if ! printf '%s\n' "$l" | grep -q "USHA-MAX"; then
+		echo "verdict: maximize probe gave no reading (KWin script output not captured)"; return 1; fi
 	if [ "$(full OPEN)" = no ] && [ "$(full UP)" = yes ] && [ "$(full UPAGAIN)" = no ] && [ "$(full SHIFTUP)" = yes ]; then
 		echo "verdict: Usha+Up and Usha+Shift+Up maximize"; return 0; fi
 	echo "verdict: maximize shortcuts did not behave (open, up, up again, shift+up: $(full OPEN) $(full UP) $(full UPAGAIN) $(full SHIFTUP); expected no yes no yes)"
