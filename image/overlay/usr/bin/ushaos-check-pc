@@ -1,0 +1,34 @@
+#!/bin/sh
+# Check this PC (backlog 81, after ChromeOS Flex): the boot health check's
+# results for this machine, in plain words, so a live USB tells you whether
+# the PC works before you install. Read-only; `--print` writes to the terminal.
+set -u
+res=$(journalctl -b -u ushaos-healthcheck -o cat --no-pager 2>/dev/null | sed -n 's/^USHAOS-HEALTH: //p')
+word() { case $1 in
+	uefi) echo "Firmware (UEFI)" ;; secure-boot) echo "Secure Boot" ;;
+	display-manager) echo "Login screen" ;; plasma-session) echo "Graphics and desktop" ;;
+	network) echo "Network" ;; memory-compression) echo "Memory compression" ;;
+	devices) echo "A driver for every device" ;; usha-vm) echo "Virtual machines (USHA VM)" ;;
+	boot-time) echo "Start-up time" ;; *) return 1 ;; esac; }
+f=$(mktemp) || exit 1
+trap 'rm -f "$f"' EXIT
+if [ -z "$res" ]; then
+	echo "The check has not finished yet. It runs once after each start-up; try again in a minute." >"$f"
+else
+	other=0 otherfail=0
+	printf '%s\n' "$res" | {
+		while read -r name state detail; do
+			[ "$name" = begin ] && { echo "This PC: $state $detail"; echo; continue; }
+			[ "$name" = result ] && continue
+			if w=$(word "$name"); then
+				case $state in ok) echo "OK    $w: $detail" ;; FAIL) echo "FAIL  $w: $detail" ;; *) echo "      $w: $state $detail" ;; esac
+			else
+				other=$((other + 1)); [ "$state" = FAIL ] && otherfail=$((otherfail + 1))
+			fi
+		done
+		echo
+		echo "UshaOS's own checks: $((other - otherfail)) of $other passed."
+		printf '%s\n' "$res" | sed -n 's/^result /Overall: /p'
+	} >"$f"
+fi
+if [ "${1:-}" = --print ]; then cat "$f"; else kdialog --title "Check this PC" --textbox "$f" 900 500; fi

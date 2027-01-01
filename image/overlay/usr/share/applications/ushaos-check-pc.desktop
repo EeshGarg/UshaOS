@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Check this PC
+Comment=See whether this PC's graphics, network, Secure Boot and drivers work, before you install
+Exec=ushaos-check-pc
+Icon=computer
+Categories=System;Monitor;
+Keywords=hardware;compatibility;check;health;test;
