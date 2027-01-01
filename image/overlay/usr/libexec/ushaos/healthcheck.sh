@@ -185,6 +185,20 @@ session panel-style wait_for 90 panel_style
 if grep -q '^features=.*\bvm\b' /usr/lib/ushaos/image-edition; then
 check usha-vm sh -c 'command -v virt-manager >/dev/null && virsh --version >/dev/null &&
 	ushaos features | grep -qx "vm on" && { [ -c /dev/kvm ] && echo "vm on, kvm" || echo "vm on, no /dev/kvm: guests run emulated"; }'
+# Backlog 65: the stack works with no manual step (no service to enable, no
+# network to start): a VM is created, boots and is deleted, KVM or emulated.
+# Run as root; how the desktop user reaches qemu:///system is an open owner
+# decision (Fedora prompts for the admin password).
+vm_life() { c="virsh -q -c qemu:///system"; t=kvm; [ -c /dev/kvm ] || t=qemu
+	x=$(mktemp)
+	printf '<domain type="%s"><name>ushaos-healthcheck</name><memory unit="MiB">128</memory><os><type>hvm</type></os><devices><console type="pty"/></devices></domain>' "$t" >"$x"
+	$c destroy ushaos-healthcheck >/dev/null 2>&1; $c undefine ushaos-healthcheck >/dev/null 2>&1
+	$c net-info default | grep -q "^Active: *yes" || { echo "default network inactive"; rm -f "$x"; return 1; }
+	$c define "$x" >/dev/null && $c start ushaos-healthcheck >/dev/null && sleep 3 &&
+	s=$($c domstate ushaos-healthcheck) && $c destroy ushaos-healthcheck >/dev/null &&
+	$c undefine ushaos-healthcheck >/dev/null; r=$?; rm -f "$x"
+	[ $r = 0 ] && echo "created, $s ($t), deleted" && [ "$s" = running ]; }
+check usha-vm-lifecycle vm_life
 else
 check usha-vm sh -c 'echo "not in the $(sed -n "s/^profile=//p" /usr/lib/ushaos/image-edition) edition"'
 fi
