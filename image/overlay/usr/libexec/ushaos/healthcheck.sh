@@ -182,6 +182,15 @@ panel_js='var o = []; panels().forEach(function (p) { p.widgets().forEach(functi
 panel_style() { as_user busctl --user call org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell evaluateScript s "$panel_js" |
 	grep -o 'icon=\[\] floating=false'; }
 session panel-style wait_for 90 panel_style
+# Bundled Flathub apps (ADR 0019) are in the menu with their icons from the
+# first login (backlog 68: HandBrake installed mid-session showed a blank icon).
+flatpak_icons() { local e=/var/lib/flatpak/exports/share a n=0
+	for a in $(flatpak list --system --app --columns=application 2>/dev/null); do
+		[ -e "$e/applications/$a.desktop" ] || { echo "$a: no launcher"; return 1; }
+		ls "$e"/icons/hicolor/*/apps/"$a".* >/dev/null 2>&1 || { echo "$a: no icon"; return 1; }
+		n=$((n + 1)); done
+	echo "$n apps, each with a launcher and an icon"; }
+check flatpak-icons flatpak_icons
 # USHA VM ships in the image (ADR 0010). Hardware virtualization is reported,
 # not required: without /dev/kvm, guests still run, emulated.
 # Editions without USHA VM (Minima, Embedded) report that instead.
