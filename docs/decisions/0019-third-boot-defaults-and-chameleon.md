@@ -13,6 +13,11 @@ desktop environments.
 1. **Defaults are installed, not offered.** The desktop image ships Brave
    Origin, VLC, qBittorrent, VSCodium, Vim, 7-Zip, Docker, Git, ONLYOFFICE and
    a display brightness control. UshaOS Setup is for optional software only.
+   They are **bundled in the ISO** (owner, 2027-01-01): Brave Origin's RPM
+   from Brave's repository with the pinned signing keys, and the ONLYOFFICE,
+   VSCodium and HandBrake Flatpaks with their runtimes, all added at build
+   time, so an install needs no network. This reverses ADR 0007's rule that
+   Brave is never bundled. Expected cost: the ISO grows by roughly 1-1.5 GB.
 2. **Removed from the default install** (owner): Firefox; LibreOffice; the KDE
    PIM suite (KMail, Kontact, KOrganizer, KAddressBook, Akregator and their
    connectors); the card and puzzle games (KPatience, KMahjongg, KMines);
