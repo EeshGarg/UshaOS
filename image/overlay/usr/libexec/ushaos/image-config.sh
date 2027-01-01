@@ -24,7 +24,13 @@ acts = json.load(sys.stdin)["actions"]
 rpm = lambda a: [p for p in a["packages"] if not p.startswith("flatpak:")]
 pk = [a for a in acts if (a["op"] == "install" and rpm(a)) or (a["op"] == "remove" and a.get("unneeded_only"))]
 sys.exit(f"image definition is missing packages: {pk}" if pk else 0)'
+# Bundled Flathub apps take English translations only: the chroot has no
+# locale, so Flatpak took every language (Third Boot build: ~28,000 Locale
+# files, a large part of the install copy). Unset afterwards, so an installed
+# system follows its own language on the next Flatpak update.
+command -v flatpak >/dev/null && flatpak config --system --set languages "en"
 ushaos "${args[@]}" apply "${feat[@]}" --yes
+command -v flatpak >/dev/null && flatpak config --system --unset languages
 ushaos "${args[@]}" plan | grep -q "no changes"  # bare plan: the applied profile
 # Bytecode that validates by source hash, not mtime, so rebuilds match.
 python3 -m compileall -q -f --invalidation-mode checked-hash /usr/lib/ushaos
