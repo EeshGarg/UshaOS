@@ -49,6 +49,8 @@ if [ "$(uname -m)" = x86_64 ]; then
 	make -s -C "$sample"
 	key=$(mktemp -d)/sample-key.json
 	"$work/lexe-build/lexe" keygen "$key" >/dev/null
+	# .LEXE writes <out>.partial and renames it; it does not create the folder.
+	install -d "$stage/usr/share/ushaos/samples"
 	"$work/lexe-build/lexe" build "$sample" -o "$stage/usr/share/ushaos/samples/cli-hello.lexe" --key "$key" >/dev/null
 	rm -rf "$(dirname "$key")"
 else
