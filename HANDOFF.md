@@ -23,22 +23,38 @@ report in `reports/`.
 
 ## Repositories that live here (gitignored, own remotes)
 - `lexe/`: .LEXE. Sync it with `sh tools/sync-repos.sh lexe`, fast-forward only.
-  - Its session is closing, so UshaOS owns its open work.
-  - It has no HANDOFF.md. Its unmerged remote branches need triage: merge the ones with
-    real work into its main (tests first), and delete nothing.
-  - Then update the pin in `image/upstream.lock.json`.
-  - Never use or ship .LEXE signing keys (CLAUDE.md).
+  - Its session handed over on 2027-01-01. Read `docs/HANDOFF.md` on its branch
+    `integration/combined` (8ce663a).
+  - That branch has rewritten history (AI attribution removed, files identical). GitHub's
+    `main`, its other branches and its release tag still have the old history.
+  - Fast-forwarding main to it therefore needs a force-push, which is waiting on the owner.
+  - Fetch first; never merge from an old clone.
+  - Its Precision jobs, with results pending at handoff:
+    - `lexe-linux` 29b7666769ac-f4ba2ae20f19
+    - `ctest` 29b7666769ac-a735c5d3439f
+    - `lexe-ubuntu` 29b7666769ac-31f04f77e063
+  - Still open: fuzz_stream has not been compiled since it was carried over; the
+    installer/console redesign branch and six format rules (listed in its handoff).
+  - Local only, never commit: `AI_OPS.md`, `reports/`, `competitors/`, `.mrm/`.
+  - The old-history backup is in the private `.lexe data` folder.
+  - After the merge, update the pin in `image/upstream.lock.json`. Never use or ship .LEXE
+    signing keys (CLAUDE.md).
 - `patentpurge/`: Patent Purge folds in once PP finishes its own work. Run
   `sh tools/sync-repos.sh patentpurge` then.
   - The repository is private: nothing of it goes into UshaOS's public history.
 
 ## Open work, in order
-1. Remove the AI co-author trailer from published history (owner directive 2027-01-01).
-   - Back up a mirror first, change messages only, and check the trees are identical.
-   - Push with `--force-with-lease`, UshaOS and UshaOS-ravpn alike (one repository).
-   - Publish the old-to-new commit map, so the ids cited in reports and ADRs still resolve.
-   - The `commit-msg` hook blocks new trailers.
-2. Triage and merge the .LEXE branches (above).
+1. Publish the UshaOS history without the AI co-author trailer (owner directive 2027-01-01).
+   - Built and verified on 2027-01-01 against a mirror backup: 418 commits, 397 trailers
+     removed. All trees, authors and dates are identical.
+   - A bundle backup is kept outside the repository (`demos/UshaOS/.history-backup/`).
+   - The force-push was blocked by the permission check and waits for the owner to allow
+     it. Redo it from a fresh mirror with `git filter-repo --message-callback`, and push with
+     `--force-with-lease` per ref.
+   - Then publish the old-to-new commit map and reset local branches to origin.
+   - The `commit-msg` hook blocks new trailers. RapidAutoVPN still has 6 trailers in its
+     history.
+2. .LEXE: the jobs above, then the main update (above).
 3. VSCodium as an RPM; rebuild; timed install (the target is under 600 s).
 4. Live `ushaos desktop gnome` switch test in a VM; restore points on an installed system
    (backlog 80); a Check this PC screenshot (backlog 81).
