@@ -40,8 +40,12 @@ report in `reports/`.
     installer/console redesign branch and six format rules (listed in its handoff).
   - Local only, never commit: `AI_OPS.md`, `reports/`, `competitors/`, `.mrm/`.
   - The old-history backup is in the private `.lexe data` folder.
-  - After the merge, update the pin in `image/upstream.lock.json`. Never use or ship .LEXE
-    signing keys (CLAUDE.md).
+  - Pinned at 085b2c9 on `integration/combined` (3f7d664, plus e7c65ff for the samples
+    folder).
+    - Verified in a built image's UEFI boot: runtime, integration, sample install, doctor
+      and run all ok (build e7c65ff5b0f5-e1170656a341.bfaa8530).
+    - Move the pin to main once GitHub's main is replaced. Never use or ship .LEXE signing
+      keys (CLAUDE.md).
 - `patentpurge/`: Patent Purge folds in once PP finishes its own work. Run
   `sh tools/sync-repos.sh patentpurge` then.
   - The repository is private: nothing of it goes into UshaOS's public history.
