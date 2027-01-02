@@ -8,8 +8,8 @@
   },
   "lexe": {
     "url": "https://github.com/EeshGarg/.lexe.git",
-    "branch": "main",
-    "commit": "331b09111fe34a8ba9f1fd1c7322c940ec5e5e63",
+    "branch": "integration/combined",
+    "commit": "085b2c98948c68786a962cf160b3f03f97f37830",
     "version": "0.1.0",
     "sample": "examples/native/cli-hello"
   }
