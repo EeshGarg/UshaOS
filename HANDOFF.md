@@ -24,7 +24,10 @@ report in `reports/`.
 ## Repositories that live here (gitignored, own remotes)
 - `lexe/`: .LEXE. Sync it with `sh tools/sync-repos.sh lexe`, fast-forward only.
   - Its session handed over on 2027-01-01. Read `docs/HANDOFF.md` on its branch
-    `integration/combined` (8ce663a).
+    `integration/combined` (5e82c58 at 00:40Z).
+  - Windows passed 813/813. Fedora and Ubuntu are rerunning on 5e82c58.
+  - `rapid-fire/experimental/deflate-edge-cases` is a probe and not for merging: three of
+    its four cases fail until the owner decides a format question (in its handoff).
   - That branch has rewritten history (AI attribution removed, files identical). GitHub's
     `main`, its other branches and its release tag still have the old history.
   - Fast-forwarding main to it therefore needs a force-push, which is waiting on the owner.
